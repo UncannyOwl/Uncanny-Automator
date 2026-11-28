@@ -4,7 +4,7 @@ Tags: ai, mcp server, automation, claude, chatgpt
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 8.1.0
+Stable tag: 8.1.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -478,6 +478,19 @@ Unlimited tool usage for a connected AI, the complete library of Pro triggers, a
 6. The recipe log: every run, every step, whether an AI or a schedule started it.
 
 == Changelog ==
+
+= 8.1.1 [2026-11-28] =
+
+**Fixes and improvements:**
+
+* Dashboard - The site registration notice now appears only when registration is needed or has a problem, and can be dismissed. #9751
+* Debug - Fixed the Logs switch turning itself off after saving settings, preventing debug logs from being collected. #9725
+* Logs - Fixed the Logs page showing no logs on sites with plain permalinks. #9752
+* Recipe Builder - Fixed dependent dropdowns and fields not loading in several integrations, including Zoom Webinars, Formidable Forms and Notion. #9719
+* Recipe Builder - Locked triggers and actions now display their actual status and can be switched off if live, allowing recipes to be published or run. #9743
+* Run as - Fixed importing a recipe that creates a new user failing or losing its run-as setting. #9727
+* Settings - Updated the Delete all data description to clarify that deleting Automator Pro also removes loop history, queued loops and scheduled actions. #9772
+* Tokens - The User IP address token now returns the visitor's IP address instead of the server's IP address in background actions. #9729
 
 = 8.1.0 [2026-11-23] =
 

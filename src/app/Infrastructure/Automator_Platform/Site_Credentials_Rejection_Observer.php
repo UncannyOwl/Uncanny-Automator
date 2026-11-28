@@ -3,6 +3,7 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
 
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Wire;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Reverification_Ledger;
 
@@ -44,6 +45,12 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Reverif
  * Only an error status (400 and up) is decoded; every other response returns
  * before its body is read.
  *
+ * An app use refused for the registration — a `/v3` answer of either type,
+ * signed or not (a site with no secret sends unsigned), or a background job's
+ * outcome — is also noted as a new need ({@see Registration_Need::note()}),
+ * which shows the admin the registration notice again. The platform plane's
+ * own housekeeping (the heartbeat, connection sync) is no app use.
+ *
  * @since 8.0.0
  */
 final class Site_Credentials_Rejection_Observer {
@@ -64,18 +71,26 @@ final class Site_Credentials_Rejection_Observer {
 	private $wire;
 
 	/**
+	 * @var Registration_Need
+	 */
+	private $need;
+
+	/**
 	 * @param Reverification_Ledger|null $ledger Where the re-verification this
 	 *        observer asks for is recorded; production gets the shared store's.
 	 * @param Platform_Url_Matcher|null  $urls   Which URLs are the platform's
 	 *        surfaces; production gets the configured platform.
 	 * @param Registration_Wire|null     $wire   Knows the register and
 	 *        completion routes.
+	 * @param Registration_Need|null     $need   Told of an app use refused for the
+	 *        registration.
 	 */
-	public function __construct( ?Reverification_Ledger $ledger = null, ?Platform_Url_Matcher $urls = null, ?Registration_Wire $wire = null ) {
+	public function __construct( ?Reverification_Ledger $ledger = null, ?Platform_Url_Matcher $urls = null, ?Registration_Wire $wire = null, ?Registration_Need $need = null ) {
 
 		$this->ledger = $ledger ?? new Reverification_Ledger();
 		$this->urls   = $urls ?? Platform_Url_Matcher::from_constants();
 		$this->wire   = $wire ?? new Registration_Wire();
+		$this->need   = $need ?? new Registration_Need();
 	}
 
 	/**
@@ -101,7 +116,13 @@ final class Site_Credentials_Rejection_Observer {
 			return $response;
 		}
 
-		$type = $this->rejection_type( Response::from_wp_response( $response, 0.0 ), Platform_Request_Signature_Injector::carries_site_signature( $args ) );
+		$answer = Response::from_wp_response( $response, 0.0 );
+
+		if ( $this->urls->is_action_surface( $url ) && $this->refuses_the_registration( $answer ) ) {
+			$this->need->note();
+		}
+
+		$type = $this->rejection_type( $answer, Platform_Request_Signature_Injector::carries_site_signature( $args ) );
 		if ( '' === $type ) {
 			return $response;
 		}
@@ -124,6 +145,10 @@ final class Site_Credentials_Rejection_Observer {
 	 * @return void
 	 */
 	public function hear_site_signed_answer( Response $response ): void {
+
+		if ( $this->refuses_the_registration( $response ) ) {
+			$this->need->note();
+		}
 
 		$type = $this->rejection_type( $response, true );
 		if ( '' !== $type ) {
@@ -150,6 +175,21 @@ final class Site_Credentials_Rejection_Observer {
 		return 400 <= (int) wp_remote_retrieve_response_code( $response )
 			&& $this->urls->is_site_signed( $url )
 			&& ! $this->wire->is_registration_route( $url );
+	}
+
+	/**
+	 * Whether the answer refuses a request because of this site's
+	 * registration, whatever the request carried.
+	 *
+	 * @param Response $response Parsed platform response.
+	 *
+	 * @return bool
+	 */
+	private function refuses_the_registration( Response $response ): bool {
+
+		$failure = Platform_Failure::from_response( $response );
+
+		return null !== $failure && Platform_Failure::KIND_SITE_REGISTRATION === $failure->kind();
 	}
 
 	/**

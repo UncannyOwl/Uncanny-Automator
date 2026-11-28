@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: Uncanny Automator 8.1.0\n"
+"Project-Id-Version: Uncanny Automator 8.1.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/uncanny-automator\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-23T19:22:49+00:00\n"
+"POT-Creation-Date: 2026-11-28T18:22:53+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: uncanny-automator\n"
@@ -2548,6 +2548,10 @@ msgid "This item is still saving. You can switch it on once saving finishes."
 msgstr ""
 
 #: src/assets/build/main.js:1
+msgid "Resolve this item's dependencies to switch it on."
+msgstr ""
+
+#: src/assets/build/main.js:1
 msgid "Item options"
 msgstr ""
 
@@ -3089,7 +3093,7 @@ msgstr ""
 
 #: src/assets/build/main.js:1
 #: src/core/admin/admin-settings/admin-settings.php:99
-#: src/core/admin/admin-tools/tabs/debug/debug.php:118
+#: src/core/admin/admin-tools/tabs/debug/debug.php:147
 #: src/core/admin/class-automator-wp-admin-bar.php:138
 msgid "Settings"
 msgstr ""
@@ -5218,163 +5222,170 @@ msgctxt "Automator App Platform"
 msgid "The Automator App Platform couldn't find a public address for this site (%s) in DNS yet, so it couldn't confirm it. If the domain changed recently, DNS can take a while to update everywhere."
 msgstr ""
 
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:589
+msgctxt "Automator App Platform"
+msgid "The last attempt to register this site with the Automator App Platform failed."
+msgstr ""
+
+#. translators: %s: the platform's sentence, ending in its own full stop
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:594
+#, php-format
+msgctxt "Automator App Platform"
+msgid "The last attempt to register this site with the Automator App Platform failed. %s"
+msgstr ""
+
 #. translators: %s: the platform's reason
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:590
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:596
 #, php-format
 msgctxt "Automator App Platform"
 msgid "The last attempt to register this site with the Automator App Platform failed: %s."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:591
-msgctxt "Automator App Platform"
-msgid "The last attempt to register this site with the Automator App Platform failed."
-msgstr ""
-
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:606
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:626
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform refused this request because this server's clock is more than 5 minutes off. App connections need an accurate server clock: ask your host to synchronize it, then run the step again."
 msgstr ""
 
 #. translators: %s: a duration, e.g. "10 minutes"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:609
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:629
 #, php-format
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform refused this request because this server's clock is %s ahead of its own. App connections need an accurate server clock: ask your host to synchronize it, then run the step again."
 msgstr ""
 
 #. translators: %s: a duration, e.g. "10 minutes"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:612
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:632
 #, php-format
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform refused this request because this server's clock is %s behind its own. App connections need an accurate server clock: ask your host to synchronize it, then run the step again."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:625
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:645
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform received this request twice and refused the second copy. Run the step again."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:640
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:660
 msgctxt "Automator App Platform"
 msgid "Too many requests were made in a short time. Run the step again in a few minutes."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:655
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:675
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform is busy. Run the step again in a few minutes."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:674
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:694
 #, php-format
 msgctxt "Automator App Platform"
 msgid "%s returned an unexpected error. Run the step again."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:761
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:781
 #, php-format
 msgctxt "Automator App Platform"
 msgid "%s did not answer the Automator App Platform in time. Run the step again."
 msgstr ""
 
 #. translators: %d: HTTP status, e.g. 503
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:786
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:806
 #, php-format
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform is not answering right now (HTTP %d). Run the step again in a few minutes."
 msgstr ""
 
 #. translators: %d: HTTP status, e.g. 200
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:788
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:808
 #, php-format
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform's answer could not be read (HTTP %d). Run the step again in a few minutes. If it keeps happening, check that no proxy or firewall between this site and the Automator App Platform changes its answers."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:800
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:820
 msgctxt "Automator App Platform"
 msgid "The upload link expired or could not be verified. Run the step again."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:827
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:847
 msgctxt "Automator App Platform"
 msgid "Webhooks need the site at a public URL, and this site is local."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:855
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:875
 msgctxt "Automator App Platform"
 msgid "This site needs your free Automator account linked before it can connect apps. On the Dashboard, click Link account under Connect your AI, or open Guest and choose Link your account."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:861
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:881
 msgctxt "Automator App Platform"
 msgid "This site needs an active Automator license before it can connect apps. Activate it on the License screen."
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:879
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:899
 msgctxt "Automator App Platform"
 msgid "This site is local, so the Automator App Platform cannot fetch the file from it. Run this step on a site at a public URL."
 msgstr ""
 
 #. translators: 1: app name, e.g. "Dropbox"; 2: HTTP status
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:896
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:916
 #, php-format
 msgctxt "Automator App Platform"
 msgid "The %1$s request failed (HTTP %2$d)."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:934
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:954
 #, php-format
 msgctxt "Automator App Platform"
 msgid "%1$s no longer accepts the account this site is connected to. Reconnect your %1$s account on the %1$s settings page."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:949
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:969
 #, php-format
 msgctxt "Automator App Platform"
 msgid "Your %1$s account has not granted a permission this step needs. Authorize %1$s again on the %1$s settings page and allow every permission it asks for."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:966
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:986
 #, php-format
 msgctxt "Automator App Platform"
 msgid "This site's %1$s connection must be authorized again before the step can run. Authorize %1$s again on the %1$s settings page."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:984
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1004
 #, php-format
 msgctxt "Automator App Platform"
 msgid "Automator is re-checking this site's %s connection with the Automator App Platform. Run the step again in a minute."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1006
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1026
 #, php-format
 msgctxt "Automator App Platform"
 msgid "The Automator App Platform no longer holds this site's %1$s connection. Connect %1$s again on the %1$s settings page."
 msgstr ""
 
 #. translators: %1$s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1030
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1050
 #, php-format
 msgctxt "Automator App Platform"
 msgid "No %1$s account is chosen for this site's recipes yet. Choose one on the %1$s settings page."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1045
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1065
 #, php-format
 msgctxt "Automator App Platform"
 msgid "No %1$s account is connected to this site. Connect one on the %1$s settings page."
 msgstr ""
 
 #. translators: %s: app name, e.g. "Dropbox"
-#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1081
+#: src/app/Infrastructure/Automator_Platform/Platform_Failure_Message.php:1101
 #, php-format
 msgctxt "Automator App Platform"
 msgid "This site's %1$s connection is switched off or is being re-checked, so the step did not run. Open the %1$s settings page to see its state."
@@ -5839,23 +5850,23 @@ msgctxt "RAG service error"
 msgid "Unable to authenticate the RAG request."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:456
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:504
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:450
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:498
 msgctxt "Template library"
 msgid "The template library feed could not be fetched."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:473
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:467
 msgctxt "Template library"
 msgid "The template library feed returned invalid data."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:498
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:492
 msgctxt "Template library"
 msgid "Template not found."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:512
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:506
 #: src/app/Recipe_Builder/Recipe/Template_Library/Template_Preview_Service.php:179
 msgctxt "Template library"
 msgid "The template export returned invalid data."
@@ -6492,7 +6503,7 @@ msgstr ""
 #: src/app/Presentation/Admin/App_Connections_Actions.php:394
 #: src/app/Presentation/Admin/Default_Connection_Chooser.php:155
 #: src/app/Presentation/Admin/Registration_Recheck_Control.php:94
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:669
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:684
 msgid "You are not allowed to do this."
 msgstr ""
 
@@ -6659,7 +6670,7 @@ msgid "Background app actions"
 msgstr ""
 
 #: src/app/Presentation/Admin/Background_App_Actions_Tab.php:90
-#: src/core/classes/class-background-actions.php:626
+#: src/core/classes/class-background-actions.php:645
 #: src/core/lib/helpers/class-automator-cache-handler.php:876
 #: src/core/views/admin-settings/tab/general/improve-automator/usage-tracking.php:41
 #: src/core/views/admin-settings/tab/general/logs/auto-prune-logs-tease.php:26
@@ -6672,7 +6683,7 @@ msgid "Enabled"
 msgstr ""
 
 #: src/app/Presentation/Admin/Background_App_Actions_Tab.php:90
-#: src/core/classes/class-background-actions.php:626
+#: src/core/classes/class-background-actions.php:645
 #: src/core/lib/helpers/class-automator-cache-handler.php:876
 #: src/core/views/admin-settings/tab/general/improve-automator/usage-tracking.php:41
 #: src/core/views/admin-settings/tab/general/logs/auto-prune-logs-tease.php:26
@@ -7029,12 +7040,19 @@ msgctxt "Import Recipe"
 msgid "Recipes imported"
 msgstr ""
 
-#: src/app/Presentation/Admin/Registration_Recheck_Control.php:174
+#. translators: %s: where the registration stands, in whole sentences
+#: src/app/Presentation/Admin/Registration_Recheck_Control.php:128
+#, php-format
+msgctxt "Admin notice"
+msgid "The re-check ran, but this site's registration still isn't confirmed. %s"
+msgstr ""
+
+#: src/app/Presentation/Admin/Registration_Recheck_Control.php:185
 msgctxt "Admin notice"
 msgid "Re-check registration"
 msgstr ""
 
-#: src/app/Presentation/Admin/Registration_Recheck_Control.php:187
+#: src/app/Presentation/Admin/Registration_Recheck_Control.php:198
 msgid "Re-check registration"
 msgstr ""
 
@@ -7134,136 +7152,136 @@ msgctxt "Reviews banner"
 msgid "No, thanks"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:372
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:383
 msgctxt "Admin notice"
 msgid "This site's address changed"
 msgstr ""
 
 #. translators: 1: previous site address, 2: current site address
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:382
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:393
 #, php-format
 msgid "This site's address changed from %1$s to %2$s. Your app connections are paused until you tell us which this is."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:389
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:400
 #: src/app/Presentation/Admin/Site_Moved_Notice.php:100
 msgctxt "Admin notice"
 msgid "This site moved here"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:410
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:421
 msgid "Keep every app connection. Only choose this if the old address is no longer in use, because the site there will lose its connections."
 msgstr ""
 
 #. translators: %s: previous site address
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:418
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:429
 #, php-format
 msgid "This site can no longer read the key it registered with: its WordPress security keys changed, as hosts do when they move a site. Choosing this first checks that %s no longer serves this site. That takes a few minutes."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:436
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:447
 msgid "We're confirming this site as a copy. Your app connections stay paused until that finishes. That usually takes under a minute. Reload this page to check."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:437
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:448
 msgid "This site is being registered as a copy, but we haven't been able to confirm it yet. Your app connections stay paused and we'll keep retrying. Make sure this site's REST API is reachable from the internet (security plugins, firewalls and password-protected staging sites can block it)."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:439
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:450
 msgctxt "Admin notice"
 msgid "Confirming this site as a copy"
 msgstr ""
 
 #. translators: %s: previous site address
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:463
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:474
 #, php-format
 msgid "Checking that %s no longer serves this site. This takes a few minutes; your app connections stay paused until it finishes. Reload this page to check."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:467
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:478
 msgid "We're confirming this site at its new address. Your app connections stay paused until that finishes. That usually takes under a minute. Reload this page to check."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:469
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:480
 msgid "We're confirming this site with the Automator App Platform. Your app connections stay paused until that finishes. That usually takes under a minute. Reload this page to check."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:472
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:483
 msgctxt "Admin notice"
 msgid "Confirming this site's new address"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:472
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:483
 msgctxt "Admin notice"
 msgid "Confirming this site"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:477
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:488
 msgctxt "Admin notice"
 msgid "Cancel the move"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:477
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:488
 msgid "Nothing has moved yet. Choose this if the site didn't move. You'll be asked again."
 msgstr ""
 
 #. translators: %s: the Automator platform's own description of why it refused
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:500
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:511
 #, php-format
 msgid "The Automator App Platform said: “%s”"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:505
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:516
 msgid "Nothing was moved."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:528
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:539
 msgid "We couldn't confirm this site at its new address, so nothing was moved. Make sure this site's REST API is reachable from the internet (security plugins, firewalls and password-protected sites can block it), then choose again."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:529
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:540
 msgid "This site's registration changed while we were confirming the move, or another site took this address, so nothing was moved. Choose again."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:530
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:541
 msgid "We couldn't verify this as the site that moved, so nothing was changed. If this is a copy of another site, choose \"This is a copy of another site\"."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:531
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:542
 msgid "Another site is already registered at this address, so nothing was moved. Contact support to release it."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:532
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:543
 msgid "Only a site running in production can claim a move, so nothing was moved. If this is the live site, set WP_ENVIRONMENT_TYPE to production; otherwise treat it as a copy."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:533
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:544
 msgid "This address is registered under another license, and the Automator App Platform couldn't verify this site, so nothing was moved."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:534
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:545
 msgid "One of these addresses is local, and a local site can't move or be moved, so nothing was moved. Treat this site as a copy."
 msgstr ""
 
 #. translators: %s: previous site address
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:536
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:547
 #, php-format
 msgid "The Automator App Platform has no confirmed address for %s, so it can't check that the site left it, and nothing was moved. Treat this site as a copy, or register the old site again with its secret first."
 msgstr ""
 
 #. translators: %s: previous site address
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:538
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:549
 #, php-format
 msgid "%s is still a live Automator site, so this site is a copy, not a move."
 msgstr ""
 
 #. translators: %s: previous site address
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:540
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:551
 #, php-format
 msgid "%s did not answer clearly. It may only be down. Try again later, or treat this site as a copy. If the old site is gone for good, contact Uncanny Automator support."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:543
+#: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:554
 msgid "We couldn't move this site to its new address: the request was refused. Nothing was changed. Try again in a few minutes; if it keeps failing, contact support."
 msgstr ""
 
@@ -7300,17 +7318,85 @@ msgstr ""
 msgid "This site moved here from %1$s."
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Registration_Status_Notice.php:215
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:84
+msgctxt "Automator App Platform"
+msgid "Check site registration"
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:103
+#, php-format
+msgctxt "Automator App Platform"
+msgid "%s wasn't connected"
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:109
+#, php-format
+msgctxt "Automator App Platform"
+msgid "%s may not work until site registration is fixed"
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:111
+#, php-format
+msgctxt "Automator App Platform"
+msgid "%s may not work until site registration finishes"
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:116
+#, php-format
+msgctxt "Automator App Platform"
+msgid "%s won't work until site registration is fixed"
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:118
+#, php-format
+msgctxt "Automator App Platform"
+msgid "%s won't work until site registration finishes"
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:136
+#, php-format
+msgctxt "Automator App Platform"
+msgid "This site's registration with the Automator App Platform isn't working. %s triggers and actions in your recipes may fail until it is fixed."
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:138
+#, php-format
+msgctxt "Automator App Platform"
+msgid "This site's registration with the Automator App Platform isn't working. You can't connect %s, and its triggers and actions won't run, until it is fixed."
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:150
+#, php-format
+msgctxt "Automator App Platform"
+msgid "This site is still being registered with the Automator App Platform. %s triggers and actions in your recipes may fail until that finishes. Try again in a minute."
+msgstr ""
+
+#. translators: %s: app name, e.g. "Dropbox"
+#: src/app/Presentation/Admin/Site_Registration_Connect_Hint.php:152
+#, php-format
+msgctxt "Automator App Platform"
+msgid "This site is still being registered with the Automator App Platform. You can't connect %s, and its triggers and actions won't run, until that finishes. Try again in a minute."
+msgstr ""
+
+#: src/app/Presentation/Admin/Site_Registration_Status_Notice.php:244
 msgctxt "Admin notice"
 msgid "This site's registration needs attention"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Registration_Status_Notice.php:227
+#: src/app/Presentation/Admin/Site_Registration_Status_Notice.php:256
 msgctxt "Admin notice"
 msgid "Some app connections are out of sync"
 msgstr ""
 
-#: src/app/Presentation/Admin/Site_Registration_Status_Notice.php:229
+#: src/app/Presentation/Admin/Site_Registration_Status_Notice.php:258
 msgid "Some of this site's app connections disagree with the Automator App Platform, and repairing them on its own hasn't worked yet. Re-check the registration to repair them now. There's no need to reconnect any app."
 msgstr ""
 
@@ -8084,35 +8170,35 @@ msgid "Custom label"
 msgstr ""
 
 #. translators: %s: list of allowed item types
-#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:232
+#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:268
 #, php-format
 msgctxt "Field_Registry_Service error"
 msgid "Invalid item_type. Allowed values: %s"
 msgstr ""
 
 #. translators: %s: list of allowed block modifier types
-#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:267
+#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:303
 #, php-format
 msgctxt "Field_Registry_Service error"
 msgid "Invalid block_modifier_type. Allowed values: %s"
 msgstr ""
 
-#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:316
+#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:352
 msgctxt "Field_Registry_Service error"
 msgid "Block modifier not registered."
 msgstr ""
 
-#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:408
+#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:444
 msgctxt "Field_Registry_Service error"
 msgid "Item not registered."
 msgstr ""
 
-#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:431
+#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:467
 msgctxt "Field_Registry_Service error"
 msgid "options_callback returned a non-array."
 msgstr ""
 
-#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:522
+#: src/app/Recipe_Builder/Field/Services/Field_Registry_Service.php:558
 msgctxt "Field_Registry_Service error"
 msgid "automator_options_callback_response returned a non-array."
 msgstr ""
@@ -8675,95 +8761,100 @@ msgid "Recipe %d not found."
 msgstr ""
 
 #. translators: %s is the block's name, such as Loop.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:628
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:630
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The %s block has empty required fields."
 msgstr ""
 
 #. translators: %s is the block's name, such as Loop.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:665
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:667
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The %s block needs at least one filter."
 msgstr ""
 
 #. translators: %s is the loop filter's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:787
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:789
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The loop filter “%s” requires an integration that is unavailable on this site."
 msgstr ""
 
 #. translators: %s is the condition's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:789
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:791
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The condition “%s” requires an integration that is unavailable on this site."
 msgstr ""
 
 #. translators: %s is the loop filter's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:794
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:796
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The loop filter “%s” has empty required fields."
 msgstr ""
 
 #. translators: %s is the condition's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:796
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:798
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The condition “%s” has empty required fields."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:941
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:999
 msgctxt "Recipe violation message"
 msgid "The recipe runs as an existing user, but no value was set to find that user by."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:953
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1012
+msgctxt "Recipe violation message"
+msgid "The recipe can create a new user, but no email or username was set for that user."
+msgstr ""
+
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1024
 msgctxt "Recipe violation message"
 msgid "Add at least one live trigger."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:965
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1036
 msgctxt "Recipe violation message"
 msgid "Add at least one live action."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:979
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1050
 msgctxt "Recipe violation message"
 msgid "This recipe has no live trigger yet. Its trigger goes live once it’s set up."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:993
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1064
 msgctxt "Recipe violation message"
 msgid "Finish setting up this trigger."
 msgstr ""
 
 #. translators: %s is the trigger's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1093
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1164
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The trigger **%s** has empty required fields."
 msgstr ""
 
 #. translators: %s is the action's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1100
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1171
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The action **%s** has empty required fields."
 msgstr ""
 
 #. translators: %s is the trigger's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1124
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1195
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The trigger **%s** requires an integration that is unavailable on this site."
 msgstr ""
 
 #. translators: %s is the action's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1131
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1202
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The action **%s** requires an integration that is unavailable on this site."
@@ -9280,6 +9371,13 @@ msgstr ""
 #: src/app/Recipe_Builder/User_Selector/Services/User_Selector_Availability.php:87
 msgctxt "Run-as error"
 msgid "Choosing which user an Everyone recipe runs its actions on requires Uncanny Automator Pro."
+msgstr ""
+
+#. translators: %s The reason the run-as setting can't be saved.
+#: src/app/Recipe_Builder/User_Selector/Services/User_Selector_Service.php:225
+#, php-format
+msgctxt "User selector error"
+msgid "This recipe is live, so its run-as setting can’t be saved: %s"
 msgstr ""
 
 #: src/app/Recipe_Builder/User_Selector/Services/Utilities/User_Selector_Wire_Mapper.php:152
@@ -13039,61 +13137,61 @@ msgctxt "Uncanny Automator"
 msgid "Any"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:178
+#: src/core/classes/class-background-actions.php:186
 msgid "This action is scheduled or delayed"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:194
+#: src/core/classes/class-background-actions.php:202
 msgid "This action was prevented from processing earlier"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:212
+#: src/core/classes/class-background-actions.php:220
 msgid "This action is not set to run in background"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:228
+#: src/core/classes/class-background-actions.php:236
 msgid "WP cron is running"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:243
+#: src/core/classes/class-background-actions.php:251
 msgid "Background action already processed"
 msgstr ""
 
 #. translators: %d refers to the action ID where the token is used.
-#: src/core/classes/class-background-actions.php:261
+#: src/core/classes/class-background-actions.php:269
 #, php-format
 msgid "Action's token used in ID: %d action"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:400
+#: src/core/classes/class-background-actions.php:412
 msgid "No response from the server"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:417
+#: src/core/classes/class-background-actions.php:429
 msgid "Unknown REST API error"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:433
+#: src/core/classes/class-background-actions.php:445
 msgid "Unauthorized request"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:442
+#: src/core/classes/class-background-actions.php:454
 msgid "Request timestamp expired"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:452
+#: src/core/classes/class-background-actions.php:464
 msgid "Invalid request signature"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:591
+#: src/core/classes/class-background-actions.php:610
 msgid "Background actions have been automatically disabled because an error was detected:"
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:632
+#: src/core/classes/class-background-actions.php:651
 msgid "When enabled, actions that send data to an external site or service will be run in a background process to accelerate the execution of recipes."
 msgstr ""
 
-#: src/core/classes/class-background-actions.php:636
+#: src/core/classes/class-background-actions.php:655
 msgid "This setting is retired. It keeps the value it had before Uncanny Automator 8.0.0 and can no longer be changed."
 msgstr ""
 
@@ -13865,25 +13963,25 @@ msgid "Refreshed %s from the connected account."
 msgstr ""
 
 #. translators: %s: error message
-#: src/core/lib/settings/trait-oauth-app-integration-v3.php:166
+#: src/core/lib/settings/trait-oauth-app-integration-v3.php:171
 #, php-format
 msgctxt "OAuth init"
 msgid "Could not reach the Automator App Platform: %s"
 msgstr ""
 
 #. translators: %d: HTTP status code
-#: src/core/lib/settings/trait-oauth-app-integration-v3.php:186
+#: src/core/lib/settings/trait-oauth-app-integration-v3.php:191
 #, php-format
 msgctxt "OAuth init"
 msgid "Unexpected response from the Automator App Platform (status %d)."
 msgstr ""
 
-#: src/core/lib/settings/trait-oauth-app-integration-v3.php:258
+#: src/core/lib/settings/trait-oauth-app-integration-v3.php:263
 msgctxt "OAuth callback"
 msgid "Incomplete connection response from the Automator App Platform."
 msgstr ""
 
-#: src/core/lib/settings/trait-oauth-app-integration-v3.php:265
+#: src/core/lib/settings/trait-oauth-app-integration-v3.php:270
 msgctxt "OAuth callback"
 msgid "OAuth state could not be verified. Please try connecting again."
 msgstr ""
@@ -14866,6 +14964,10 @@ msgstr ""
 
 #: src/core/views/admin-settings/tab/general/logs/remove-delete-data-on-uninstall.php:44
 msgid "Remove ALL recipe data, log data and settings when Uncanny Automator is deleted."
+msgstr ""
+
+#: src/core/views/admin-settings/tab/general/logs/remove-delete-data-on-uninstall.php:44
+msgid "When this setting is enabled, deleting Uncanny Automator Pro permanently removes its loop history, queued loops, and scheduled-action records."
 msgstr ""
 
 #: src/core/views/admin-settings/tab/general/logs/remove-delete-data-on-uninstall.php:46
@@ -24927,7 +25029,7 @@ msgctxt "Token"
 msgid "User ID"
 msgstr ""
 
-#: src/integrations/common/tokens/user-ip-address.php:16
+#: src/integrations/common/tokens/user-ip-address.php:27
 msgctxt "Token"
 msgid "User IP address"
 msgstr ""

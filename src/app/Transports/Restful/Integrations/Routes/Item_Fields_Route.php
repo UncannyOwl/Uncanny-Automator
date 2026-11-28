@@ -67,6 +67,6 @@ final class Item_Fields_Route extends Field_Lookup_Route {
 	 * @return array|WP_Error
 	 */
 	public static function fetch_fields( string $integration_code, string $type, string $code ) {
-		return Field_Registry_Service::instance()->get_item_fields( $integration_code, $type, $code );
+		return Field_Registry_Service::instance()->get_builder_item_fields( $integration_code, $type, $code );
 	}
 }

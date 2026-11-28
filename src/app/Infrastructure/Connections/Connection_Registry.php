@@ -230,6 +230,30 @@ final class Connection_Registry {
 	}
 
 	/**
+	 * Whether this site holds a platform (`/v3`) connection, in any status. A
+	 * read the database did not answer counts as yes: it is never taken to
+	 * mean the site uses no app.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @return bool
+	 */
+	public function may_hold_platform_connections(): bool {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
+		$found = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM {$this->table()} WHERE platform_version = %s LIMIT 1",
+				Connection::PLATFORM_VERSION_V3
+			)
+		);
+
+		return null !== $found || '' !== (string) $wpdb->last_error;
+	}
+
+	/**
 	 * Get by connection id.
 	 *
 	 * @param string $connection_id The connection ID.
@@ -845,7 +869,7 @@ final class Connection_Registry {
 		$table    = $this->table();
 		$existing = array();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
-		$row      = $wpdb->get_row(
+		$row = $wpdb->get_row(
 			$wpdb->prepare( 'SELECT metadata FROM `' . esc_sql( $table ) . '` WHERE id = %d', $id ),
 			ARRAY_A
 		);

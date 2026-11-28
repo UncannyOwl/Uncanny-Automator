@@ -42,22 +42,51 @@ class Admin_Tools_Debug_Debug {
 	 */
 	public function register_settings() {
 
+		// The hidden Warnings and notices switch is excluded so WordPress leaves its value alone.
 		register_setting(
 			self::SETTINGS_GROUP_NAME,
 			'automator_settings_debug_enabled',
 			array(
-				'sanitize_callback' => 'absint',
+				'sanitize_callback' => array( $this, 'save_debug_enabled' ),
 			)
 		);
+	}
 
-		register_setting(
-			self::SETTINGS_GROUP_NAME,
-			'automator_settings_debug_notices_enabled',
-			array(
-				'sanitize_callback' => 'absint',
-			)
-		);
+	/**
+	 * Saves the Logs switch where the plugin reads it.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @param mixed $value The posted value; null when the switch is off.
+	 *
+	 * @return int 1 or 0.
+	 */
+	public function save_debug_enabled( $value ) {
+		return $this->save_switch( 'automator_settings_debug_enabled', $value );
+	}
 
+	/**
+	 * Writes a switch to uap_options as well as letting WordPress write wp_options.
+	 *
+	 * The form saves through options.php, which writes wp_options only, and automator_get_option()
+	 * reads the uap_options row first. The options migration copied both switches into uap_options,
+	 * so without this write a migrated site's switch never changes. It runs as the sanitize callback
+	 * because WordPress calls that on every save, even when the wp_options value is unchanged.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @param string $option The option name.
+	 * @param mixed  $value  The posted value.
+	 *
+	 * @return int 1 or 0.
+	 */
+	private function save_switch( $option, $value ) {
+
+		$value = absint( $value );
+
+		automator_update_option( $option, $value );
+
+		return $value;
 	}
 
 	/**

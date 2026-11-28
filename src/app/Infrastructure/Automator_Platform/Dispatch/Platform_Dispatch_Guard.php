@@ -5,6 +5,7 @@ namespace Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch;
 
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Local_Site_Status;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure_Message;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration_Status;
 use Uncanny_Automator\App\Infrastructure\License\License_Manager;
 use Uncanny_Automator\App\Infrastructure\License\License_Provider_Interface;
@@ -57,12 +58,20 @@ final class Platform_Dispatch_Guard {
 	private $pro_active;
 
 	/**
+	 * Told when a step is held because the registration failed.
+	 *
+	 * @var Registration_Need
+	 */
+	private $need;
+
+	/**
 	 * @param (callable(): ?Registration_Status)|null $status     Where registration stands; the site's registration when none is given.
 	 * @param Local_Site_Status|null                  $local      Whether the platform registered this site as local.
 	 * @param License_Provider_Interface|null         $license    The license whose key the request would carry; the site's license when none is given.
 	 * @param bool|null                               $pro_active Whether Pro is active; the site's answer when none is given.
+	 * @param Registration_Need|null                  $need       Told of a step held because the registration failed.
 	 */
-	public function __construct( ?callable $status = null, ?Local_Site_Status $local = null, ?License_Provider_Interface $license = null, ?bool $pro_active = null ) {
+	public function __construct( ?callable $status = null, ?Local_Site_Status $local = null, ?License_Provider_Interface $license = null, ?bool $pro_active = null, ?Registration_Need $need = null ) {
 
 		$this->status     = $status ?? static function (): ?Registration_Status {
 			$registration = automator_platform_site_registration();
@@ -72,6 +81,7 @@ final class Platform_Dispatch_Guard {
 		$this->local      = $local ?? new Local_Site_Status();
 		$this->license    = $license ?? automator_license_manager() ?? new License_Manager();
 		$this->pro_active = $pro_active;
+		$this->need       = $need ?? new Registration_Need();
 	}
 
 	/**
@@ -97,6 +107,12 @@ final class Platform_Dispatch_Guard {
 		$status = ( $this->status )();
 		if ( null === $status || ! $status->holds_dispatch() ) {
 			return;
+		}
+
+		// A refused registration holding the step is an app use it failed; the
+		// address question on its own has its own notice.
+		if ( $status->needs_attention() ) {
+			$this->need->note();
 		}
 
 		throw Platform_Failure_Message::for_registration( $status )->to_exception(); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Platform_Failure_Message escapes its sentences as it builds them.

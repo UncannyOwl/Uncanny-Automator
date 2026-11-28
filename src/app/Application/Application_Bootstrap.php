@@ -5,6 +5,7 @@ namespace Uncanny_Automator\App\Application;
 
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Completion_Schedule;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Backoff;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Outcomes;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Site_Address_Drift;
 use Uncanny_Automator\App\Presentation\Admin\Site_Restart_Reconnect_Notice;
@@ -45,6 +46,7 @@ use Uncanny_Automator\App\Presentation\Admin\Site_Copy_Connections_Notice;
 use Uncanny_Automator\App\Presentation\Admin\Registration_Recheck_Control;
 use Uncanny_Automator\App\Presentation\Admin\Registration_Recheck_Outcome_Notice;
 use Uncanny_Automator\App\Presentation\Admin\Site_Moved_Notice;
+use Uncanny_Automator\App\Presentation\Admin\Site_Registration_Connect_Hint;
 use Uncanny_Automator\App\Presentation\Admin\Site_Registration_Status_Notice;
 use Uncanny_Automator\App\Presentation\Admin\Site_Reverification_Notice;
 use Uncanny_Automator\App\Presentation\Admin\Default_Connection_Chooser;
@@ -508,8 +510,9 @@ class Application_Bootstrap {
 		// connections are stuck out of sync, with the one repair control.
 		$recheck = new Registration_Recheck_Control( $registration, automator_connection_sync() );
 		$recheck->register();
-		automator_notice_center()->add( new Site_Registration_Status_Notice( $registration, automator_connection_sync(), $recheck ) );
+		automator_notice_center()->add( new Site_Registration_Status_Notice( $registration, automator_connection_sync(), $recheck, new Registration_Need() ) );
 		automator_notice_center()->add( new Registration_Recheck_Outcome_Notice( $recheck ) );
+		( new Site_Registration_Connect_Hint( $registration ) )->register();
 		automator_notice_center()->add( new Site_Moved_Notice( new Registration_Outcomes() ) );
 	}
 

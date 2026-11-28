@@ -6,6 +6,7 @@ namespace Uncanny_Automator\App\Presentation\Admin;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Local_Site_Status;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Site_Registration;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Backoff;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Outcomes;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Wire;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Site_Address_Drift;
@@ -178,6 +179,13 @@ final class Site_Address_Drift_Notice extends Notice {
 
 
 	/**
+	 * Told that the admin asked the site to register.
+	 *
+	 * @var Registration_Need
+	 */
+	private $need;
+
+	/**
 	 * @param Platform_Site_Registration $registration Owner of the answers: force_register(), register_as_copy() and the pending reads.
 	 * @param Site_Credentials_Store     $store        Holds the identity we registered with.
 	 * @param callable|null              $redirect     Receives the redirect URL. Defaults to
@@ -188,6 +196,7 @@ final class Site_Address_Drift_Notice extends Notice {
 	 * @param Registration_Outcomes|null $outcomes     Holds why the last move ended.
 	 * @param Registration_Wire|null     $wire         Knows the address this site runs on.
 	 * @param Registration_Backoff|null  $backoff      Cleared when the admin answers.
+	 * @param Registration_Need|null     $need         Told that an answer needs the registration.
 	 */
 	public function __construct(
 		Platform_Site_Registration $registration,
@@ -197,7 +206,8 @@ final class Site_Address_Drift_Notice extends Notice {
 		?Site_Address_Drift $address = null,
 		?Registration_Outcomes $outcomes = null,
 		?Registration_Wire $wire = null,
-		?Registration_Backoff $backoff = null
+		?Registration_Backoff $backoff = null,
+		?Registration_Need $need = null
 	) {
 		$this->registration = $registration;
 		$this->store        = $store;
@@ -210,6 +220,7 @@ final class Site_Address_Drift_Notice extends Notice {
 		$this->address      = $address ?? new Site_Address_Drift( $store, $this->wire );
 		$this->outcomes     = $outcomes ?? new Registration_Outcomes( $this->wire );
 		$this->backoff      = $backoff ?? new Registration_Backoff();
+		$this->need         = $need ?? new Registration_Need();
 	}
 
 	/**
@@ -561,6 +572,8 @@ final class Site_Address_Drift_Notice extends Notice {
 			return;
 		}
 		$this->backoff->clear_backoff();
+		// The admin asks the site to register: a refusal is theirs to hear.
+		$this->need->note();
 		// An empty slot is an absent claim, not a claim of emptiness — hand
 		// the platform only what we actually hold.
 		$this->registration->force_register(
@@ -624,6 +637,8 @@ final class Site_Address_Drift_Notice extends Notice {
 			return;
 		}
 		$this->backoff->clear_backoff();
+		// The admin asks the site to register: a refusal is theirs to hear.
+		$this->need->note();
 
 		// Register this install as its own site and quarantine the connections
 		// it inherited from the source. register_as_copy() runs the fail-closed

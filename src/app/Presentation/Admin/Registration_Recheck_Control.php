@@ -108,7 +108,8 @@ final class Registration_Recheck_Control {
 
 	/**
 	 * What a re-check that ended in this status reports: a notice severity
-	 * and the escaped sentence.
+	 * and the escaped sentence. A registration still failing is a warning that
+	 * says the check ran, ahead of where the registration stands.
 	 *
 	 * @since 8.0.0
 	 *
@@ -118,9 +119,19 @@ final class Registration_Recheck_Control {
 	 */
 	public static function outcome( Registration_Status $status ): array {
 
+		$stands = Platform_Failure_Message::for_registration( $status )->text();
+
+		if ( $status->needs_attention() ) {
+			return array(
+				'type'    => 'warning',
+				/* translators: %s: where the registration stands, in whole sentences */
+				'message' => sprintf( esc_html_x( "The re-check ran, but this site's registration still isn't confirmed. %s", 'Admin notice', 'uncanny-automator' ), $stands ),
+			);
+		}
+
 		return array(
-			'type'    => $status->is_registered() ? 'success' : ( $status->needs_attention() ? 'error' : 'info' ),
-			'message' => Platform_Failure_Message::for_registration( $status )->text(),
+			'type'    => $status->is_registered() ? 'success' : 'info',
+			'message' => $stands,
 		);
 	}
 

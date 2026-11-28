@@ -8,8 +8,8 @@ use WP_Error;
 /**
  * HTTP client for the automatorplugin.com template-library feed, version 2.
  *
- * Owns the upstream URLs (overridable via the
- * AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL / _DIRECTORY constants) and the feed
+ * Owns the upstream URLs (the library's folder, which the
+ * AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL constant overrides) and the feed
  * caches. Feed v2 lives in the library's `v2/` folder: an index
  * (`library.json`: version, generation, categories, page names) over pages of
  * cards (`library-{hash}.json`). The index is cached for 12 hours
@@ -81,20 +81,14 @@ final class Template_Library_Client {
 	const FALLBACK_TTL = 5 * MINUTE_IN_SECONDS;
 
 	/**
-	 * Default upstream base URL: the store, as Addons_Feed_Client reads its feed. The live site,
-	 * or the marketing staging site on staging sites (the API Mode MU-plugin's staging mode);
-	 * AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL overrides it.
+	 * The library's folder: on the integrations host, which serves the library's files as it
+	 * serves complete.json. Every site reads the same files, whatever AUTOMATOR_STORE_URL is.
+	 *
+	 * @since 8.1.1 In place of the store's uploads folder (DEFAULT_API_BASE and DEFAULT_LIBRARY_DIRECTORY).
 	 *
 	 * @var string
 	 */
-	const DEFAULT_API_BASE = AUTOMATOR_STORE_URL;
-
-	/**
-	 * Default upstream library directory.
-	 *
-	 * @var string
-	 */
-	const DEFAULT_LIBRARY_DIRECTORY = 'wp-content/uploads/automator-template-library/';
+	const DEFAULT_LIBRARY_URL = 'https://integrations.automatorplugin.com/automator-template-library/';
 
 	/**
 	 * Feed v2 folder inside the library directory.
@@ -298,9 +292,9 @@ final class Template_Library_Client {
 	/**
 	 * Transient key of the feed index, for the feed currently configured.
 	 *
-	 * Keyed on the feed URL, so re-pointing AUTOMATOR_STORE_URL or
-	 * AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL reads the new host on the next
-	 * request rather than the previous host's cached index.
+	 * Keyed on the feed URL, so re-pointing AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL
+	 * reads the new host on the next request rather than the previous host's
+	 * cached index.
 	 *
 	 * @since 8.1.0
 	 *
@@ -517,28 +511,21 @@ final class Template_Library_Client {
 	}
 
 	/**
-	 * The feed v2 folder's URL (`{api_base}{library_directory}v2/`).
+	 * The feed v2 folder's URL (`{library_url}v2/`).
+	 *
+	 * The library URL is DEFAULT_LIBRARY_URL, or AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL when it is
+	 * defined: an internal development override naming another library's whole folder, for
+	 * example a marketing site's `wp-content/uploads/automator-template-library/`.
+	 *
+	 * @since 8.1.1 The override names the library's folder, not a site; AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_DIRECTORY is no longer read.
 	 *
 	 * @return string
 	 */
 	private static function feed_url(): string {
-		return self::base_url() . self::FEED_DIRECTORY;
-	}
-
-	/**
-	 * Upstream base URL (`{api_base}{library_directory}`), honoring the
-	 * wp-config override constants.
-	 *
-	 * @return string
-	 */
-	private static function base_url(): string {
-		$api_base  = defined( 'AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL' )
+		$library_url = defined( 'AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL' )
 			? AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_URL
-			: self::DEFAULT_API_BASE;
-		$directory = defined( 'AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_DIRECTORY' )
-			? AUTOMATOR_PLUGIN_TEMPLATE_LIBRARY_DIRECTORY
-			: self::DEFAULT_LIBRARY_DIRECTORY;
+			: self::DEFAULT_LIBRARY_URL;
 
-		return trailingslashit( $api_base ) . $directory;
+		return trailingslashit( $library_url ) . self::FEED_DIRECTORY;
 	}
 }

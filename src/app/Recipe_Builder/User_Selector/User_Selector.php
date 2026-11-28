@@ -27,11 +27,18 @@ use Uncanny_Automator\App\Recipe_Builder\User_Selector\Value_Objects\User_Select
  * - Existing user source:
  *   • Requires unique_field and unique_field_value.
  *   • Fallback must be 'create-new-user' or 'do-nothing'.
- *   • If fallback is 'create-new-user', user_data should contain creation fields.
+ *   • If fallback is 'create-new-user', user_data holds the new user's details.
  * - New user source:
- *   • Requires user_data with email and username.
+ *   • user_data holds the new user's details.
  *   • Fallback must be 'select-existing-user' or 'do-nothing'.
  *   • If fallback is 'select-existing-user', prioritized_field is required.
+ * - Values may be blank at save: unique_field_value, and the email and
+ *   username of a user the recipe creates. The builder seeds the match value
+ *   empty, and an imported template leaves the new user's details for the site
+ *   owner to fill, so a filled value is a publish-time requirement
+ *   (`Recipe_Violation_Service::RECIPE_RUN_AS_INCOMPLETE`).
+ *   `User_Selector_Service` also refuses, on a live recipe, a user the recipe
+ *   creates with no email and no username.
  *
  * Enforcement split:
  * - Aggregate root: guarantees source-specific invariants and relationships
@@ -177,7 +184,7 @@ class User_Selector {
 	 * @param User_Selector_Config $config Configuration.
 	 */
 	private function initialize_new_user_properties( User_Selector_Config $config ): void {
-		// User data is required for new user creation.
+		// The new user's details; the email and username may be blank until publish.
 		$this->user_data = User_Selector_User_Data::from_array( $config->get_user_data() );
 
 		// Fallback behavior.
@@ -239,13 +246,6 @@ class User_Selector {
 					)
 				);
 			}
-
-			// If fallback creates new user, user data should be provided.
-			if ( $this->fallback->creates_new_user() && ( null === $this->user_data || $this->user_data->is_empty() ) ) {
-				throw new \InvalidArgumentException(
-					'Create new user fallback requires user data with at least email or username'
-				);
-			}
 		}
 	}
 
@@ -255,13 +255,6 @@ class User_Selector {
 	 * @throws \InvalidArgumentException If invariants are violated.
 	 */
 	private function validate_new_user_invariants(): void {
-		// User data is required.
-		if ( null === $this->user_data || $this->user_data->is_empty() ) {
-			throw new \InvalidArgumentException(
-				'New user source requires user data with at least email or username'
-			);
-		}
-
 		// Validate fallback is appropriate for new user.
 		if ( null !== $this->fallback ) {
 			$valid_fallbacks = User_Selector_Fallback::get_new_user_fallbacks();

@@ -1,7 +1,5 @@
 <?php
 
-namespace Uncanny_Automator;
-
 /**
  * Delete all data on uninstall
  * Settings > General > Logs > Delete all data on uninstall
@@ -14,6 +12,8 @@ namespace Uncanny_Automator;
  * $is_enabled  True if the setting is enabled
  * @package Uncanny_Automator
  */
+
+namespace Uncanny_Automator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -41,7 +41,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		class="uap-spacing-top"
 	></uo-switch>
 	<div class="uap-settings-panel-content-paragraph uap-settings-panel-content-paragraph--subtle">
-		<p><?php esc_html_e( 'Remove ALL recipe data, log data and settings when Uncanny Automator is deleted.', 'uncanny-automator' ); ?></p>
+		<p><?php esc_html_e( 'Remove ALL recipe data, log data and settings when Uncanny Automator is deleted.', 'uncanny-automator' ); ?> <?php esc_html_e( 'When this setting is enabled, deleting Uncanny Automator Pro permanently removes its loop history, queued loops, and scheduled-action records.', 'uncanny-automator' ); ?></p>
 		<p class="uap-danger" style="color:#e94b35">
 			<strong><?php esc_html_e( 'All recipes and logs will be unrecoverable.', 'uncanny-automator' ); ?></strong>
 		</p>

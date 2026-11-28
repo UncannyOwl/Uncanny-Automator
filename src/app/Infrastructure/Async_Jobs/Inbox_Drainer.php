@@ -22,9 +22,20 @@ use Uncanny_Automator\App\Integration_Catalog\App_Events\App_Event_Sources;
  *
  * The drain runs SYNCHRONOUSLY inside the firing request — `Dispatcher::
  * action()` is a straight `do_action()` passthrough, with no shutdown
- * deferral anywhere in the path. That ordering is load-bearing: the row
- * only reaches a terminal status AFTER every listener on the dispatched
- * hook has returned, so a throwing listener leaves it retryable.
+ * deferral anywhere in the path. That ordering is load-bearing:
+ *
+ * - An async completion's row reaches a terminal status only AFTER every
+ *   listener on `automator_platform_async_completed` has returned, so a
+ *   throwing listener leaves it retryable.
+ * - A vendor event's row is marked done once every listener on its event
+ *   hook has returned, and BEFORE the triggers the event queued run. A
+ *   throwing listener still leaves it retryable. A request that dies while
+ *   one of those recipes runs leaves it done, so the sweep never runs them
+ *   a second time: what had not run yet is lost instead.
+ *
+ * Rows are claimed one at a time, each right before it is processed, so a
+ * row waits `pending` while the rows ahead of it run, and its stale window
+ * ({@see self::STALE_AFTER_SECONDS}) starts only when its own turn does.
  *
  * Rows are never deleted on success — {@see Platform_Inbox_Store::mark_done()}
  * moves them to `completed` and leaves them in place, making the table an
@@ -110,14 +121,21 @@ class Inbox_Drainer {
 	const APP_EVENT_RETENTION_SECONDS = 15 * DAY_IN_SECONDS;
 
 	/**
-	 * Rows claimed per loop iteration.
+	 * With {@see self::MAX_LOOPS}, bounds the rows one drain call handles at
+	 * CLAIM_BATCH times MAX_LOOPS. Each row is claimed on its own.
+	 *
+	 * @since 8.0.0
+	 * @since 8.1.1 Bounds the rows of a drain call, claimed one at a time.
 	 *
 	 * @var int
 	 */
 	const CLAIM_BATCH = 20;
 
 	/**
-	 * Safety bound on claim loops per drain call.
+	 * With {@see self::CLAIM_BATCH}, bounds the rows one drain call handles.
+	 *
+	 * @since 8.0.0
+	 * @since 8.1.1 Bounds the rows of a drain call, claimed one at a time.
 	 *
 	 * @var int
 	 */
@@ -156,9 +174,14 @@ class Inbox_Drainer {
 	}
 
 	/**
-	 * Drain one bucket: claim pending rows oldest-first and process each
-	 * in isolation — one throwing row is marked failed (kept for the
-	 * sweep) and never aborts the rest.
+	 * Drain one bucket: claim pending rows one at a time, oldest first, and
+	 * process each in isolation — one throwing row is marked failed (kept
+	 * for the sweep) and never aborts the rest. A row is claimed right
+	 * before it is processed, so the time the rows ahead of it take never
+	 * counts toward its stale window.
+	 *
+	 * @since 8.0.0
+	 * @since 8.1.1 Claims one row at a time.
 	 *
 	 * @param int|string $recipe_log_id Bucket to drain (0 = vendor/unresolved).
 	 *
@@ -178,20 +201,19 @@ class Inbox_Drainer {
 		set_site_transient( $lock_key, 1, MINUTE_IN_SECONDS );
 
 		try {
-			for ( $i = 0; $i < self::MAX_LOOPS; $i++ ) {
-				$rows = $this->store->claim_pending( $recipe_log_id, self::CLAIM_BATCH );
+			for ( $i = 0; $i < self::CLAIM_BATCH * self::MAX_LOOPS; $i++ ) {
+				$rows = $this->store->claim_pending( $recipe_log_id, 1 );
 				if ( array() === $rows ) {
 					break;
 				}
 
-				foreach ( $rows as $row ) {
-					try {
-						$this->process_row( $row );
-						$this->store->mark_done( (int) $row['ID'] );
-					} catch ( \Throwable $e ) {
-						$this->store->mark_failed( (int) $row['ID'], substr( $e->getMessage(), 0, 1000 ) );
-						automator_log( $e->getMessage(), 'Inbox_Drainer row ' . (int) $row['ID'], false );
-					}
+				$row = $rows[0];
+
+				try {
+					$this->process_row( $row );
+				} catch ( \Throwable $e ) {
+					$this->store->mark_failed( (int) $row['ID'], substr( $e->getMessage(), 0, 1000 ) );
+					automator_log( $e->getMessage(), 'Inbox_Drainer row ' . (int) $row['ID'], false );
 				}
 			}
 		} finally {
@@ -245,8 +267,14 @@ class Inbox_Drainer {
 	}
 
 	/**
-	 * Re-fire the dispatch a row's payload carries. Payload shapes are
-	 * written by Integrations_Webhook_Controller at ingest time.
+	 * Re-fire the dispatch a row's payload carries, and mark the row done:
+	 * an async completion once its dispatch has returned, a vendor event
+	 * once its event hook has returned ({@see self::dispatch_vendor_event()}).
+	 * Payload shapes are written by Integrations_Webhook_Controller at
+	 * ingest time.
+	 *
+	 * @since 8.0.0
+	 * @since 8.1.1 Marks the row done.
 	 *
 	 * @param array<string, mixed> $row Claimed row (payload already decoded).
 	 *
@@ -259,6 +287,7 @@ class Inbox_Drainer {
 		if ( 'vendor_event' === (string) $row['payload_type'] ) {
 			$integration = (string) ( $payload['integration'] ?? '' );
 			if ( '' === $integration ) {
+				$this->store->mark_done( (int) $row['ID'] );
 				return;
 			}
 
@@ -278,10 +307,19 @@ class Inbox_Drainer {
 			isset( $payload['credits'] ) && is_array( $payload['credits'] ) ? $payload['credits'] : array(),
 			(string) ( $payload['request_id'] ?? '' )
 		);
+
+		$this->store->mark_done( (int) $row['ID'] );
 	}
 
 	/**
-	 * Hand a vendor event to its integration, and record the runs it started.
+	 * Hand a vendor event to its integration, mark its row done, run the
+	 * triggers it queued, and record the runs it started.
+	 *
+	 * The row is done once the event hook has returned and before the queued
+	 * triggers run. A listener that throws on the event hook reaches the
+	 * drain before the row is done, so the drain marks it failed and the
+	 * sweep retries it. A request that dies while a queued trigger's recipe
+	 * runs leaves the row done, so the sweep never runs that recipe again.
 	 *
 	 * A run counts when its trigger belongs to the event's own integration:
 	 * the trigger's `integration` is the code the app's source states for the
@@ -309,6 +347,7 @@ class Inbox_Drainer {
 
 		if ( null === $source ) {
 			Dispatcher::action( "automator_{$integration}_event_received", $data, $event_name );
+			$this->store->mark_done( $row_id );
 			return;
 		}
 
@@ -329,6 +368,7 @@ class Inbox_Drainer {
 		try {
 			// Per MVP E.7 — same hook + args the pre-inbox controller fired.
 			Dispatcher::action( "automator_{$integration}_event_received", $data, $event_name );
+			$this->store->mark_done( $row_id );
 			$this->run_queued_triggers();
 		} finally {
 			remove_action( self::RUN_STARTED_HOOK, $listener, 10 );

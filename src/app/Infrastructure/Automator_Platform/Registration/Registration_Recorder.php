@@ -40,17 +40,24 @@ final class Registration_Recorder {
 	private $outcomes;
 
 	/**
+	 * @var Registration_Need
+	 */
+	private $need;
+
+	/**
 	 * @param Site_Credentials_Store $store    Persists the secret, the identity and the drift markers.
 	 * @param Registration_Wire      $wire     Says which address and license the site registered with.
 	 * @param Reverification_Ledger  $ledger   Settled by a registration that succeeds.
 	 * @param Registration_Outcomes  $outcomes Told how a move ended.
+	 * @param Registration_Need|null $need     Met by a registration that succeeds.
 	 */
-	public function __construct( Site_Credentials_Store $store, Registration_Wire $wire, Reverification_Ledger $ledger, Registration_Outcomes $outcomes ) {
+	public function __construct( Site_Credentials_Store $store, Registration_Wire $wire, Reverification_Ledger $ledger, Registration_Outcomes $outcomes, ?Registration_Need $need = null ) {
 
 		$this->store    = $store;
 		$this->wire     = $wire;
 		$this->ledger   = $ledger;
 		$this->outcomes = $outcomes;
+		$this->need     = $need ?? new Registration_Need();
 	}
 
 	/**
@@ -98,6 +105,7 @@ final class Registration_Recorder {
 		// move that ended earlier, and a host it refused before.
 		$this->ledger->forget_reverification();
 		$this->outcomes->forget_failures();
+		$this->need->answered();
 
 		// L247 — what the platform said about this site's address. A local
 		// registration is whole as answered (no challenge to complete); one

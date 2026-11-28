@@ -94,7 +94,9 @@ trait OAuth_App_Integration_V3 {
 	 * @param array $data    Posted data from the REST request (unused).
 	 * @param mixed $manager Action_Manager (unused — kept for trait-shape parity).
 	 *
-	 * @return array { success: bool, redirect_url: string }
+	 * @return array { success: bool, redirect_url: string } The platform's
+	 *               authorization address; or, while the registration cannot
+	 *               carry the connection, this settings page, which says so.
 	 *
 	 * @throws Exception When the site is not registered, has no active
 	 *                   license, the platform call fails, or the platform
@@ -106,7 +108,10 @@ trait OAuth_App_Integration_V3 {
 
 		// The start is signed with this site's registration secret. No secret,
 		// no connection — see require_v3_site_registration().
-		$this->require_v3_site_registration();
+		$refused = $this->require_v3_site_registration();
+		if ( null !== $refused ) {
+			return $refused;
+		}
 
 		// A registered site keeps its secret when its license lapses or is
 		// deactivated; the platform would only refuse the start for the license.
@@ -359,18 +364,20 @@ trait OAuth_App_Integration_V3 {
 	 * replace — so a secret on file is no reason to start, and the pending
 	 * state is reported as retryable.
 	 *
-	 * Only a settled registration starts a connection, and anything else is
-	 * told from where the registration stands (handoff R1,
-	 * `Platform_Site_Registration::status()`): the license is blamed only when
-	 * no license is active.
+	 * Only a settled registration starts a connection. Anything else sends the
+	 * admin back to the settings page, which says where the registration stands
+	 * and links to the page that checks it
+	 * ({@see \Uncanny_Automator\App\Presentation\Admin\Site_Registration_Connect_Hint}),
+	 * except a license that is not active, which is the sentence thrown.
 	 *
 	 * @since 8.0.0
+	 * @since 8.1.1 Returns the settings page in place of throwing.
 	 *
-	 * @return void
+	 * @return array|null The response that refuses the connect; null to go on.
 	 *
-	 * @throws Exception When this site's registration is not settled.
+	 * @throws Exception When no license is active, or the site cannot register at all.
 	 */
-	private function require_v3_site_registration(): void {
+	private function require_v3_site_registration(): ?array {
 
 		$registration = \Uncanny_Automator\App\Infrastructure\automator_platform_site_registration();
 		if ( null === $registration ) {
@@ -389,11 +396,23 @@ trait OAuth_App_Integration_V3 {
 		// license is active. Never "reconnect": the app is not the problem.
 		$status = $registration->status();
 		if ( $status->is_registered() ) {
-			return;
+			return null;
 		}
 
-		throw new Exception(
-			wp_kses( \Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure_Message::for_registration( $status )->text(), array() )
+		// The admin is connecting an app: the registration is needed now.
+		( new \Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need() )->note();
+
+		if ( $status->is_waiting_on_license() ) {
+			throw new Exception(
+				wp_kses( \Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure_Message::for_registration( $status )->text(), array() )
+			);
+		}
+
+		return array(
+			'success'      => false,
+			'redirect_url' => $this->get_settings_page_url(
+				array( \Uncanny_Automator\App\Presentation\Admin\Site_Registration_Connect_Hint::REFUSED_PARAM => '1' )
+			),
 		);
 	}
 

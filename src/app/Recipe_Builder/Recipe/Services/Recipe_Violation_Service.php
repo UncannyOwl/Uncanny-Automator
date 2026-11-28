@@ -23,6 +23,7 @@ use Uncanny_Automator\App\Recipe_Builder\Recipe\Wire_Serializer\Enums\Wire_Node_
 use Uncanny_Automator\App\Recipe_Builder\Recipe\Wire_Serializer\Recipe_Entity_Availability_Resolver;
 use Uncanny_Automator\App\Recipe_Builder\Recipe\Wire_Serializer\Run_As_Availability_Resolver;
 use Uncanny_Automator\App\Recipe_Builder\Trigger\Services\Trigger_Registry_Service;
+use Uncanny_Automator\App\Recipe_Builder\User_Selector\Value_Objects\User_Selector_Fallback;
 use Uncanny_Automator\App\Recipe_Builder\User_Selector\Value_Objects\User_Selector_Source;
 
 /**
@@ -85,8 +86,9 @@ final class Recipe_Violation_Service {
 	public const ITEM_INTEGRATION_UNAVAILABLE = 'item_integration_unavailable';
 
 	/**
-	 * Violation code: the recipe runs as an existing user, but the value used
-	 * to find that user was left blank.
+	 * Violation code: the recipe's run-as setting was saved with a blank value
+	 * it needs: the value used to find an existing user, or the email and
+	 * username of a user the recipe creates.
 	 *
 	 * @var string
 	 */
@@ -893,11 +895,15 @@ final class Recipe_Violation_Service {
 	/**
 	 * Run-as rules, read off `flow.run_as` as the tree already projects it.
 	 *
-	 * One rule today: a recipe that runs as an *existing* user needs a value
-	 * to find that user by. `User_Selector` deliberately accepts an empty
-	 * string at save time — the builder seeds the field before the author
-	 * fills it — so the non-empty requirement has to be a publish-time gate
-	 * or it is no requirement at all.
+	 * A recipe that runs as an *existing* user needs a value to find that user
+	 * by, and a user the recipe creates (a *new* user, or the existing-user
+	 * "create a new user" fallback) needs an email or a username.
+	 * `User_Selector` deliberately accepts these blank at save time (the
+	 * builder seeds the match value before the author fills it, and an imported
+	 * template leaves the new user's details for the site owner), so the
+	 * requirement has to be a publish-time gate or it is no requirement at all.
+	 * On a live recipe `User_Selector_Service` applies the created-user rule
+	 * at save too (`created_user_violations()`).
 	 *
 	 * A recipe with no run-as configured is not a violation: the projection
 	 * is null and this returns nothing. Neither is a run-as setting this site
@@ -918,15 +924,67 @@ final class Recipe_Violation_Service {
 			return array();
 		}
 
-		if ( User_Selector_Source::EXISTING_USER !== ( $fields['SOURCE']['value'] ?? '' ) ) {
+		$violations = array();
+
+		$is_existing_user = User_Selector_Source::EXISTING_USER === ( $fields['SOURCE']['value'] ?? '' );
+		if ( $is_existing_user && '' === trim( (string) ( $fields['UNIQUE_FIELD_VALUE']['value'] ?? '' ) ) ) {
+			$violations[] = $this->run_as_incomplete();
+		}
+
+		return array_merge( $violations, $this->created_user_violations( $fields ) );
+	}
+
+	/**
+	 * The run-as rule for a user the recipe creates (the new-user source, or the
+	 * existing-user "Create a new user" fallback): it needs an email or a
+	 * username. Read off run-as fields as `flow.run_as` projects them
+	 * (`User_Selector_Wire_Mapper::to_wire_fields()`).
+	 *
+	 * `User_Selector_Service` also applies it to a run-as saved on a live
+	 * recipe, so the recipe can't be left live with a user it can't create.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @param array<string,mixed> $fields Run-as fields.
+	 *
+	 * @return Recipe_Violation[]
+	 */
+	public function created_user_violations( array $fields ): array {
+		$source = $fields['SOURCE']['value'] ?? '';
+
+		if ( User_Selector_Source::NEW_USER === $source ) {
+			$prefix = 'NEW_USER_';
+		} elseif ( User_Selector_Source::EXISTING_USER === $source && User_Selector_Fallback::CREATE_NEW_USER === ( $fields['EXISTING_USER_FALLBACK']['value'] ?? '' ) ) {
+			$prefix = 'CREATE_USER_';
+		} else {
 			return array();
 		}
 
-		if ( '' !== trim( (string) ( $fields['UNIQUE_FIELD_VALUE']['value'] ?? '' ) ) ) {
-			return array();
+		return $this->run_as_has_user_details( $fields, $prefix ) ? array() : array( $this->run_as_new_user_incomplete() );
+	}
+
+	/**
+	 * Whether the run-as fields give a user the recipe creates an email or a
+	 * username, the details the run needs to create that user.
+	 *
+	 * @param array<string,mixed> $fields Run-as fields as `flow.run_as` projects them.
+	 * @param string              $prefix Field-code prefix of the lane: `NEW_USER_` or `CREATE_USER_`.
+	 *
+	 * @return bool
+	 */
+	private function run_as_has_user_details( array $fields, string $prefix ): bool {
+		$codes = array(
+			$prefix . 'EMAIL',
+			$prefix . 'USERNAME',
+		);
+
+		foreach ( $codes as $code ) {
+			if ( '' !== trim( (string) ( $fields[ $code ]['value'] ?? '' ) ) ) {
+				return true;
+			}
 		}
 
-		return array( $this->run_as_incomplete() );
+		return false;
 	}
 
 	/**
@@ -939,6 +997,19 @@ final class Recipe_Violation_Service {
 		return new Recipe_Violation(
 			self::RECIPE_RUN_AS_INCOMPLETE,
 			esc_html_x( 'The recipe runs as an existing user, but no value was set to find that user by.', 'Recipe violation message', 'uncanny-automator' )
+		);
+	}
+
+	/**
+	 * The run-as violation raised when a user the recipe creates has no email
+	 * and no username.
+	 *
+	 * @return Recipe_Violation
+	 */
+	private function run_as_new_user_incomplete(): Recipe_Violation {
+		return new Recipe_Violation(
+			self::RECIPE_RUN_AS_INCOMPLETE,
+			esc_html_x( 'The recipe can create a new user, but no email or username was set for that user.', 'Recipe violation message', 'uncanny-automator' )
 		);
 	}
 

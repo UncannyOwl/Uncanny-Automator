@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace Uncanny_Automator\App\Presentation\Admin;
 
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Register_Answer;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure_Message;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Site_Registration;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Challenge_Progress;
@@ -11,6 +12,7 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registr
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration_Status;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Sync;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice;
+use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Dismissal;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Message;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Screen;
 
@@ -19,7 +21,8 @@ use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Screen;
  * move handoff R1) — with the one repair control, Re-check registration.
  *
  * Reads {@see Platform_Site_Registration::status()}, the one answer to where
- * the registration stands, and shows only when an attempt failed: the
+ * the registration stands, and shows only when an attempt failed on a site
+ * that depends on the registration ({@see Registration_Need}): the
  * platform refused it (with its description — the L286 host refusal among
  * them), could not reach this site's challenge endpoint (the URL is named),
  * or the last attempt failed in passing and is being retried. Never after a
@@ -32,9 +35,11 @@ use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Screen;
  * now instead of disconnecting and reconnecting an app whose connection on
  * the platform was never the problem.
  *
- * Shown by the notice center on every wp-admin page; no dismiss, it shows
- * until the registration is fixed. The outcome of a re-check is its own
- * notice, {@see Registration_Recheck_Outcome_Notice}.
+ * Shown by the notice center on every wp-admin page. A failed registration
+ * can be dismissed for the whole site, for good; the next new need shows it
+ * again. Connections out of sync cannot: they show until repaired. The
+ * outcome of a re-check is its own notice,
+ * {@see Registration_Recheck_Outcome_Notice}.
  *
  * @since 8.0.0
  */
@@ -56,14 +61,21 @@ final class Site_Registration_Status_Notice extends Notice {
 	private $recheck;
 
 	/**
+	 * @var Registration_Need
+	 */
+	private $need;
+
+	/**
 	 * @param Platform_Site_Registration   $registration Where the registration stands.
 	 * @param Connection_Sync              $sync         Says whether connections are stuck out of sync.
 	 * @param Registration_Recheck_Control $recheck      The repair control.
+	 * @param Registration_Need            $need         Says whether the site depends on the registration.
 	 */
-	public function __construct( Platform_Site_Registration $registration, Connection_Sync $sync, Registration_Recheck_Control $recheck ) {
+	public function __construct( Platform_Site_Registration $registration, Connection_Sync $sync, Registration_Recheck_Control $recheck, Registration_Need $need ) {
 		$this->registration = $registration;
 		$this->sync         = $sync;
 		$this->recheck      = $recheck;
+		$this->need         = $need;
 	}
 
 	/**
@@ -72,6 +84,23 @@ final class Site_Registration_Status_Notice extends Notice {
 	public function id(): string {
 
 		return 'platform-registration';
+	}
+
+	/**
+	 * Given for the latest new need, so the next one shows the notice again.
+	 * None while the notice is about connections out of sync.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @return Notice_Dismissal
+	 */
+	public function dismissal(): Notice_Dismissal {
+
+		if ( $this->registration->status()->is_registered() && $this->sync->is_stuck() ) {
+			return Notice_Dismissal::none();
+		}
+
+		return Notice_Dismissal::per_site( 0, $this->need->marker() );
 	}
 
 	/**
@@ -84,7 +113,7 @@ final class Site_Registration_Status_Notice extends Notice {
 		$status = $this->registration->status();
 
 		if ( $status->needs_attention() ) {
-			return $this->attention( $status );
+			return $this->need->exists() ? $this->attention( $status ) : null;
 		}
 
 		if ( $status->is_registered() && $this->sync->is_stuck() ) {

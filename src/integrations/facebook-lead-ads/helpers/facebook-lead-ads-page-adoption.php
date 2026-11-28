@@ -10,6 +10,7 @@ namespace Uncanny_Automator\Integrations\Facebook_Lead_Ads;
 
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Http;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Site_Registration;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need;
 use Uncanny_Automator\App\Infrastructure\Connections\Adopt_Result;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection;
 use Uncanny_Automator\App\Infrastructure\Connections\Owed_Work;
@@ -165,6 +166,13 @@ class Facebook_Lead_Ads_Page_Adoption {
 	private $keys;
 
 	/**
+	 * Told that the pages depend on the site's registration.
+	 *
+	 * @var Registration_Need
+	 */
+	private $need;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Platform_Connections_Api            $api          The platform's connection routes.
@@ -174,6 +182,7 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 * @param Facebook_Lead_Ads_Page_Subscription $subscription Subscribes and tears down a page's connection.
 	 * @param Owed_Work|null                      $owed         Keeps unfinished adoption owed.
 	 * @param Pending_Operation_Key|null          $keys         The Idempotency-Key of each adoption under way.
+	 * @param Registration_Need|null              $need         Told that the pages depend on the registration.
 	 */
 	public function __construct(
 		Platform_Connections_Api $api,
@@ -182,7 +191,8 @@ class Facebook_Lead_Ads_Page_Adoption {
 		Facebook_Lead_Ads_Page_Connections $connections,
 		Facebook_Lead_Ads_Page_Subscription $subscription,
 		?Owed_Work $owed = null,
-		?Pending_Operation_Key $keys = null
+		?Pending_Operation_Key $keys = null,
+		?Registration_Need $need = null
 	) {
 		$this->api          = $api;
 		$this->registration = $registration;
@@ -191,6 +201,7 @@ class Facebook_Lead_Ads_Page_Adoption {
 		$this->subscription = $subscription;
 		$this->owed         = $owed ?? new Owed_Work( 'fbla_page_adoption', self::CRON_HOOK );
 		$this->keys         = $keys ?? new Pending_Operation_Key();
+		$this->need         = $need ?? new Registration_Need();
 	}
 
 	/**
@@ -223,6 +234,13 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 * @return void
 	 */
 	public function reconnected() {
+		$this->need->note();
+
+		// A settled registration already meets it.
+		if ( $this->registration->is_settled() ) {
+			$this->need->answered();
+		}
+
 		automator_delete_option( self::REFUSALS_OPTION );
 		$this->owe();
 	}
@@ -279,6 +297,7 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 */
 	public function disconnected() {
 		$this->subscription->tear_down_all();
+		$this->need->release( Facebook_Lead_Ads_Page_Connections::INTEGRATION );
 		automator_delete_option( self::REFUSALS_OPTION );
 		automator_delete_option( self::READOPT_OPTION );
 		$this->owed->settle();
@@ -338,12 +357,17 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 */
 	public function run() {
 
+		$pages = $this->connected_pages();
+
+		// Connected pages depend on the registration, settled or not.
+		if ( array() !== $pages ) {
+			$this->need->depend( Facebook_Lead_Ads_Page_Connections::INTEGRATION );
+		}
+
 		if ( ! Platform_Http::platform_enabled() || ! $this->registration->is_settled() ) {
 			$this->owed->failed();
 			return false;
 		}
-
-		$pages = $this->connected_pages();
 
 		// Nothing to adopt. Rows are left alone: a disconnect ends them
 		// itself ({@see disconnected()}), and a connect stores its pages in

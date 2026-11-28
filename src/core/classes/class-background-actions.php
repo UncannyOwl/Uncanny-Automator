@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator;
 
+use Uncanny_Automator\Integrations\Common\Tokens\User_Ip_Address;
 use WP_Error;
 
 use function Uncanny_Automator\App\Infrastructure\automator_license_manager;
@@ -39,6 +40,13 @@ class Background_Actions {
 	 * The legacy setting. Frozen since 8.0.0: read, never saved from the UI.
 	 */
 	const OPTION_NAME = 'uncanny_automator_background_actions';
+
+	/**
+	 * The action_data key that carries the dispatching visitor's IP to the loopback request.
+	 *
+	 * @since 8.1.1
+	 */
+	const DISPATCHING_IP_KEY = 'dispatching_user_ip';
 
 	/**
 	 * __construct
@@ -299,17 +307,21 @@ class Background_Actions {
 
 		$url = get_rest_url() . AUTOMATOR_REST_API_END_POINT . self::ENDPOINT;
 
+		// The loopback's client is the server, so the visitor's IP travels in the signed payload.
+		$payload = $this->action;
+		$payload['action_data'][ self::DISPATCHING_IP_KEY ] = User_Ip_Address::from_request();
+
 		$auth        = new Auth();
 		$secret_key  = $auth->get_secret_key();
 		$timestamp   = time();
-		$action_json = wp_json_encode( $this->action );
+		$action_json = wp_json_encode( $payload );
 		$data        = $action_json . $timestamp;
 		$signature   = $auth->generate_token( $data, $secret_key );
 
 		$request = array(
 			'body'    => wp_json_encode(
 				array(
-					'action'    => $this->action,
+					'action'    => $payload,
 					'timestamp' => $timestamp,
 					'signature' => $signature,
 				)
@@ -473,7 +485,14 @@ class Background_Actions {
 			return;
 		}
 
-		$this->run_action( $action );
+		// A dispatch from before this key existed leaves it out: the token then reads this request, as it did.
+		User_Ip_Address::use_dispatching_ip( $action['action_data'][ self::DISPATCHING_IP_KEY ] ?? null );
+
+		try {
+			$this->run_action( $action );
+		} finally {
+			User_Ip_Address::use_dispatching_ip( null );
+		}
 	}
 
 	/**

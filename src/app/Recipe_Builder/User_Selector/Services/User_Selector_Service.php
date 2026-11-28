@@ -14,6 +14,8 @@ declare(strict_types=1);
 namespace Uncanny_Automator\App\Recipe_Builder\User_Selector\Services;
 
 use Uncanny_Automator\App\Events\Recipe_Change_Events;
+use Uncanny_Automator\App\Recipe_Builder\Recipe\Services\Recipe_Violation_Service;
+use Uncanny_Automator\App\Recipe_Builder\Recipe\Value_Objects\Recipe_Status;
 use Uncanny_Automator\App\Recipe_Builder\User_Selector\User_Selector;
 use Uncanny_Automator\App\Recipe_Builder\User_Selector\User_Selector_Config;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\User_Selector_Store;
@@ -52,6 +54,15 @@ class User_Selector_Service {
 	private User_Selector_Availability $availability;
 
 	/**
+	 * The recipe rules a run-as saved on a live recipe must meet. Resolved when
+	 * first needed: the violation service builds recipe trees, which read run-as
+	 * settings through this service.
+	 *
+	 * @var Recipe_Violation_Service|null
+	 */
+	private ?Recipe_Violation_Service $violations;
+
+	/**
 	 * Constructor.
 	 *
 	 * Allows dependency injection for testing while maintaining
@@ -59,10 +70,12 @@ class User_Selector_Service {
 	 *
 	 * @param User_Selector_Store|null        $store        Optional store for testing.
 	 * @param User_Selector_Availability|null $availability Optional availability for testing.
+	 * @param Recipe_Violation_Service|null   $violations   Optional recipe rules for testing.
 	 */
-	public function __construct( ?User_Selector_Store $store = null, ?User_Selector_Availability $availability = null ) {
+	public function __construct( ?User_Selector_Store $store = null, ?User_Selector_Availability $availability = null, ?Recipe_Violation_Service $violations = null ) {
 		$this->store        = $store ?? new WP_User_Selector_Store();
 		$this->availability = $availability ?? new User_Selector_Availability();
+		$this->violations   = $violations;
 	}
 
 	/**
@@ -83,14 +96,16 @@ class User_Selector_Service {
 	 *
 	 * The one authoring write behind REST and MCP. Refused with
 	 * `User_Selector_Availability::REQUIRES_PRO` when no user resolver is
-	 * registered, because nothing would act on the setting.
+	 * registered, because nothing would act on the setting. On a live recipe it
+	 * is also refused when a user the recipe creates has no email and no
+	 * username (`Recipe_Violation_Service::created_user_violations()`).
 	 *
 	 * @param int   $recipe_id Recipe ID.
 	 * @param array $data      User selector data.
 	 * @return array|\WP_Error User selector data on success, WP_Error on failure.
 	 */
 	public function save_user_selector( int $recipe_id, array $data ) {
-		return $this->write( $recipe_id, $data, true );
+		return $this->write( $recipe_id, $data, false );
 	}
 
 	/**
@@ -98,8 +113,8 @@ class User_Selector_Service {
 	 * duplicate, or an imported recipe.
 	 *
 	 * Copying carries a setting the source recipe already holds, so it is not
-	 * refused when no user resolver is registered: the copy keeps the setting
-	 * the way the source recipe does, and the run ignores it the same way.
+	 * refused when no user resolver is registered, nor checked against a live
+	 * recipe: the copy keeps the setting the way the source recipe does.
 	 *
 	 * @since 8.0.0
 	 *
@@ -108,20 +123,20 @@ class User_Selector_Service {
 	 * @return array|\WP_Error User selector data on success, WP_Error on failure.
 	 */
 	public function copy_user_selector( int $recipe_id, array $data ) {
-		return $this->write( $recipe_id, $data, false );
+		return $this->write( $recipe_id, $data, true );
 	}
 
 	/**
 	 * Validate and persist a user selector as one recipe operation.
 	 *
-	 * @param int   $recipe_id          Recipe ID.
-	 * @param array $data               User selector data.
-	 * @param bool  $needs_availability Whether the write is refused when no user resolver is registered.
+	 * @param int   $recipe_id Recipe ID.
+	 * @param array $data      User selector data.
+	 * @param bool  $is_copy   Whether the write copies a source recipe's setting: a copy is neither refused when no user resolver is registered nor checked against a live recipe.
 	 * @return array|\WP_Error User selector data on success, WP_Error on failure.
 	 */
-	private function write( int $recipe_id, array $data, bool $needs_availability ) {
+	private function write( int $recipe_id, array $data, bool $is_copy ) {
 		return Recipe_Change_Events::operation(
-			function () use ( $recipe_id, $data, $needs_availability ) {
+			function () use ( $recipe_id, $data, $is_copy ) {
 				try {
 					// Validate recipe exists.
 					$recipe = get_post( $recipe_id );
@@ -133,7 +148,7 @@ class User_Selector_Service {
 						);
 					}
 
-					$refusal = $needs_availability ? $this->availability->refusal() : null;
+					$refusal = $is_copy ? null : $this->availability->refusal();
 					if ( null !== $refusal ) {
 						return $refusal;
 					}
@@ -143,6 +158,11 @@ class User_Selector_Service {
 
 					// Create domain object (validates invariants).
 					$user_selector = new User_Selector( $config );
+
+					$live_refusal = $is_copy ? null : $this->live_recipe_refusal( $recipe, $user_selector );
+					if ( null !== $live_refusal ) {
+						return $live_refusal;
+					}
 
 					// Persist.
 					$saved = $this->store->save( $user_selector );
@@ -170,6 +190,41 @@ class User_Selector_Service {
 
 				return $result;
 			}
+		);
+	}
+
+	/**
+	 * The refusal for a run-as a live recipe can't run, or null when it may be saved.
+	 *
+	 * A live recipe runs whenever its trigger fires, so a user it creates needs an
+	 * email or a username now, not the next time the recipe goes live. A blank
+	 * value to match an existing user still saves on a live recipe: the builder
+	 * seeds one when a user-data item is added, and going live checks it.
+	 *
+	 * @param \WP_Post      $recipe        The recipe post.
+	 * @param User_Selector $user_selector The run-as as it would be saved.
+	 *
+	 * @return \WP_Error|null
+	 */
+	private function live_recipe_refusal( \WP_Post $recipe, User_Selector $user_selector ): ?\WP_Error {
+		if ( Recipe_Status::PUBLISH !== $recipe->post_status ) {
+			return null;
+		}
+
+		$violations = ( $this->violations ?? Recipe_Violation_Service::instance() )->created_user_violations(
+			( new User_Selector_Wire_Mapper() )->to_wire_fields( $user_selector )
+		);
+		if ( array() === $violations ) {
+			return null;
+		}
+
+		return Recipe_Violation_Service::rejection_error(
+			$violations,
+			sprintf(
+				/* translators: %s The reason the run-as setting can't be saved. */
+				esc_html_x( 'This recipe is live, so its run-as setting can’t be saved: %s', 'User selector error', 'uncanny-automator' ),
+				$violations[0]->to_wire()['message']
+			)
 		);
 	}
 

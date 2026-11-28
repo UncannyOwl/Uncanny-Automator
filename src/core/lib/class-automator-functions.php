@@ -2791,13 +2791,50 @@ class Automator_Functions {
 			return false;
 		}
 
-		// Get the plugin directory from WordPress.
+		$file_path = wp_normalize_path( $file_path );
+		foreach ( $this->automator_plugin_roots() as $root ) {
+			if ( 0 === strpos( $file_path, $root ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * The folders Automator's own plugins live in: Free, Pro and the Elite Integrations Addon, each by its usual
+	 * folder under the plugins directory, as written, and, while it is loaded, by its main file's constant.
+	 *
+	 * PHP reports a class's file by its resolved path, so a plugin folder reached through a symlink, or renamed
+	 * (`uncanny-automator-1` after a second upload, a checkout under another name), lies outside the plugins
+	 * directory's usual folder names; matching only those named every built-in app "3rd-party" there. A loaded
+	 * plugin's main-file constant holds its resolved path already (PHP resolves `__FILE__`). Nothing is resolved
+	 * here: the folder of a plugin that isn't loaded can point anywhere, even outside open_basedir, where resolving
+	 * it warns on every call.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @return string[] Normalized folder paths, each with a trailing slash.
+	 */
+	private function automator_plugin_roots() {
 		$plugin_dir = defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR : WP_CONTENT_DIR . '/plugins';
+		$folders    = array();
 
-		// Build pattern using actual WordPress plugin directory
-		$pattern = '#' . preg_quote( $plugin_dir, '#' ) . '/(uncanny-automator(?:-pro|-elite-integrations-addon)?)/#';
+		foreach ( array( 'uncanny-automator', 'uncanny-automator-pro', 'uncanny-automator-elite-integrations-addon' ) as $folder ) {
+			$folders[] = $plugin_dir . '/' . $folder;
+		}
 
-		// If it matches our core plugins, it's NOT third-party
-		return preg_match( $pattern, $file_path ) !== 1;
+		foreach ( array( 'AUTOMATOR_BASE_FILE', 'AUTOMATOR_PRO_FILE', 'UAEI_PLUGIN_FILE' ) as $main_file ) {
+			if ( defined( $main_file ) ) {
+				$folders[] = dirname( (string) constant( $main_file ) );
+			}
+		}
+
+		$roots = array();
+		foreach ( $folders as $folder ) {
+			$roots[] = trailingslashit( wp_normalize_path( $folder ) );
+		}
+
+		return array_values( array_unique( $roots ) );
 	}
 }

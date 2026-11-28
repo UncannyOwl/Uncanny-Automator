@@ -190,6 +190,42 @@ final class Field_Registry_Service {
 	}
 
 	/**
+	 * Flat list of raw field configs for the recipe builder, each carrying
+	 * `groupId`: the key of the option group the field is declared in, or the
+	 * field's own option code when it is declared outside a group.
+	 *
+	 * The builder's field engine sends `groupId` back as `group_id` with the
+	 * field's options requests, and remote-data and AJAX handlers read the
+	 * parent field's value under that key. The key is camelCase because it is
+	 * the field engine's own attribute name.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @param string $integration_code
+	 * @param string $item_type
+	 * @param string $item_code
+	 * @return array|WP_Error
+	 */
+	public function get_builder_item_fields( string $integration_code, string $item_type, string $item_code ) {
+		$grouped = $this->get_item_fields_grouped( $integration_code, $item_type, $item_code );
+
+		if ( is_wp_error( $grouped ) ) {
+			return $grouped;
+		}
+
+		$fields = array();
+
+		foreach ( $grouped as $group_code => $group ) {
+			foreach ( $this->flatten_grouped( array( $group ) ) as $field ) {
+				$field['groupId'] = (string) $group_code;
+				$fields[]         = $field;
+			}
+		}
+
+		return $fields;
+	}
+
+	/**
 	 * Whether an item declares any field of its author's own: anything but
 	 * the custom item name this registry appends to every item. An item
 	 * whose fields cannot be resolved counts as declaring some, so a caller

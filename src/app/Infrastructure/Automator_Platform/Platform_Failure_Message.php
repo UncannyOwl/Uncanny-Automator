@@ -434,7 +434,7 @@ final class Platform_Failure_Message {
 
 		// The platform's customer sentence is whole (contract §4.10); an older
 		// platform's text, or the status and type, is a fragment.
-		$text = 1 === preg_match( '/[.!?]$/', $status->description() )
+		$text = self::ends_a_sentence( $status->description() )
 			/* translators: %s: the platform's sentence, ending in its own full stop */
 			? sprintf( esc_html_x( "The Automator App Platform refused this site's registration. %s", 'Automator App Platform', 'uncanny-automator' ), $why )
 			/* translators: %s: the platform's reason */
@@ -585,10 +585,30 @@ final class Platform_Failure_Message {
 			return sprintf( esc_html_x( "The Automator App Platform couldn't find a public address for this site (%s) in DNS yet, so it couldn't confirm it. If the domain changed recently, DNS can take a while to update everywhere.", 'Automator App Platform', 'uncanny-automator' ), esc_html( $host ) );
 		}
 
-		return '' !== $status->description()
+		if ( '' === $status->description() ) {
+			return esc_html_x( 'The last attempt to register this site with the Automator App Platform failed.', 'Automator App Platform', 'uncanny-automator' );
+		}
+
+		return self::ends_a_sentence( $status->description() )
+			/* translators: %s: the platform's sentence, ending in its own full stop */
+			? sprintf( esc_html_x( 'The last attempt to register this site with the Automator App Platform failed. %s', 'Automator App Platform', 'uncanny-automator' ), esc_html( $status->description() ) )
 			/* translators: %s: the platform's reason */
-			? sprintf( esc_html_x( 'The last attempt to register this site with the Automator App Platform failed: %s.', 'Automator App Platform', 'uncanny-automator' ), esc_html( $status->description() ) )
-			: esc_html_x( 'The last attempt to register this site with the Automator App Platform failed.', 'Automator App Platform', 'uncanny-automator' );
+			: sprintf( esc_html_x( 'The last attempt to register this site with the Automator App Platform failed: %s.', 'Automator App Platform', 'uncanny-automator' ), esc_html( $status->description() ) );
+	}
+
+	/**
+	 * Whether the platform's text is a whole sentence (contract §4.10), told
+	 * after a lead-in as one; an older platform's text is a fragment.
+	 *
+	 * @since 8.1.1
+	 *
+	 * @param string $text The platform's text.
+	 *
+	 * @return bool
+	 */
+	private static function ends_a_sentence( string $text ): bool {
+
+		return 1 === preg_match( '/[.!?]$/', $text );
 	}
 
 	/**
