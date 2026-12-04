@@ -61,7 +61,7 @@ final class Addon_Card_Response {
 	/**
 	 * The card blurb.
 	 *
-	 * The five shipped addons carry a longer written description than the
+	 * The six shipped addons carry a longer written description than the
 	 * feed's; anything else falls back to the feed.
 	 *
 	 * @param Addon $addon The addon.
@@ -102,6 +102,13 @@ final class Addon_Card_Response {
 			case 'Dynamic Content':
 				$description = esc_html_x(
 					'Define user-specific or global dynamic content blocks and shortcodes that update in real-time for use with Uncanny Automator.',
+					'Addons',
+					'uncanny-automator'
+				);
+				break;
+			case 'User Tags':
+				$description = esc_html_x(
+					'Create your own tags for WordPress users (e.g. "VIP" or "Needs follow-up") and let recipes add tags, remove them, and run actions for every tagged user.',
 					'Addons',
 					'uncanny-automator'
 				);

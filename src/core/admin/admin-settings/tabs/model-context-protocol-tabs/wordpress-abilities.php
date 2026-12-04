@@ -178,9 +178,9 @@ class Admin_Settings_Model_Context_Protocol_WordPress_Abilities {
 					'unknownOutcome' => esc_html__( 'The saved setting could not be confirmed. Refresh the page to check it.', 'uncanny-automator' ),
 					'saving'         => esc_html__( 'Saving…', 'uncanny-automator' ),
 					/* translators: %s Name of the ability that was switched on. */
-					'savedOn'        => esc_html__( '%s is on.', 'uncanny-automator' ),
+					'savedOn'        => esc_html__( '%s is on for all AI apps connected to this site.', 'uncanny-automator' ),
 					/* translators: %s Name of the ability that was switched off. */
-					'savedOff'       => esc_html__( '%s is off.', 'uncanny-automator' ),
+					'savedOff'       => esc_html__( '%s is off for all AI apps connected to this site.', 'uncanny-automator' ),
 					/* translators: %d Number of abilities switched on in a group. */
 					'someOn'         => esc_html_x( '%d on', 'MCP WordPress abilities group state', 'uncanny-automator' ),
 					/* translators: %d Number of abilities switched on across all groups. */

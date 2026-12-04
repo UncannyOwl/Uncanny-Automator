@@ -80,6 +80,22 @@ class Hosted_Read_Cache {
 	}
 
 	/**
+	 * The kept read, or null when nothing is kept. Never reads.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @param string $scope The credential the read is made with.
+	 * @param string $read  The read path and query.
+	 *
+	 * @return array|null
+	 */
+	public function kept( string $scope, string $read ): ?array {
+		$kept = $this->transients->get( $this->key( $scope, $read ) );
+
+		return is_array( $kept ) ? $kept : null;
+	}
+
+	/**
 	 * A fresh read from `$fetch`, kept in place of any earlier one, for a caller
 	 * that can't wait for the kept read to expire. An error is returned and
 	 * leaves the kept read as it was.

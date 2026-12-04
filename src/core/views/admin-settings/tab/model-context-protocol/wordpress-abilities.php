@@ -66,6 +66,7 @@ $render_behavior = static function ( array $annotations ) {
 			</div>
 
 			<p><strong><?php echo esc_html_x( 'Applies to:', 'MCP settings label', 'uncanny-automator' ); ?></strong> <?php echo esc_html_x( 'Each provider shows whether these controls also affect Uncanny Agent.', 'MCP settings help', 'uncanny-automator' ); ?></p>
+			<?php require Utilities::automator_get_view( 'admin-settings/tab/model-context-protocol/shared-settings-notice.php' ); ?>
 
 
 			<?php if ( ! $supported ) { ?>

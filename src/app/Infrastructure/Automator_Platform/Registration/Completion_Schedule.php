@@ -72,7 +72,7 @@ final class Completion_Schedule {
 
 		// A fresh attempt polls immediately (next_poll_at 0), so the event is
 		// due now — the next request of any kind spawns cron and finishes it.
-		$when = max( $this->challenge->next_poll_at(), time() );
+		$when = max( $this->challenge->next_poll_at(), $this->challenge->now() );
 		if ( (int) $scheduled === $when ) {
 			return;
 		}

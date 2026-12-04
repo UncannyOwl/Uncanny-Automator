@@ -105,6 +105,27 @@ final class Feature_State_Policy {
 	}
 
 	/**
+	 * Check whether a policy row shows every product feature.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @param Policy_State $policy_state License, connection, and allocation state.
+	 *
+	 * @return bool
+	 */
+	public static function shows_every_product_feature( Policy_State $policy_state ): bool {
+		$feature_state = self::evaluate( $policy_state );
+
+		foreach ( self::product_features() as $feature ) {
+			if ( ! $feature_state->is_visible( $feature ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Get the five product surfaces used by the Axis.
 	 *
 	 * Setup Wizard is an onboarding/recovery surface, not product access, and is

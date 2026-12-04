@@ -691,6 +691,7 @@ $page_builder = isset( $report['page_builder_module'] ) && is_array( $report['pa
 
 if ( ! empty( $page_builder ) ) :
 	$pb_healthy    = ! empty( $page_builder['healthy'] );
+	$pb_updating   = ! empty( $page_builder['updating'] );
 	$pb_engines    = isset( $page_builder['table_engines'] ) && is_array( $page_builder['table_engines'] ) ? $page_builder['table_engines'] : array();
 	$pb_tables     = isset( $page_builder['tables'] ) && is_array( $page_builder['tables'] ) ? $page_builder['tables'] : array();
 	$pb_queue      = isset( $page_builder['refresh_queue'] ) && is_array( $page_builder['refresh_queue'] ) ? $page_builder['refresh_queue'] : array();
@@ -726,11 +727,18 @@ if ( ! empty( $page_builder ) ) :
 		<td data-export-label="Status"><?php esc_html_e( 'Status', 'uncanny-automator' ); ?>:</td>
 		<td class="help"><?php esc_html_e( 'Whether the Page Builder that ships with Automator is running on this site.', 'uncanny-automator' ); ?></td>
 		<td>
-			<?php $pb_mark( $pb_healthy ); ?>
+			<?php
+			if ( $pb_updating ) {
+				// Another request is installing the tables for a few seconds. Nothing is wrong.
+				echo '<mark class="no">&ndash;</mark> ';
+			} else {
+				$pb_mark( $pb_healthy );
+			}
+			?>
 			<?php echo esc_html( isset( $page_builder['message'] ) ? $page_builder['message'] : '' ); ?>
 		</td>
 	</tr>
-	<?php if ( ! $pb_healthy ) : ?>
+	<?php if ( ! $pb_healthy && ! $pb_updating ) : ?>
 	<tr>
 		<td data-export-label="Technical detail"><?php esc_html_e( 'Technical detail', 'uncanny-automator' ); ?>:</td>
 		<td class="help"><?php esc_html_e( 'The exact reason Page Builder reported. Include this when contacting support.', 'uncanny-automator' ); ?></td>

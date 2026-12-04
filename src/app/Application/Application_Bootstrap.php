@@ -9,6 +9,15 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registr
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Outcomes;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Site_Address_Drift;
 use Uncanny_Automator\App\Presentation\Admin\Site_Restart_Reconnect_Notice;
+use Uncanny_Automator\App\Application\Mcp\Mcp_Client;
+use Uncanny_Automator\App\Feature_State\Application\Get_Allocation_Refresh_Need;
+use Uncanny_Automator\App\Feature_State\Infrastructure\Automator_Policy_State_Adapter;
+use Uncanny_Automator\App\Feature_State\Infrastructure\Mcp_Allocation_Facts_Reader;
+use Uncanny_Automator\App\Feature_State\Infrastructure\Mcp_Allocation_Facts_Refresh;
+use Uncanny_Automator\App\Infrastructure\License\License_Manager;
+use Uncanny_Automator\App\Infrastructure\Page_Builder\Page_Builder_Tables_Check;
+use Uncanny_Automator\App\Presentation\Admin\Saved_Checks_Control;
+use Uncanny_Automator\App\Presentation\Admin\Saved_Checks_Section;
 use Uncanny_Automator\App\Infrastructure\Connections\Restart_Disconnections;
 use Uncanny_Automator\App\Application\Services_Bootstrap;
 use Uncanny_Automator\App\Infrastructure\Async_Jobs\Inbox_Drainer;
@@ -29,7 +38,10 @@ use Uncanny_Automator\App\Presentation\Admin\App_Connections_Actions;
 use Uncanny_Automator\App\Presentation\Admin\Ai_Intro_Notice;
 use Uncanny_Automator\App\Presentation\Admin\App_Credits_Notice;
 use Uncanny_Automator\App\Presentation\Admin\Cache_Flushed_Notice;
+use Uncanny_Automator\App\Presentation\Admin\Ai_Connection_Removed_Notice;
+use Uncanny_Automator\App\Presentation\Admin\Ai_Site_License_Ended_Notice;
 use Uncanny_Automator\App\Presentation\Admin\Ai_Tool_Use_Limit_Notice;
+use Uncanny_Automator\App\Presentation\Admin\Mcp_Pending_Approval_Notice;
 use Uncanny_Automator\App\Presentation\Admin\App_Platform_Status_Tab;
 use Uncanny_Automator\App\Presentation\Admin\Background_App_Actions_Tab;
 use Uncanny_Automator\App\Presentation\Admin\Load_Errors_Notice;
@@ -69,6 +81,7 @@ use function Uncanny_Automator\App\Infrastructure\automator_connection_sync;
 use function Uncanny_Automator\App\Infrastructure\automator_credential_lift_observer;
 use function Uncanny_Automator\App\Infrastructure\automator_disconnect_service;
 use function Uncanny_Automator\App\Infrastructure\automator_legacy_upgrade_observer;
+use function Uncanny_Automator\App\Infrastructure\automator_license_manager;
 use function Uncanny_Automator\App\Infrastructure\automator_file_serve_controller;
 use function Uncanny_Automator\App\Infrastructure\automator_platform_connections_api;
 use function Uncanny_Automator\App\Infrastructure\automator_platform_callback_receiver;
@@ -148,6 +161,7 @@ class Application_Bootstrap {
 		$this->wire_site_registration_notices();
 		$this->wire_app_connections_admin();
 		$this->wire_background_app_actions_admin();
+		$this->wire_saved_checks_admin();
 		$this->wire_notice_center();
 		$this->wire_file_serve();
 	}
@@ -416,6 +430,9 @@ class Application_Bootstrap {
 		automator_notice_center()->register();
 		automator_notice_center()->add( new Ai_Intro_Notice() );
 		automator_notice_center()->add( new Ai_Tool_Use_Limit_Notice() );
+		automator_notice_center()->add( new Ai_Site_License_Ended_Notice() );
+		automator_notice_center()->add( new Ai_Connection_Removed_Notice() );
+		automator_notice_center()->add( new Mcp_Pending_Approval_Notice() );
 		automator_notice_center()->add( new Log_Size_Notice() );
 		automator_notice_center()->add( new Recipe_Import_Notice() );
 		automator_notice_center()->add( new Load_Errors_Notice() );
@@ -439,6 +456,54 @@ class Application_Bootstrap {
 		}
 
 		( new Background_App_Actions_Tab() )->register();
+	}
+
+	/**
+	 * Settings > Advanced > Cache and saved checks > Saved checks: the rows that show
+	 * what Automator saved about this site's plan and credits and about the
+	 * Page Builder tables, and the buttons that run each check again.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return void
+	 */
+	private function wire_saved_checks_admin(): void {
+
+		if ( ! is_admin() ) {
+			return;
+		}
+
+		// The section is an optional repair surface. A malformed service URL from
+		// a third-party filter, or any other setup failure, must not take the
+		// rest of the admin down with it.
+		try {
+			$licenses = automator_license_manager();
+			if ( ! $licenses instanceof License_Manager ) {
+				return;
+			}
+
+			$observations = new Mcp_Allocation_Facts_Reader( $licenses );
+			$policy_state = new Automator_Policy_State_Adapter( $licenses, $observations );
+			$need         = new Get_Allocation_Refresh_Need( $policy_state, $policy_state, $observations );
+			$tables       = new Page_Builder_Tables_Check();
+
+			// A third-party filter can supply an address the plan and credits
+			// service cannot be reached at. The table check does not need that
+			// service, so only the plan and credits button goes away.
+			try {
+				$plan_and_credits = new Mcp_Allocation_Facts_Refresh( $licenses, Mcp_Client::get_inference_url() );
+			} catch ( \Throwable $error ) {
+				unset( $error );
+				$plan_and_credits = null;
+			}
+
+			$control = new Saved_Checks_Control( $plan_and_credits, $tables );
+
+			$control->register();
+			( new Saved_Checks_Section( $control, $need, $observations, $tables ) )->register();
+		} catch ( \Throwable $error ) {
+			unset( $error );
+		}
 	}
 
 	/**

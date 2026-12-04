@@ -13,6 +13,7 @@ use Uncanny_Automator\App\Presentation\Admin\Page_Builder_Notice;
 
 use Uncanny_Automator\App\Application\Page_Builder\Can_Load_Page_Builder;
 use Uncanny_Automator\App\Infrastructure\Page_Builder\Page_Builder_Settings;
+use UncannyPageBuilder\Infrastructure\Persistence\SchemaInstallInProgressException;
 use UncannyPageBuilder\Infrastructure\Persistence\SourceTransactionsUnavailableException;
 use UncannyPageBuilder\Infrastructure\WordPress\WpCronWorkingCanvasRefreshQueue;
 
@@ -214,6 +215,16 @@ class Module {
 			$this->set_status( 'active', 'Automator owns and booted the embedded Page Builder runtime.' );
 		} catch ( Module_Missing $throwable ) {
 			$this->set_status( 'module_class_missing', $throwable->getMessage() );
+		} catch ( SchemaInstallInProgressException $throwable ) {
+			// Another request is installing Page Builder's tables, which takes a
+			// moment after an update. This request goes on without Page Builder
+			// instead of waiting for it, so no PHP worker is held, and a published
+			// page still shows from the copy stored in its post content. It is a
+			// status of its own, outside UNAVAILABLE_STATUSES, so nobody is shown
+			// a failure notice for something that ends by itself. An install that
+			// ran and could not be verified is not this case: it reaches the
+			// catch below and is reported as a failed start.
+			$this->set_status( 'schema_installing', $this->safe_exception_message( $throwable ) );
 		} catch ( SourceTransactionsUnavailableException $throwable ) {
 			$this->database_engine_failure = true;
 			$this->set_status(
@@ -259,7 +270,10 @@ class Module {
 	public function run_site_health_test(): array {
 		$healthy  = $this->is_healthy();
 		$inactive = 'inactive' === $this->status;
-		$status   = $healthy || $inactive ? 'good' : 'recommended';
+		// Another request is installing the tables. It takes seconds and needs no action, so it
+		// is not reported as a problem.
+		$updating = 'schema_installing' === $this->status;
+		$status   = $healthy || $inactive || $updating ? 'good' : 'recommended';
 
 		if ( in_array( $this->status, array( 'boot_failed', 'module_class_missing', 'standalone_runtime_active', 'dom_extension_missing' ), true ) ) {
 			$status = 'critical';
@@ -273,7 +287,9 @@ class Module {
 				? esc_html_x( 'Uncanny Page Builder is ready to use', 'Site Health result', 'uncanny-automator' )
 				: ( $inactive
 					? esc_html_x( 'Uncanny Page Builder is not using the embedded runtime', 'Site Health result', 'uncanny-automator' )
-					: esc_html_x( 'Uncanny Page Builder is not available on this site', 'Site Health result', 'uncanny-automator' ) ),
+					: ( $updating
+						? esc_html_x( 'Uncanny Page Builder is updating its database tables', 'Site Health result', 'uncanny-automator' )
+						: esc_html_x( 'Uncanny Page Builder is not available on this site', 'Site Health result', 'uncanny-automator' ) ) ),
 			'status'      => $status,
 			'badge'       => array(
 				'label' => esc_html_x( 'Uncanny Automator', 'Site Health badge', 'uncanny-automator' ),
@@ -298,6 +314,8 @@ class Module {
 		$report['page_builder_module'] = array(
 			'status'                 => $this->status,
 			'healthy'                => $this->is_healthy(),
+			// Another request is installing the tables: not running here, and not a problem.
+			'updating'               => 'schema_installing' === $this->status,
 			'message'                => $this->friendly_message(),
 			'detail'                 => $this->detail,
 			'module_version'         => self::MODULE_VERSION,
@@ -523,6 +541,9 @@ class Module {
 
 			case 'module_class_missing':
 				return esc_html_x( 'Some Page Builder files are missing from this Uncanny Automator installation. Reinstalling Uncanny Automator usually fixes this.', 'Page Builder module status', 'uncanny-automator' );
+
+			case 'schema_installing':
+				return esc_html_x( 'Page Builder is updating its database tables and will be ready in a moment. Reload this page to use it.', 'Page Builder module status', 'uncanny-automator' );
 
 			case 'boot_failed':
 				return esc_html_x( 'Page Builder could not start because of an unexpected error. If this keeps happening, please share the technical details below with our support team.', 'Page Builder module status', 'uncanny-automator' );

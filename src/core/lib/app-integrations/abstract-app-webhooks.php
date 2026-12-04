@@ -8,6 +8,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+use function Uncanny_Automator\App\Infrastructure\automator_response_closer;
+
 /**
  * Abstract class for app integration webhooks.
  * - Common methods to handle webhooks
@@ -673,12 +675,21 @@ abstract class App_Webhooks {
 	/**
 	 * Process webhook request during shutdown.
 	 *
+	 * The sender already has its answer ({@see generate_webhook_response()} was
+	 * returned before the request ended), but flushing the buffers does not end
+	 * the request: the sender keeps waiting until PHP ends, and a slow recipe
+	 * makes it time out and send the event again. So the connection is closed
+	 * first, once per request, where the host can ({@see \Uncanny_Automator\App\Infrastructure\Webhooks\Response_Closer};
+	 * not on mod_php, which then behaves as before).
+	 *
 	 * @return void
 	 */
 	public function process_shutdown_webhook() {
 		if ( empty( $this->shutdown_data ) ) {
 			return;
 		}
+
+		automator_response_closer()->close();
 
 		// Process the webhook
 		$this->process_webhook_request( $this->shutdown_data['action_name'], $this->shutdown_data['action_params'] );

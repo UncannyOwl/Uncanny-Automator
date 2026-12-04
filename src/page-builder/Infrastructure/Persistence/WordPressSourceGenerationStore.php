@@ -243,6 +243,7 @@ final class WordPressSourceGenerationStore implements SourceGenerationStoreInter
             $status = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS WHERE Name = %s', $table));
             $engine = is_object($status) && isset($status->Engine) ? (string) $status->Engine : '';
             if (strcasecmp($engine, 'InnoDB') !== 0) {
+                SchemaManager::forgetConfirmedTransactionalTables();
                 $reportedEngine = $engine !== '' ? $engine : 'unknown';
                 throw new SourceTransactionsUnavailableException(esc_html($table), esc_html($reportedEngine));
             }

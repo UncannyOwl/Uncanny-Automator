@@ -505,9 +505,9 @@ class Admin_Settings_Model_Context_Protocol_Tools {
 					'unknownOutcome' => esc_html__( 'The saved state could not be confirmed. Refresh the page to check it.', 'uncanny-automator' ),
 					'saving'         => esc_html__( 'Saving…', 'uncanny-automator' ),
 					/* translators: %s Name of the tool that was switched on. */
-					'savedOn'        => esc_html__( '%s is on.', 'uncanny-automator' ),
+					'savedOn'        => esc_html__( '%s is on for all AI apps connected to this site.', 'uncanny-automator' ),
 					/* translators: %s Name of the tool that was switched off. */
-					'savedOff'       => esc_html__( '%s is off.', 'uncanny-automator' ),
+					'savedOff'       => esc_html__( '%s is off for all AI apps connected to this site.', 'uncanny-automator' ),
 					'listSaved'      => esc_html_x( 'Saved. AI apps won’t open these files and folders.', 'MCP file reading exclusions saved', 'uncanny-automator' ),
 					'listEmpty'      => esc_html_x( 'Saved. Only the files that are always protected are kept from AI apps.', 'MCP file reading exclusions saved empty', 'uncanny-automator' ),
 					/* translators: %s Entries that could not be used, separated by commas. */

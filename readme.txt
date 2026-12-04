@@ -4,7 +4,7 @@ Tags: ai, mcp server, automation, claude, chatgpt
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 8.1.1
+Stable tag: 8.1.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -106,7 +106,7 @@ Create a free account and connect your AI in 60 seconds. No credit card required
 - **Pro triggers, actions and tokens:** the complete library, 850+ actions across 250 integrations.
 - **Advanced workflow logic:** delays, schedules, conditions, loops, data tools, incoming webhooks and run-on-demand.
 - **Unlimited app actions.** No per-task fees.
-- **Higher plans add more sites and addons:** multisite, Custom User Fields, User Lists, Restrict Content, Dynamic Content, and Elite Integrations like Salesforce and QuickBooks Online.
+- **Higher plans add more sites and addons:** multisite, Custom User Fields, User Lists, User Tags, Restrict Content, Dynamic Content, and Elite Integrations like Salesforce and QuickBooks Online.
 
 See [https://automatorplugin.com/pricing/](https://automatorplugin.com/pricing/) for details.
 
@@ -478,6 +478,30 @@ Unlimited tool usage for a connected AI, the complete library of Pro triggers, a
 6. The recipe log: every run, every step, whether an AI or a schedule started it.
 
 == Changelog ==
+
+= 8.1.2 [2026-12-03] =
+
+**Updated:**
+
+* Addons - The User Tags addon is now available for download for Plus and Elite license users. #9790
+* Automator MCP - Every site administrator can now connect their own AI. #9680
+* Uncanny Agent - Updated the conversation starters on the Automator dashboard and on blank Page Builder pages. #9839
+
+**Fixed:**
+
+* Dropbox - Fixed Enable triggers showing as off when turning it off had failed. #9835
+* Licensing - Fixed a failed license activation putting the licensing server's error page into the address bar. #9718
+* Logs - Fixed failed app requests showing a generic message instead of the actual reason. #9831
+* Logs - Fixed the Back button reopening a deleted run and failed loads having no Try again. #9838
+* Recipe Builder - Fixed recipes going live with a step that can never run. #9836
+* Recipe Builder - Fixed repeater fields with a multi-select column losing their saved rows on the next save. #9834
+* Webhooks - Fixed slow recipes causing incoming webhooks to time out and send the same event twice. #9832
+* Zoom - Fixed settings reloading without an error when a connection fails. #9786
+
+**Under the hood:**
+
+* Automator MCP - Improved the Connect your AI links. #9673
+* Core - Improved admin page load speed by running the plan and credits check after the page loads. #9780
 
 = 8.1.1 [2026-11-28] =
 

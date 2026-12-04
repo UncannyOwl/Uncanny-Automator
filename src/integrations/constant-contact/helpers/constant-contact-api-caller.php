@@ -244,11 +244,14 @@ class Constant_Contact_Api_Caller extends \Uncanny_Automator\App_Integrations\Ap
 
 		if ( ! in_array( $response['statusCode'], array( 200, 201, 204 ), true ) ) {
 
+			// The platform's description says what went wrong; the status and data are the fallback.
+			$this->throw_platform_description( $response );
+
 			$error_message = sprintf(
 				// translators: 1: status code, 2: response data
 				esc_html_x( "Constant Contact has responded with status code %1\$d\n%2\$s", 'Constant Contact', 'uncanny-automator' ),
 				$response['statusCode'],
-				wp_json_encode( $response['data'] )
+				wp_json_encode( $response['data'] ?? array() )
 			);
 
 			throw new Exception( esc_html( $error_message ) );

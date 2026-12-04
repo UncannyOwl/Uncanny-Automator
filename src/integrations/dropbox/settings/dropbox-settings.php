@@ -164,17 +164,14 @@ class Dropbox_Settings extends App_Integration_Settings {
 			$this->api->register_site_for_webhooks();
 		}
 
-		// ON → OFF: unregister on platform, but treat platform errors as
-		// non-fatal. End-state is "user wants OFF locally" — local OFF +
-		// platform-still-registered is degraded but recoverable (re-toggle
-		// or wait for the platform's eventual subscription cleanup).
+		// ON → OFF: unregister on platform FIRST, the same way. A refusal stops
+		// the save, so the local switch keeps saying ON while the platform still
+		// holds the subscription, and the site owner reads the platform's reason
+		// instead of an "off" that delivers events to a site that runs no
+		// recipe for them. Turning it off again retries the unregister.
 		if ( $current_webhook_enabled && ! $posted_webhook_enabled ) {
-			try {
-				$this->api->unregister_site_for_webhooks();
-			} catch ( \Exception $e ) {
-				// Silently fail; local disable still succeeds.
-				unset( $e );
-			}
+			// Throws on a failed answer — aborts the save.
+			$this->api->unregister_site_for_webhooks();
 		}
 
 		// Final step — set the transition-status alert. Only reachable

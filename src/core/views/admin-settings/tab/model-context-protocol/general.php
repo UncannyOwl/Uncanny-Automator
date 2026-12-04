@@ -72,13 +72,13 @@ $avatar_allowed_html = array(
 					printf(
 						/* translators: %1$s opens the Uncanny Automator link and %2$s closes it. */
 						esc_html_x( 'Connect your AI to this WordPress site through %1$sUncanny Automator%2$s.', 'MCP connection introduction', 'uncanny-automator' ),
-						'<a href="' . esc_url( Hosted_App::connect_url() ) . '">',
+						'<a href="' . esc_url( Hosted_App::connect_url( 'settings_connection' ) ) . '">',
 						'</a>'
 					);
 					?>
 				</div>
 
-				<uo-button href="<?php echo esc_url( Hosted_App::connect_url() ); ?>" target="_self" unsafe-force-target color="primary" size="small" class="uap-spacing-top--small"><?php echo esc_html_x( 'Connect an AI app', 'MCP connect action', 'uncanny-automator' ); ?></uo-button>
+				<uo-button href="<?php echo esc_url( Hosted_App::connect_url( 'settings_connection' ) ); ?>" target="_self" unsafe-force-target color="primary" size="small" class="uap-spacing-top--small"><?php echo esc_html_x( 'Connect an AI app', 'MCP connect action', 'uncanny-automator' ); ?></uo-button>
 
 			</uo-alert>
 
@@ -175,7 +175,7 @@ $avatar_allowed_html = array(
 						printf(
 							/* translators: %1$s opens the Uncanny Automator link and %2$s closes it. */
 							esc_html_x( 'To get started, sign in to %1$sUncanny Automator%2$s and connect this WordPress site. Connections appear here after you approve them.', 'MCP access empty body', 'uncanny-automator' ),
-							'<a href="' . esc_url( Hosted_App::connect_url() ) . '">',
+							'<a href="' . esc_url( Hosted_App::connect_url( 'settings_connection' ) ) . '">',
 							'</a>'
 						);
 						?>

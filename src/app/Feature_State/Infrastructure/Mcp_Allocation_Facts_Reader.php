@@ -12,12 +12,13 @@ namespace Uncanny_Automator\App\Feature_State\Infrastructure;
 
 use Uncanny_Automator\App\Feature_State\Domain\Allocation_Facts;
 use Uncanny_Automator\App\Feature_State\Domain\Pending_First_Use_Allocation;
+use Uncanny_Automator\App\Feature_State\Ports\Allocation_Observation_Port;
 use Uncanny_Automator\App\Infrastructure\License\License_Manager;
 
 /**
  * Reads allocation facts that the MCP refresh service stored locally.
  */
-final class Mcp_Allocation_Facts_Reader {
+final class Mcp_Allocation_Facts_Reader implements Allocation_Observation_Port {
 
 	public const TRANSIENT      = 'automator_llm_allocation_facts';
 	public const SCHEMA_VERSION = 3;
@@ -40,6 +41,48 @@ final class Mcp_Allocation_Facts_Reader {
 	 * @return Allocation_Facts
 	 */
 	public function read(): Allocation_Facts {
+		return $this->facts_from( $this->stored_for_selected_license() );
+	}
+
+	/**
+	 * Get the age of the observation the policy can read for the selected license.
+	 *
+	 * The age comes from this site's clock at the moment it stored the response.
+	 * A stored time this site cannot trust counts as no observation, so the site
+	 * asks again instead of treating the response as fresh.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return int|null
+	 */
+	public function age_in_seconds(): ?int {
+		try {
+			// One read supplies the license check, the facts and the stored time.
+			// Another request can replace the transient between two reads.
+			$cached = $this->stored_for_selected_license();
+			$this->facts_from( $cached );
+		} catch ( \Throwable $error ) {
+			unset( $error );
+
+			return null;
+		}
+
+		$fetched_at = $cached['fetched_at'] ?? null;
+		$now        = time();
+
+		if ( ! is_int( $fetched_at ) || $fetched_at > $now ) {
+			return null;
+		}
+
+		return $now - $fetched_at;
+	}
+
+	/**
+	 * Read the stored response once and accept it only for the selected license.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function stored_for_selected_license(): array {
 		$license_key = trim( $this->licenses->get_key() );
 		$cached      = get_transient( self::TRANSIENT );
 
@@ -48,7 +91,6 @@ final class Mcp_Allocation_Facts_Reader {
 		}
 
 		$cached_hash = $cached['license_key_hash'] ?? null;
-		$facts       = $cached['facts'] ?? null;
 
 		if (
 			self::SCHEMA_VERSION !== ( $cached['schema_version'] ?? null )
@@ -58,7 +100,18 @@ final class Mcp_Allocation_Facts_Reader {
 			throw new \UnexpectedValueException( 'The cached MCP allocation identity does not match the selected license.' );
 		}
 
-		$response = Mcp_Allocation_Facts_Response::from_array( $facts );
+		return $cached;
+	}
+
+	/**
+	 * Translate one accepted stored response into Domain facts.
+	 *
+	 * @param array<string,mixed> $cached Stored response accepted for the selected license.
+	 *
+	 * @return Allocation_Facts
+	 */
+	private function facts_from( array $cached ): Allocation_Facts {
+		$response = Mcp_Allocation_Facts_Response::from_array( $cached['facts'] ?? null );
 		$pending  = $response->pending_first_use_allocation();
 
 		if ( Pending_First_Use_Allocation::PHASE_1_LITE === $pending ) {

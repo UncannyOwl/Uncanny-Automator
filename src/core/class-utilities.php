@@ -651,6 +651,8 @@ class Utilities {
 		$timestamp           = current_time( 'Y-m-d H:i:s A' ); //phpcs ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 		$current_host        = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
 		$current_request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		// The store returns a free account's license key in the address; it stays out of every log.
+		$current_request_uri = remove_query_arg( 'uap_automator_free_license_key', $current_request_uri );
 		$current_page_link   = "https://{$current_host}{$current_request_uri}";
 		$trace_start         = "\n\n===========================<<<< $timestamp >>>>=======================\n\n";
 		$trace_heading       = "* Heading: $trace_heading \n* Current Page: $current_page_link \n";

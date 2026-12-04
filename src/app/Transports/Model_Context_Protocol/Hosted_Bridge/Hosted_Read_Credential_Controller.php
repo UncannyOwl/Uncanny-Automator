@@ -127,6 +127,11 @@ final class Hosted_Read_Credential_Controller {
 		switch ( $result['status'] ) {
 			case Hosted_Read_Credential_Store::SAVED:
 			case Hosted_Read_Credential_Store::UNCHANGED:
+				// The hosted app delivers a credential only for a connection it
+				// saved: the person is connected again, so an earlier removal
+				// by the license holder no longer needs telling.
+				( new Hosted_Removal_Notices() )->clear( (int) $caller['user_id'] );
+
 				return $this->reply( array( 'stored_version' => $result['stored_version'] ), 200 );
 			case Hosted_Read_Credential_Store::CONFLICT:
 				return $this->reply(

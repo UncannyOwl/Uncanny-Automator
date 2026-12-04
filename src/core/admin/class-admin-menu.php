@@ -995,27 +995,20 @@ class Admin_Menu {
 
 		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
 
-			$error = wp_remote_retrieve_body( $response );
+			$failure = new Licensing_Failure( $response );
 
-			if ( is_wp_error( $response ) ) {
-				$error = $response->get_error_message();
-			}
-
-			$query_params = array(
-				'sl_activation' => 'false',
-				'error_message' => urlencode( $error ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.urlencode_urlencode
-			);
+			$failure->log( $endpoint, $license_key );
 
 			if ( $should_redirect ) {
 
-				$redirect = add_query_arg( $query_params, self::get_license_page_url() );
+				$failure->remember_reason();
 
-				wp_safe_redirect( $redirect );
+				wp_safe_redirect( add_query_arg( $failure->query_args(), self::get_license_page_url() ) );
 
 				exit();
 			}
 
-			return new WP_Error( 400, 'Invalid license', $query_params );
+			return new WP_Error( 400, $failure->message(), $failure->query_args() );
 
 		}
 

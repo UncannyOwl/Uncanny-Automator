@@ -3,6 +3,7 @@
 namespace Uncanny_Automator\Integrations\Trello;
 
 use Exception;
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
 use Uncanny_Automator\App_Integrations\Api_Caller;
 
 /**
@@ -47,7 +48,7 @@ class Trello_Api_Caller extends Api_Caller {
 		}
 
 		$custom_error_message = $args['error_message'] ?? '';
-		$api_message          = $response['data']['message'] ?? '';
+		$api_message          = $this->extract_error_message( $response );
 		$message_prefix       = ! empty( $custom_error_message ) ? $custom_error_message . ' ' : '';
 
 		if ( ! empty( $api_message ) ) {
@@ -64,7 +65,8 @@ class Trello_Api_Caller extends Api_Caller {
 			);
 		}
 
-		throw new Exception( $message ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- All dynamic values are already escaped above.
+		// The status is the code and gives the error code the action log records (R11).
+		throw Action_Error_Exception::from_http_status( $message, absint( $status ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- All dynamic values are already escaped above.
 	}
 
 	////////////////////////////////////////////////////////////

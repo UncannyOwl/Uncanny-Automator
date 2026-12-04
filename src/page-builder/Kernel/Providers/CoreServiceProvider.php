@@ -144,6 +144,7 @@ use UncannyPageBuilder\Domain\Settings\SettingsRepositoryInterface;
 use UncannyPageBuilder\Domain\Section\HtmlCssProcessor;
 use UncannyPageBuilder\Infrastructure\Automator\BearerAuthenticator;
 use UncannyPageBuilder\Infrastructure\Automator\AutomatorAgentAuthoringAvailability;
+use UncannyPageBuilder\Infrastructure\Automator\AutomatorConfirmedTransactionalTables;
 use UncannyPageBuilder\Infrastructure\Automator\AutomatorPageBuilderAvailability;
 use UncannyPageBuilder\Infrastructure\Automator\AutomatorSetupWizardUrl;
 use UncannyPageBuilder\Infrastructure\Compiler\CssMinifier;
@@ -158,6 +159,7 @@ use UncannyPageBuilder\Infrastructure\Persistence\DatabasePageSourceSnapshotRepo
 use UncannyPageBuilder\Infrastructure\Persistence\DatabasePublishedPageArtifactRepository;
 use UncannyPageBuilder\Infrastructure\Persistence\DatabaseSectionRepository;
 use UncannyPageBuilder\Infrastructure\Persistence\LazyPublishedSourceSnapshotMigrator;
+use UncannyPageBuilder\Infrastructure\Persistence\SchemaManager;
 use UncannyPageBuilder\Infrastructure\Persistence\WordPressSchemaInstaller;
 use UncannyPageBuilder\Infrastructure\Persistence\WordPressSourceGenerationStore;
 use UncannyPageBuilder\Infrastructure\Persistence\WpPostMetaCustomJavaScriptRepository;
@@ -1424,6 +1426,14 @@ final class CoreServiceProvider implements ServiceProviderInterface
          * keep the WordPress body fallback without opening a partly booted
          * runtime against an unsafe persistence boundary.
          */
+        // Choose where the confirmed engine answer is kept before the first
+        // check reads it. Without Automator's options table there is nowhere
+        // to keep it, and every request reads the engines.
+        SchemaManager::useConfirmedTransactionalTables(
+            AutomatorConfirmedTransactionalTables::isAvailable()
+                ? new AutomatorConfirmedTransactionalTables()
+                : null,
+        );
         $container->typed(SchemaInstallerInterface::class)->ensureCurrentSite();
         (new WpDynamicContentConfigProvider())->register();
     }

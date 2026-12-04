@@ -137,24 +137,24 @@
             "Prompt": "Hilf mir, einen Plan für Rezeptkategorien zu erstellen. Frag, welche Art von Rezepten ich am häufigsten baue, und empfiehl dann passende Kategorienamen."
         },
         "Automator.Dashboard.1": {
-            "Starter": "Gib mir einen schnellen Erfolg",
-            "Prompt": "Schlag eine kleine Automator-Verbesserung vor, die ich heute umsetzen kann und die wahrscheinlich Zeit spart oder manuelle Arbeit auf meiner Website reduziert."
+            "Starter": "Wie kann ich meine Website automatisieren?",
+            "Prompt": "Schlag ein Rezept vor, basierend auf der Art von Website, die ich offenbar betreibe. Halt es praxisnah, nicht generisch."
         },
         "Automator.Dashboard.2": {
-            "Starter": "Inspirier mich",
-            "Prompt": "Schlag eine nützliche Automatisierungs­idee vor, basierend auf der Art von Website, die ich offenbar betreibe. Halt sie praxisnah, nicht generisch."
+            "Starter": "Meinen Website-Zustand prüfen",
+            "Prompt": "Prüf den Zustand meiner Website und liste alles auf, was Aufmerksamkeit braucht, zum Beispiel ausstehende Updates für WordPress, Plugins und Themes, die PHP- und Datenbankversionen, überfällige geplante Aufgaben und aktuelle Rezeptfehler. Nenn die dringendsten Probleme zuerst und erklär, wie ich jedes davon behebe."
         },
         "Automator.Dashboard.3": {
-            "Starter": "Das Wesentliche prüfen",
-            "Prompt": "Prüf, ob etwas Wichtiges meine Aufmerksamkeit erfordert, etwa fehlgeschlagene Durchläufe, getrennte Apps, niedrige Credits oder Einstellungen, die die Zuverlässigkeit beeinträchtigen könnten."
+            "Starter": "Meine Website-Sicherheit prüfen",
+            "Prompt": "Prüf die Sicherheit meiner Website. Such nach ausstehenden Updates für WordPress, Plugins und Themes, prüf die WordPress-Kerndateien gegen die offiziellen Prüfsummen, prüf, ob Sicherheits- und Zwei-Faktor-Authentifizierungs-Plugins installiert sind, und liste die Administratorkonten auf. Nenn die dringendsten Risiken zuerst und erklär, wie ich jedes davon behebe."
         },
         "Automator.Dashboard.4": {
-            "Starter": "Bring mir einen nützlichen Trick bei",
-            "Prompt": "Zeig mir eine Automator-Funktion oder eine Workflow-Idee, die ich vielleicht noch nicht nutze, und erklär, wann es sich lohnt, sie auszuprobieren."
+            "Starter": "Meine Website-SEO prüfen",
+            "Prompt": "Prüf die SEO meiner Website. Prüf, ob Suchmaschinen die Website indexieren dürfen und welches SEO-Plugin installiert ist, und finde dann veröffentlichte Beiträge und Seiten ohne SEO-Titel oder Meta-Beschreibung, ohne Beitragsbild oder mit sehr wenig Inhalt. Nenn die größten Probleme zuerst und schlag Lösungen vor."
         },
         "Automator.Dashboard.5": {
-            "Starter": "Überrasch mich mit einer Automatisierung",
-            "Prompt": "Gib mir eine kreative, aber realistische Rezeptidee für meine Website und erklär dann, welches Problem sie lösen würde."
+            "Starter": "Neuen Blogbeitrag entwerfen",
+            "Prompt": "Sieh dir die Inhalte meiner Website an und schlag ein paar Ideen für Blogbeiträge vor, die inhaltliche Lücken füllen könnten."
         },
         "Automator.Logs.1": {
             "Starter": "Kürzliche Fehler finden",

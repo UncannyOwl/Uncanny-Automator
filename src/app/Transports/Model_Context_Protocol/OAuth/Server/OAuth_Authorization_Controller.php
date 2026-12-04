@@ -153,6 +153,9 @@ final class OAuth_Authorization_Controller {
 			}
 
 			$login_url = wp_login_url( $this->current_url() );
+			// Some plugins send people elsewhere after they sign in: wp-admin
+			// then offers to continue to this approval page.
+			( new Pending_Approval_Cookie() )->remember( $this->current_url() );
 			return new WP_REST_Response(
 				null,
 				302,
@@ -166,6 +169,11 @@ final class OAuth_Authorization_Controller {
 			);
 		}
 
+		// The administrator reached the approval page, valid or not: nothing left to offer.
+		$pending = new Pending_Approval_Cookie();
+		if ( null !== $pending->pending() ) {
+			$pending->forget();
+		}
 		$validated = $this->validate_authorization_request( $request );
 		if ( $validated instanceof WP_REST_Response ) {
 			return $validated;
@@ -503,6 +511,8 @@ final class OAuth_Authorization_Controller {
 			'client_type'          => (string) $client['type'],
 			'client_source'        => (string) ( $client['source'] ?? '' ),
 			'client_redirect_uris' => $registered_redirects,
+			// Only the hosted app's registration keeps one: the connecting Automator account.
+			'client_contact'       => (string) ( $client['contact'] ?? '' ),
 			'redirect_uri'         => $redirect_uri,
 			'resource'             => $resource,
 			'scopes'               => $scopes,
@@ -563,6 +573,8 @@ final class OAuth_Authorization_Controller {
 		$capabilities           = $this->capability_descriptions( (array) $record['scopes'] );
 		$is_agent_access        = Hosted_Agent_Access::requested( (array) $record['scopes'] );
 		$user_display_name      = wp_get_current_user()->display_name;
+		$automator_account      = $is_hosted_app ? sanitize_email( (string) ( $record['client_contact'] ?? '' ) ) : '';
+		$site_license           = $is_hosted_app ? ( new Hosted_Consent_License() )->describe( $automator_account ) : null;
 		$site_url               = home_url( '/' );
 		$authorization_endpoint = $this->configuration->get_authorization_endpoint();
 		$static_root            = dirname( __DIR__ ) . '/static';
@@ -707,7 +719,9 @@ final class OAuth_Authorization_Controller {
 			$body,
 			403,
 			wp_login_url( $this->current_url(), true ),
-			esc_html_x( 'Sign in as an administrator', 'MCP OAuth access denied link', 'uncanny-automator' )
+			esc_html_x( 'Sign in as a WordPress administrator', 'MCP OAuth access denied link', 'uncanny-automator' ),
+			'',
+			$user_id
 		);
 	}
 
@@ -747,12 +761,15 @@ final class OAuth_Authorization_Controller {
 	 *
 	 * @since 8.0.0
 	 */
-	private function status_page( string $dialog_title, string $body, int $status, string $action_url = '', string $action_label = '', string $connection_context = '' ): OAuth_Html_Response {
-		$static_root       = dirname( __DIR__ ) . '/static';
-		$styles            = $this->dialog_styles();
-		$brand_mark        = $this->read_local_svg( $static_root . '/images/automator-icon.svg' );
-		$site_url          = home_url( '/' );
-		$user_display_name = wp_get_current_user()->display_name;
+	private function status_page( string $dialog_title, string $body, int $status, string $action_url = '', string $action_label = '', string $connection_context = '', int $user_id = 0 ): OAuth_Html_Response {
+		$static_root = dirname( __DIR__ ) . '/static';
+		$styles      = $this->dialog_styles();
+		$brand_mark  = $this->read_local_svg( $static_root . '/images/automator-icon.svg' );
+		$site_url    = home_url( '/' );
+		// On this REST route WordPress treats a cookie without a nonce as signed
+		// out, so a caller that found the signed-in user by its cookie names it.
+		$user              = $user_id > 0 ? get_userdata( $user_id ) : wp_get_current_user();
+		$user_display_name = $user instanceof \WP_User ? (string) $user->display_name : '';
 		if ( '' === $connection_context ) {
 			// Error requests may not have a verified client identity yet.
 			$connection_context = esc_html_x( 'Connecting an app to WordPress', 'MCP OAuth dialog', 'uncanny-automator' );

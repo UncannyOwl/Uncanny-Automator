@@ -137,24 +137,24 @@
             "Prompt": "Aide-moi à créer un plan de catégories de recettes. Demande-moi quel type de recettes je crée le plus souvent, puis recommande-moi des noms de catégories."
         },
         "Automator.Dashboard.1": {
-            "Starter": "Donne-moi une victoire rapide",
-            "Prompt": "Suggère une petite amélioration Automator que je peux faire aujourd'hui et qui pourrait me faire gagner du temps ou réduire le travail manuel sur mon site."
+            "Starter": "Comment automatiser mon site ?",
+            "Prompt": "Suggère une recette en fonction du type de site que je semble exploiter. Reste pratique, pas générique."
         },
         "Automator.Dashboard.2": {
-            "Starter": "Inspire-moi",
-            "Prompt": "Suggère une idée d'automatisation utile en fonction du type de site que je semble exploiter. Reste pratique, pas générique."
+            "Starter": "Examiner la santé de mon site",
+            "Prompt": "Vérifie la santé de mon site et liste tout ce qui demande mon attention, comme les mises à jour en attente de WordPress, des extensions et des thèmes, les versions de PHP et de la base de données, les tâches planifiées en retard et les erreurs récentes de recettes. Mets les problèmes les plus urgents en premier et explique comment corriger chacun d'eux."
         },
         "Automator.Dashboard.3": {
-            "Starter": "Vérifier l'essentiel",
-            "Prompt": "Vérifie si quelque chose d'important nécessite mon attention, comme des exécutions échouées, des applications déconnectées, des crédits faibles ou des réglages qui pourraient affecter la fiabilité."
+            "Starter": "Examiner la sécurité de mon site",
+            "Prompt": "Examine la sécurité de mon site. Recherche les mises à jour en attente de WordPress, des extensions et des thèmes, vérifie les fichiers principaux de WordPress avec les sommes de contrôle officielles, vérifie la présence d'extensions de sécurité et d'authentification à deux facteurs, et liste les comptes administrateur. Mets les risques les plus urgents en premier et explique comment corriger chacun d'eux."
         },
         "Automator.Dashboard.4": {
-            "Starter": "Apprends-moi une astuce utile",
-            "Prompt": "Montre-moi une fonctionnalité ou une idée de flux de travail Automator que je n'utilise peut-être pas encore, et explique quand cela vaut la peine d'essayer."
+            "Starter": "Examiner le SEO de mon site",
+            "Prompt": "Examine le SEO de mon site. Vérifie si les moteurs de recherche peuvent indexer le site et quelle extension SEO est installée, puis trouve les articles et pages publiés sans titre SEO ni méta-description, sans image mise en avant ou avec très peu de contenu. Mets les problèmes les plus importants en premier et suggère des corrections."
         },
         "Automator.Dashboard.5": {
-            "Starter": "Surprends-moi avec une automatisation",
-            "Prompt": "Donne-moi une idée de recette créative mais réaliste pour mon site, puis explique le problème qu'elle résoudrait."
+            "Starter": "Rédiger un nouvel article de blog",
+            "Prompt": "Examine le contenu de mon site et suggère quelques idées d'articles de blog qui pourraient combler des lacunes de contenu."
         },
         "Automator.Logs.1": {
             "Starter": "Trouver les erreurs récentes",

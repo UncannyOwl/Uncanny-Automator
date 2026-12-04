@@ -41,7 +41,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				printf(
 					/* translators: %1$s opens the Uncanny Automator link and %2$s closes it. */
 					esc_html_x( 'Manage connections in %1$sUncanny Automator%2$s.', 'MCP auth log connection link', 'uncanny-automator' ),
-					'<a href="' . esc_url( Hosted_App::connect_url() ) . '">',
+					'<a href="' . esc_url( Hosted_App::connect_url( 'settings_auth_log' ) ) . '">',
 					'</a>'
 				);
 				?>

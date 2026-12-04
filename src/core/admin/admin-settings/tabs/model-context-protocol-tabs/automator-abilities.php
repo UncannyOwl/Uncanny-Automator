@@ -133,13 +133,13 @@ class Admin_Settings_Model_Context_Protocol_Automator_Abilities {
 					'unknownOutcome'     => esc_html__( 'The saved state could not be confirmed. Refresh before making another change.', 'uncanny-automator' ),
 					'saving'             => esc_html__( 'Saving…', 'uncanny-automator' ),
 					/* translators: %s Name of the action that was switched on. */
-					'actionOn'           => esc_html__( 'Saved. %s is on.', 'uncanny-automator' ),
+					'actionOn'           => esc_html__( '%s is on for all AI apps connected to this site.', 'uncanny-automator' ),
 					/* translators: %s Name of the action that was switched off. */
-					'actionOff'          => esc_html__( 'Saved. %s is off.', 'uncanny-automator' ),
+					'actionOff'          => esc_html__( '%s is off for all AI apps connected to this site.', 'uncanny-automator' ),
 					/* translators: %s Integration name. */
-					'integrationOn'      => esc_html__( 'Saved. %s is on. AI apps with the required access can use its selected actions.', 'uncanny-automator' ),
+					'integrationOn'      => esc_html__( '%s is on. Connected AI apps with permission can run the selected actions from this integration.', 'uncanny-automator' ),
 					/* translators: %s Integration name. */
-					'integrationOff'     => esc_html__( 'Saved. %s is off for direct action requests from connected AI apps.', 'uncanny-automator' ),
+					'integrationOff'     => esc_html__( '%s is off. Connected AI apps can’t run its actions directly.', 'uncanny-automator' ),
 					/* translators: %s Integration name. */
 					'parentOffHelp'      => esc_html__( 'Turn on %s to allow its selected actions.', 'uncanny-automator' ),
 					/* translators: %s Integration or action name. */

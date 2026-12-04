@@ -137,24 +137,24 @@
             "Prompt": "Bir tarif kategori planı oluşturmama yardım et. Hangi tür tarifleri en sık oluşturduğumu sor, ardından kategori adları öner."
         },
         "Automator.Dashboard.1": {
-            "Starter": "Bana hızlı bir kazanım sun",
-            "Prompt": "Bugün yapabileceğim, sitemde zamandan tasarruf etmesi veya manuel işi azaltması olası küçük bir Automator iyileştirmesi öner."
+            "Starter": "Sitemi nasıl otomatikleştirebilirim?",
+            "Prompt": "Yürüttüğüm site türüne göre bir tarif öner. Genel değil, pratik olsun."
         },
         "Automator.Dashboard.2": {
-            "Starter": "Bana ilham ver",
-            "Prompt": "Yürüttüğüm site türüne göre faydalı bir otomasyon fikri öner. Genel değil, pratik olsun."
+            "Starter": "Site sağlığımı incele",
+            "Prompt": "Sitemin sağlığını kontrol et ve dikkat gerektiren her şeyi listele; örneğin bekleyen WordPress, eklenti ve tema güncellemeleri, PHP ve veritabanı sürümleri, gecikmiş zamanlanmış görevler ve son tarif hataları. En acil sorunları önce yaz ve her birinin nasıl düzeltileceğini açıkla."
         },
         "Automator.Dashboard.3": {
-            "Starter": "Temel öğeleri kontrol et",
-            "Prompt": "Başarısız çalıştırmalar, bağlantısı kesilmiş uygulamalar, düşük kredi veya güvenilirliği etkileyebilecek ayarlar gibi dikkat gerektiren önemli bir şey olup olmadığını kontrol et."
+            "Starter": "Site güvenliğimi incele",
+            "Prompt": "Sitemin güvenliğini incele. Bekleyen WordPress, eklenti ve tema güncellemelerini kontrol et, WordPress çekirdek dosyalarını resmi sağlama toplamlarıyla doğrula, güvenlik ve iki faktörlü kimlik doğrulama eklentilerinin kurulu olup olmadığını kontrol et ve yönetici hesaplarını listele. En acil riskleri önce yaz ve her birinin nasıl düzeltileceğini açıkla."
         },
         "Automator.Dashboard.4": {
-            "Starter": "Bana faydalı bir ipucu öğret",
-            "Prompt": "Henüz kullanmıyor olabileceğim bir Automator özelliği veya iş akışı fikri göster ve ne zaman denemeye değer olduğunu açıkla."
+            "Starter": "Sitemin SEO'sunu incele",
+            "Prompt": "Sitemin SEO'sunu incele. Arama motorlarının siteyi dizine eklemesine izin verilip verilmediğini ve hangi SEO eklentisinin kurulu olduğunu kontrol et, ardından SEO başlığı veya meta açıklaması olmayan, öne çıkan görseli olmayan ya da çok az içeriğe sahip yayımlanmış yazıları ve sayfaları bul. En büyük sorunları önce yaz ve çözümler öner."
         },
         "Automator.Dashboard.5": {
-            "Starter": "Beni bir otomasyonla şaşırt",
-            "Prompt": "Sitem için yaratıcı ama gerçekçi bir tarif fikri ver, ardından hangi sorunu çözeceğini açıkla."
+            "Starter": "Yeni bir blog yazısı taslağı hazırla",
+            "Prompt": "Sitemin içeriğini incele ve içerik boşluklarını doldurabilecek birkaç blog yazısı fikri öner."
         },
         "Automator.Logs.1": {
             "Starter": "Son hataları bul",

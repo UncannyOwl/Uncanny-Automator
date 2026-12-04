@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: Uncanny Automator 8.1.1\n"
+"Project-Id-Version: Uncanny Automator 8.1.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/uncanny-automator\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-28T18:22:53+00:00\n"
+"POT-Creation-Date: 2026-12-04T05:22:02+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: uncanny-automator\n"
@@ -87,7 +87,7 @@ msgid "Save"
 msgstr ""
 
 #: src/assets/build/main.js:1
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:183
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:235
 msgid "Cancel"
 msgstr ""
 
@@ -198,6 +198,32 @@ msgstr ""
 
 #: src/assets/build/main.js:1
 msgid "There was an issue retrieving the license summary. Please reload the page to try again."
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "You hold this site’s Free license. You can connect your own AI app. Its tool use on this site counts toward the daily limit shared across your license’s sites."
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "You hold this site’s Pro license. You can connect your own AI app alongside the apps other administrators connected."
+msgstr ""
+
+#. translators: %s: The name of the person who holds the site's Pro license.
+#: src/assets/build/main.js:1
+#, js-format
+msgid "This site uses a Pro license held by %s. A free Uncanny Automator account is enough to connect your own AI app."
+msgstr ""
+
+#. translators: %s: The name of the person who holds the site's free license.
+#: src/assets/build/main.js:1
+#, js-format
+msgid "This site uses a Free license held by %s. You can connect your own AI app with a free Uncanny Automator account. Tool uses are shared across sites on this license."
+msgstr ""
+
+#. translators: 1: The name of the person who holds the site's free license. 2: How many AI tool uses the license has a day, such as 150.
+#: src/assets/build/main.js:1
+#, js-format
+msgid "This site uses a Free license held by %1$s. You can connect your own AI app with a free Uncanny Automator account. The license’s %2$d daily tool uses are shared across its sites."
 msgstr ""
 
 #: src/assets/build/main.js:1
@@ -798,9 +824,9 @@ msgstr ""
 
 #: src/assets/build/main.js:1
 #: src/app/Presentation/Admin/Ai_Intro_Notice.php:128
-#: src/core/admin/class-admin-ai-menu.php:204
-#: src/core/admin/class-admin-ai-menu.php:205
-#: src/core/admin/class-admin-ai-menu.php:224
+#: src/core/admin/class-admin-ai-menu.php:218
+#: src/core/admin/class-admin-ai-menu.php:219
+#: src/core/admin/class-admin-ai-menu.php:238
 #: src/core/admin/tooltip-notification/tooltips/class-connect-ai-reminder.php:123
 msgid "Connect your AI"
 msgstr ""
@@ -818,7 +844,21 @@ msgid "Connect a different AI"
 msgstr ""
 
 #: src/assets/build/main.js:1
+msgid "Use your own AI app"
+msgstr ""
+
+#: src/assets/build/main.js:1
 msgid "Permissions"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Connected by you"
+msgstr ""
+
+#. translators: %s: The name of the WordPress administrator who connected the AI.
+#: src/assets/build/main.js:1
+#, js-format
+msgid "Connected by %s"
 msgstr ""
 
 #: src/assets/build/main.js:1
@@ -910,7 +950,7 @@ msgstr[1] ""
 #: src/core/includes/recipe-logs-view.php:141
 #: src/core/includes/recipe-logs-view.php:192
 #: src/core/views/admin-tools-header.php:12
-#: src/core/views/html-admin-status.php:726
+#: src/core/views/html-admin-status.php:727
 #: src/integrations/advanced-ads/helpers/advanced-ads-helpers.php:90
 #: src/integrations/buddyboss/actions/bdb-setuserstatus.php:64
 #: src/integrations/duplicator/triggers/backup-completes-with-status.php:93
@@ -956,6 +996,10 @@ msgstr ""
 
 #: src/assets/build/main.js:1
 msgid "AI tool uses today"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Shared across sites on this license."
 msgstr ""
 
 #: src/assets/build/main.js:1
@@ -2198,6 +2242,16 @@ msgstr ""
 #: src/assets/build/main.js:1
 msgctxt "Upgrade"
 msgid "Manage mailing lists effortlessly to set up email newsletters and targeted campaigns. Let users manage their subscriptions with ease."
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgctxt "Upgrade"
+msgid "User Tags"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgctxt "Upgrade"
+msgid "Create your own tags for WordPress users (e.g. \"VIP\" or \"Needs follow-up\") and let recipes add tags, remove them, and run actions for every tagged user."
 msgstr ""
 
 #: src/assets/build/main.js:1
@@ -3498,7 +3552,7 @@ msgstr ""
 
 #: src/assets/build/main.js:1
 #: src/core/lib/webhooks/class-automator-send-webhook-fields.php:186
-#: src/core/views/html-admin-status.php:1403
+#: src/core/views/html-admin-status.php:1411
 #: src/integrations/rafflepress/helpers/rafflepress-helpers.php:47
 #: src/integrations/wp-discuz/actions/wp-discuz-add-reply-to-comment.php:58
 msgid "Name"
@@ -4609,89 +4663,99 @@ msgctxt "URL validation error"
 msgid "Invalid URL format: %s"
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:247
+#: src/app/Components/Page_Builder/Module.php:258
 msgctxt "Site Health test label"
 msgid "Uncanny Page Builder runtime"
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:273
+#: src/app/Components/Page_Builder/Module.php:287
 msgctxt "Site Health result"
 msgid "Uncanny Page Builder is ready to use"
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:275
+#: src/app/Components/Page_Builder/Module.php:289
 msgctxt "Site Health result"
 msgid "Uncanny Page Builder is not using the embedded runtime"
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:276
+#: src/app/Components/Page_Builder/Module.php:291
+msgctxt "Site Health result"
+msgid "Uncanny Page Builder is updating its database tables"
+msgstr ""
+
+#: src/app/Components/Page_Builder/Module.php:292
 msgctxt "Site Health result"
 msgid "Uncanny Page Builder is not available on this site"
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:279
+#: src/app/Components/Page_Builder/Module.php:295
 #: src/app/Transports/Model_Context_Protocol/Authentication/Site_Signing_Key_Monitor.php:130
 #: src/app/Transports/Model_Context_Protocol/OAuth/Internal_Token_Configuration_Monitor.php:103
 msgctxt "Site Health badge"
 msgid "Uncanny Automator"
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:490
+#: src/app/Components/Page_Builder/Module.php:508
 msgctxt "Page Builder module status"
 msgid "Page Builder needs your WordPress database tables to use the InnoDB storage engine, but at least one of them uses a different engine. Ask your host to convert the posts, postmeta and options tables to InnoDB, then reload this page."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:500
+#: src/app/Components/Page_Builder/Module.php:518
 msgctxt "Page Builder module status"
 msgid "Page Builder is running and ready to use."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:503
+#: src/app/Components/Page_Builder/Module.php:521
 msgctxt "Page Builder module status"
 msgid "Page Builder is disabled and has no draft or published pages that need its runtime."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:506
+#: src/app/Components/Page_Builder/Module.php:524
 msgctxt "Page Builder module status"
 msgid "Page Builder has been turned off on this site by a setting or a filter."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:509
+#: src/app/Components/Page_Builder/Module.php:527
 msgctxt "Page Builder module status"
 msgid "Page Builder needs PHP 8.1 or newer. Ask your host to update PHP, then reload this page."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:512
+#: src/app/Components/Page_Builder/Module.php:530
 msgctxt "Page Builder module status"
 msgid "Page Builder needs WordPress 6.3 or newer. Update WordPress, then reload this page."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:515
+#: src/app/Components/Page_Builder/Module.php:533
 msgctxt "Page Builder module status"
 msgid "Page Builder needs the PHP DOM extension, which is not installed on this server. Ask your host to enable it, then reload this page."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:518
+#: src/app/Components/Page_Builder/Module.php:536
 msgctxt "Page Builder module status"
 msgid "Page Builder was told not to run before Uncanny Automator loaded, usually by an AUTOMATOR_PAGE_BUILDER_OWNS_RUNTIME constant in wp-config.php or a must-use plugin. Remove that override to let Automator run Page Builder."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:522
+#: src/app/Components/Page_Builder/Module.php:540
 msgctxt "Page Builder module status"
 msgid "An older standalone Uncanny Page Builder plugin is still active. Update or deactivate it so Uncanny Automator can run the built-in Page Builder instead."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:525
+#: src/app/Components/Page_Builder/Module.php:543
 msgctxt "Page Builder module status"
 msgid "Some Page Builder files are missing from this Uncanny Automator installation. Reinstalling Uncanny Automator usually fixes this."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:528
+#: src/app/Components/Page_Builder/Module.php:546
+msgctxt "Page Builder module status"
+msgid "Page Builder is updating its database tables and will be ready in a moment. Reload this page to use it."
+msgstr ""
+
+#: src/app/Components/Page_Builder/Module.php:549
 msgctxt "Page Builder module status"
 msgid "Page Builder could not start because of an unexpected error. If this keeps happening, please share the technical details below with our support team."
 msgstr ""
 
-#: src/app/Components/Page_Builder/Module.php:531
+#: src/app/Components/Page_Builder/Module.php:552
 msgctxt "Page Builder module status"
 msgid "Page Builder has not finished loading yet."
 msgstr ""
@@ -5409,7 +5473,7 @@ msgstr ""
 msgid "Every Six Hours"
 msgstr ""
 
-#: src/app/Infrastructure/Automator_Platform/Webhooks/Integrations_Webhook_Controller.php:347
+#: src/app/Infrastructure/Automator_Platform/Webhooks/Integrations_Webhook_Controller.php:361
 msgid "Webhook body is not a JSON object"
 msgstr ""
 
@@ -6372,6 +6436,23 @@ msgctxt "Addons"
 msgid "Not connected"
 msgstr ""
 
+#. translators: %s: The date the connection was removed.
+#: src/app/Presentation/Admin/Ai_Connection_Removed_Notice.php:103
+#, php-format
+msgid "The license holder removed your AI’s access to this site on %s. Ask them to select Allow again on their Members page at mcp.automatorplugin.com, then reconnect the site."
+msgstr ""
+
+#. translators: 1: The name of the person who holds the site's license. 2: The date the connection was removed.
+#: src/app/Presentation/Admin/Ai_Connection_Removed_Notice.php:108
+#, php-format
+msgid "%1$s, the license holder, removed your AI’s access to this site on %2$s. Ask %1$s to select Allow again on their Members page at mcp.automatorplugin.com, then reconnect the site."
+msgstr ""
+
+#: src/app/Presentation/Admin/Ai_Connection_Removed_Notice.php:113
+msgctxt "Admin notice"
+msgid "Your AI connection was removed"
+msgstr ""
+
 #: src/app/Presentation/Admin/Ai_Intro_Notice.php:124
 msgid "There's a new way to manage and automate this site with Uncanny Automator: connect the AI you already use."
 msgstr ""
@@ -6388,22 +6469,45 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
-#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:128
+#: src/app/Presentation/Admin/Ai_Site_License_Ended_Notice.php:106
+msgid "Ask the license holder to renew the license."
+msgstr ""
+
+#. translators: %s: The name of the person who holds the site's license.
+#: src/app/Presentation/Admin/Ai_Site_License_Ended_Notice.php:109
+#, php-format
+msgid "Ask %s, the license holder, to renew the license."
+msgstr ""
+
+#: src/app/Presentation/Admin/Ai_Site_License_Ended_Notice.php:113
 msgctxt "Admin notice"
-msgid "Your AI reached today's tool-use limit"
+msgid "This site’s Uncanny Automator license is inactive"
+msgstr ""
+
+#: src/app/Presentation/Admin/Ai_Site_License_Ended_Notice.php:115
+msgid "AI apps can’t use this site right now."
+msgstr ""
+
+#: src/app/Presentation/Admin/Ai_Site_License_Ended_Notice.php:117
+msgid "Your connections stay in place. Site access resumes after Uncanny Automator confirms the renewal."
+msgstr ""
+
+#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:139
+msgctxt "Admin notice"
+msgid "Daily AI tool limit reached"
 msgstr ""
 
 #. translators: %1$s: number of tool uses in today's limit. %2$s: the time the limit resets, in the site's timezone.
-#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:132
+#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:143
 #, php-format
-msgid "Your AI reached today's limit of %1$s tool uses on this site. It resets at %2$s. Every paid plan has unlimited tool usage."
+msgid "This Free license has reached its daily limit of %1$s AI tool uses. The limit is shared across sites on the license and resets at %2$s. Paid plans include unlimited AI tool use."
 msgstr ""
 
-#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:137
+#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:148
 msgid "See plans"
 msgstr ""
 
-#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:138
+#: src/app/Presentation/Admin/Ai_Tool_Use_Limit_Notice.php:149
 msgid "Wait for the reset"
 msgstr ""
 
@@ -6503,6 +6607,7 @@ msgstr ""
 #: src/app/Presentation/Admin/App_Connections_Actions.php:394
 #: src/app/Presentation/Admin/Default_Connection_Chooser.php:155
 #: src/app/Presentation/Admin/Registration_Recheck_Control.php:94
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:110
 #: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:684
 msgid "You are not allowed to do this."
 msgstr ""
@@ -6704,7 +6809,6 @@ msgid "This site is local, so the Automator App Platform can't report back to it
 msgstr ""
 
 #: src/app/Presentation/Admin/Background_App_Actions_Tab.php:110
-#: src/core/views/admin-settings/tab/advanced/automator-cache.php:44
 #: src/core/views/admin-tools/tab/debug/debug.php:90
 msgid "Save settings"
 msgstr ""
@@ -6961,6 +7065,24 @@ msgctxt "Reviews banner"
 msgid "Data management"
 msgstr ""
 
+#: src/app/Presentation/Admin/Mcp_Pending_Approval_Notice.php:87
+msgctxt "Admin notice"
+msgid "Finish connecting your AI app"
+msgstr ""
+
+#: src/app/Presentation/Admin/Mcp_Pending_Approval_Notice.php:88
+msgid "You’re signed in to WordPress. Continue to the approval page to review and approve the connection."
+msgstr ""
+
+#: src/app/Presentation/Admin/Mcp_Pending_Approval_Notice.php:89
+msgid "Review connection"
+msgstr ""
+
+#: src/app/Presentation/Admin/Mcp_Pending_Approval_Notice.php:90
+#: src/core/admin/notifications/views/banner.php:30
+msgid "Dismiss"
+msgstr ""
+
 #: src/app/Presentation/Admin/Notices/Automator_Notice_Skin.php:59
 msgid "Uncanny Automator notices"
 msgstr ""
@@ -7150,6 +7272,333 @@ msgstr ""
 #: src/app/Presentation/Admin/Review_Notice.php:307
 msgctxt "Reviews banner"
 msgid "No, thanks"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:116
+msgid "Automator does not know that check."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:151
+msgctxt "Saved checks"
+msgid "Plan and credits checked. See which menus are available below."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:157
+msgctxt "Saved checks"
+msgid "Automator saved your latest plan and credit details, but it still needs more information to show the right menus. Check again in a minute."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:169
+msgctxt "Saved checks"
+msgid "Another plan and credits check is underway. Reload this page in a few seconds."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:175
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:193
+msgctxt "Saved checks"
+msgid "Your site does not need this check."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:181
+msgctxt "Saved checks"
+msgid "Add your license key or connect your account before running this check."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:187
+msgctxt "Saved checks"
+msgid "Automator could not get your plan and credit details. Try again in a minute."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:198
+msgctxt "Saved checks"
+msgid "Automator has the wrong address for checking your plan and credits. If someone set a custom address for this check, ask them to remove it. Then reload this page."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:214
+msgctxt "Saved checks"
+msgid "Storage is ready for Page Builder. The tables it needs use InnoDB."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:228
+msgctxt "Saved checks"
+msgid "Automator could not check Page Builder storage. Try again in a moment."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:234
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:289
+msgctxt "Saved checks"
+msgid "This check runs when Page Builder is available on your site."
+msgstr ""
+
+#. translators: %s: database table name
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:251
+#, php-format
+msgctxt "Saved checks"
+msgid "WordPress did not say how it stores data in %s. Ask your web host to make sure that table uses InnoDB. Then check again."
+msgstr ""
+
+#. translators: 1: database table name, 2: storage engine name such as MyISAM
+#: src/app/Presentation/Admin/Saved_Checks_Control.php:258
+#, php-format
+msgctxt "Saved checks"
+msgid "Ask your web host to switch %1$s from %2$s to InnoDB so Page Builder can use it. Then check again."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:124
+msgctxt "Saved checks"
+msgid "Saved checks"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:125
+msgctxt "Saved checks"
+msgid "Missing a menu or recently moved your site? Run the check below that fits. The result appears here when the page reloads."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:141
+msgctxt "Saved checks"
+msgid "Run every check again"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:163
+msgctxt "Saved checks"
+msgid "Not used on this site"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:165
+msgctxt "Saved checks"
+msgid "Cannot check"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:167
+msgctxt "Saved checks"
+msgid "No check time saved"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:170
+msgctxt "Saved checks"
+msgid "Not decided"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:172
+msgctxt "Saved checks"
+msgid "Up to date"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:174
+msgctxt "Saved checks"
+msgid "Check due"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:179
+msgctxt "Saved checks"
+msgid "Plan and credits"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:181
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:254
+msgctxt "Saved checks"
+msgid "What it checks"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:182
+msgctxt "Saved checks"
+msgid "Whether to show the Uncanny Agent and Page Builder menus on your site."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:187
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:260
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:273
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:283
+msgctxt "Saved checks"
+msgid "Result"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:192
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:196
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:288
+msgctxt "Saved checks"
+msgid "Checks"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:199
+msgctxt "Saved checks"
+msgid "Last checked"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:202
+msgctxt "Saved checks"
+msgid "Unknown"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:206
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:265
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:278
+msgctxt "Saved checks"
+msgid "Next automatic check"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:213
+msgctxt "Saved checks"
+msgid "Last attempt"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:214
+msgctxt "Saved checks"
+msgid "The last check could not get your plan and credit details."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:215
+msgctxt "Saved checks"
+msgid "Wait a minute and try again"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:220
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:295
+msgctxt "Saved checks"
+msgid "Check now"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:221
+msgctxt "Saved checks"
+msgid "Use this if a menu is missing or you recently bought credits. Give changes about a minute to show up."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:223
+msgctxt "Saved checks"
+msgid "Check plan and credits now"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:241
+msgctxt "Saved checks"
+msgid "Ready"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:243
+msgctxt "Saved checks"
+msgid "Not ready"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:245
+msgctxt "Saved checks"
+msgid "Could not check"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:247
+msgctxt "Saved checks"
+msgid "Not running"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:252
+msgctxt "Saved checks"
+msgid "Page Builder storage"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:255
+msgctxt "Saved checks"
+msgid "Whether your site stores page data in the format Page Builder needs."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:261
+msgctxt "Saved checks"
+msgid "Your site uses the storage format Page Builder needs."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:266
+msgctxt "Saved checks"
+msgid "After a Page Builder update or if a page save finds a storage problem."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:270
+msgctxt "Saved checks"
+msgid "Storage type unknown"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:279
+msgctxt "Saved checks"
+msgid "When a page loads, until the storage problem is fixed."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:284
+msgctxt "Saved checks"
+msgid "Automator could not check storage on this site. Try again in a moment."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:296
+msgctxt "Saved checks"
+msgid "Use this after moving your site, restoring a backup, or asking your host to fix a storage problem."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:298
+msgctxt "Saved checks"
+msgid "Check tables again"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:384
+msgctxt "Saved checks"
+msgid "The next time a page needs this check"
+msgstr ""
+
+#. translators: %s: date and time
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:389
+#, php-format
+msgctxt "Saved checks"
+msgid "After %s"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:436
+msgctxt "Saved checks"
+msgid "The latest check did not give Automator enough information. The menus still use the last result that worked."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:437
+msgctxt "Saved checks"
+msgid "Using the last result"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:443
+msgctxt "Saved checks"
+msgid "Automator needs more information before it can show the Uncanny Agent or Page Builder menu. Try checking again."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:444
+msgctxt "Saved checks"
+msgid "Menus hidden"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:453
+msgctxt "Saved checks"
+msgid "Your plan and credits let Automator show both menus."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:454
+msgctxt "Saved checks"
+msgid "Both menus available"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:460
+msgctxt "Saved checks"
+msgid "Your plan and credits let Automator show the Uncanny Agent menu only."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:461
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:468
+msgctxt "Saved checks"
+msgid "One menu available"
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:467
+msgctxt "Saved checks"
+msgid "Your plan and credits let Automator show the Page Builder menu only."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:473
+msgctxt "Saved checks"
+msgid "Neither menu is available with your current plan and credits."
+msgstr ""
+
+#: src/app/Presentation/Admin/Saved_Checks_Section.php:474
+msgctxt "Saved checks"
+msgid "Menus unavailable"
 msgstr ""
 
 #: src/app/Presentation/Admin/Site_Address_Drift_Notice.php:383
@@ -8761,100 +9210,100 @@ msgid "Recipe %d not found."
 msgstr ""
 
 #. translators: %s is the block's name, such as Loop.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:630
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:654
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The %s block has empty required fields."
 msgstr ""
 
 #. translators: %s is the block's name, such as Loop.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:667
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:691
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The %s block needs at least one filter."
 msgstr ""
 
 #. translators: %s is the loop filter's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:789
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:813
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The loop filter “%s” requires an integration that is unavailable on this site."
 msgstr ""
 
 #. translators: %s is the condition's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:791
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:815
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The condition “%s” requires an integration that is unavailable on this site."
 msgstr ""
 
 #. translators: %s is the loop filter's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:796
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:820
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The loop filter “%s” has empty required fields."
 msgstr ""
 
 #. translators: %s is the condition's name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:798
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:822
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The condition “%s” has empty required fields."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:999
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1023
 msgctxt "Recipe violation message"
 msgid "The recipe runs as an existing user, but no value was set to find that user by."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1012
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1036
 msgctxt "Recipe violation message"
 msgid "The recipe can create a new user, but no email or username was set for that user."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1024
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1048
 msgctxt "Recipe violation message"
 msgid "Add at least one live trigger."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1036
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1060
 msgctxt "Recipe violation message"
 msgid "Add at least one live action."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1050
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1074
 msgctxt "Recipe violation message"
 msgid "This recipe has no live trigger yet. Its trigger goes live once it’s set up."
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1064
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1088
 msgctxt "Recipe violation message"
 msgid "Finish setting up this trigger."
 msgstr ""
 
 #. translators: %s is the trigger's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1164
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1188
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The trigger **%s** has empty required fields."
 msgstr ""
 
 #. translators: %s is the action's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1171
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1195
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The action **%s** has empty required fields."
 msgstr ""
 
 #. translators: %s is the trigger's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1195
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1219
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The trigger **%s** requires an integration that is unavailable on this site."
 msgstr ""
 
 #. translators: %s is the action's display name.
-#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1202
+#: src/app/Recipe_Builder/Recipe/Services/Recipe_Violation_Service.php:1226
 #, php-format
 msgctxt "Recipe violation message"
 msgid "The action **%s** requires an integration that is unavailable on this site."
@@ -9849,15 +10298,19 @@ msgctxt "MCP internal token error"
 msgid "Uncanny Agent could not create its internal access token."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/Hosted_Bridge/Hosted_Ai_Dashboard.php:719
-msgid "Your AI connections could not be checked. Refresh this page to try again. If the problem continues, ask your host to check outgoing connections."
+#: src/app/Transports/Model_Context_Protocol/Hosted_Bridge/Hosted_Ai_Dashboard.php:790
+msgid "Uncanny Automator couldn’t check this site’s AI connections. Refresh the page to try again. If it still fails, ask your web host to check whether the site can reach mcp.automatorplugin.com."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/Hosted_Bridge/Hosted_Site_Client.php:518
+#: src/app/Transports/Model_Context_Protocol/Hosted_Bridge/Hosted_Ai_Dashboard.php:814
+msgid "We couldn’t check this site’s AI connections. Go to Automator → Settings → MCP settings → Connections. Remove the old connections, then connect your AI again."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/Hosted_Bridge/Hosted_Site_Client.php:555
 msgid "This site credential is no longer accepted by the Uncanny Automator service."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/Hosted_Bridge/Hosted_Site_Client.php:522
+#: src/app/Transports/Model_Context_Protocol/Hosted_Bridge/Hosted_Site_Client.php:559
 msgid "This connection has 500 or more AI apps and cannot be fully checked. Ask the Uncanny Automator account owner to remove unused AI apps, then refresh this page."
 msgstr ""
 
@@ -9891,405 +10344,449 @@ msgctxt "Site Health result"
 msgid "Uncanny Agent internal token encryption is not configured"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/Hosted_Agent_Access.php:37
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/Hosted_Agent_Access.php:35
 msgctxt "MCP hosted connection license requirement"
 msgid "This site needs an Automator license before it can connect to Uncanny Automator. Connect a free account or enter your Pro license key in Automator → Settings → General → License."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:608
-msgctxt "MCP consent capability"
-msgid "Read site content, activity logs and Automator recipes."
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/Hosted_Consent_License.php:58
+msgctxt "Site license plan"
+msgid "Free"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:609
-msgctxt "MCP consent capability"
-msgid "Read code and files through the tools you allow."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:610
-msgctxt "MCP consent capability"
-msgid "Read database tables and records, including Uncanny Automator records and logs, which can contain personal data."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:611
-msgctxt "MCP consent capability"
-msgid "Find the tools, plugins and Automator actions available on this site."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:616
-msgctxt "MCP consent capability"
-msgid "Read information through supported WordPress REST API routes and enabled WordPress abilities provided by WordPress and other plugins."
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/Hosted_Consent_License.php:58
+msgctxt "Site license plan"
+msgid "Pro"
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:620
 msgctxt "MCP consent capability"
-msgid "Create, change and delete Automator recipes, and run actions such as publishing posts or sending emails."
+msgid "Read site content, activity logs and Automator recipes."
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:621
 msgctxt "MCP consent capability"
-msgid "Use WordPress management tools to install and update plugins and themes, activate or deactivate plugins, switch themes, moderate comments and handle settings, translations, maintenance and routine upkeep."
+msgid "Read code and files through the tools you allow."
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:622
 msgctxt "MCP consent capability"
+msgid "Read database tables and records, including Uncanny Automator records and logs, which can contain personal data."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:623
+msgctxt "MCP consent capability"
+msgid "Find the tools, plugins and Automator actions available on this site."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:628
+msgctxt "MCP consent capability"
+msgid "Read information through supported WordPress REST API routes and enabled WordPress abilities provided by WordPress and other plugins."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:632
+msgctxt "MCP consent capability"
+msgid "Create, change and delete Automator recipes, and run actions such as publishing posts or sending emails."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:633
+msgctxt "MCP consent capability"
+msgid "Use WordPress management tools to install and update plugins and themes, activate or deactivate plugins, switch themes, moderate comments and handle settings, translations, maintenance and routine upkeep."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:634
+msgctxt "MCP consent capability"
 msgid "Make changes through supported WordPress REST API routes and enabled WordPress abilities, within your WordPress permissions."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:626
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:638
 msgctxt "MCP consent capability"
 msgid "Read and change posts, pages, media and Page Builder designs with your WordPress account permissions."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:627
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:639
 msgctxt "MCP consent capability"
 msgid "Read this site's shared conversations and files from Uncanny Agent, and save private copies in your Uncanny Automator account. The copies stay in your account after you disconnect this site."
 msgstr ""
 
 #. translators: %d: Number of days this connection can renew access.
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:633
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:645
 #, php-format
 msgctxt "MCP consent capability"
 msgid "Renew access for up to %d days without signing in again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:658
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:670
 msgid "You did not give this app access. You can close this page or return to the app to try again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:659
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:671
 msgctxt "MCP OAuth dialog"
 msgid "App not connected"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:673
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:685
 msgid "WordPress could not find an Automator license for this site. Connect to automatorplugin.com to set up its free license."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:674
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:686
 msgid "Once that’s done, you’ll return here to review and approve the connection."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:677
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:689
 msgid "After setup, return to the Uncanny Automator web app where you started this connection and connect this site again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:680
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:692
 msgctxt "MCP OAuth dialog"
 msgid "Set up this site’s Automator license"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:684
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:696
 msgctxt "MCP OAuth dialog"
 msgid "Connect to automatorplugin.com"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:684
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:696
 msgctxt "MCP OAuth dialog"
 msgid "Open License settings"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:685
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:44
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:697
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:49
 msgctxt "MCP OAuth dialog"
 msgid "Connecting Uncanny Automator MCP to WordPress"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:704
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:716
 msgctxt "MCP OAuth access denied explanation"
 msgid "This WordPress account cannot approve app connections. Sign in with an administrator account to continue."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:706
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:718
 msgctxt "MCP OAuth access denied heading"
 msgid "An administrator must approve this connection"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:710
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:722
 msgctxt "MCP OAuth access denied link"
-msgid "Sign in as an administrator"
+msgid "Sign in as a WordPress administrator"
 msgstr ""
 
 #. translators: %s Support reference, for example UA-MCP-313.
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:732
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:746
 #, php-format
 msgctxt "MCP OAuth error page reference"
 msgid "Reference: %s"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:734
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:748
 msgctxt "MCP OAuth error page title"
 msgid "The app could not connect"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:758
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:45
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:775
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:50
 msgctxt "MCP OAuth dialog"
 msgid "Connecting an app to WordPress"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:794
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:811
 msgctxt "MCP OAuth error page next step"
 msgid "Go back to the app and select Connect again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:799
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:816
 msgctxt "MCP OAuth error page"
 msgid "Apps cannot connect to this site right now."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:801
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:818
 msgctxt "MCP OAuth error page next step"
 msgid "After a site administrator fixes this, go back to the app and select Connect again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:806
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:823
 msgctxt "MCP OAuth error page"
 msgid "This site received too many connection attempts in the last minute."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:808
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:825
 msgctxt "MCP OAuth error page next step"
 msgid "Wait a minute, then go back to the app and select Connect again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:812
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:829
 msgctxt "MCP OAuth error page"
 msgid "This site could not save a security check."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:814
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:831
 msgctxt "MCP OAuth error page next step"
 msgid "Try again. If the problem continues, ask your web host to check WordPress database and object-cache storage."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:817
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:834
 msgctxt "MCP OAuth error page"
 msgid "This approval page expired or was opened by a different account. Approval pages work for 10 minutes."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:819
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:836
 msgctxt "MCP OAuth error page"
 msgid "This approval was already submitted."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:822
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:839
 msgctxt "MCP OAuth error page"
 msgid "This site does not recognize the app that sent you here."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:825
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:842
 msgctxt "MCP OAuth error page"
 msgid "The app’s return address does not match its registration on this site."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:827
 #: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:844
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:861
 msgctxt "MCP OAuth error page"
 msgid "This app’s registration was disconnected on this site."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:829
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:846
 msgctxt "MCP OAuth error page"
 msgid "This app’s registration expired before the approval was saved."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:832
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:849
 msgctxt "MCP OAuth error page"
 msgid "This site was busy with another request for this app."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:847
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:864
 msgctxt "MCP OAuth error page"
 msgid "This app’s registration is not on this site."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:850
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:867
 msgctxt "MCP OAuth error page"
 msgid "This site could not download the app’s public description from the app’s address. Check that this site can make outbound HTTPS requests."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:37
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:42
 msgctxt "MCP OAuth dialog"
 msgid "Connect this WordPress site?"
 msgstr ""
 
 #. translators: %s: Name of the app requesting access.
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:40
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:45
 #, php-format
 msgctxt "MCP OAuth dialog"
 msgid "Connect %s to this site?"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:47
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:52
 msgctxt "MCP OAuth dialog"
 msgid "Read site information"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:48
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:53
 msgctxt "MCP OAuth dialog"
 msgid "Make changes"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:49
-msgctxt "MCP OAuth dialog"
-msgid "Use Uncanny Agent"
-msgstr ""
-
+#. translators: %s: The address of the hosted Uncanny Automator service, such as mcp.automatorplugin.com.
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:56
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/status.php:22
-msgid "Your WordPress account"
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:65
-msgid "This site can be used by AI apps you approve in Uncanny Automator, including apps already connected. Each app’s approved access and any site removals still apply. Continue only if you started this connection."
+#, php-format
+msgctxt "MCP OAuth dialog"
+msgid "Use Uncanny Agent at %s"
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:67
-msgid "Allow this app to work with this WordPress site. Continue only if you started this connection and recognize the app."
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/status.php:24
+msgid "WordPress user"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:71
-msgid "Returns to"
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:72
+msgid "Uncanny Automator account"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:75
-msgid "This device"
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:78
+msgid "Site license"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:80
-msgid "Access you’re granting"
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:84
-msgid "Uncanny Automator can use the access listed below. Other approved AI apps can use the site tools you allow. Your WordPress permissions still apply."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:86
-msgid "Read site information and make changes through the tools you allow."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:88
-msgid "Look up site information through the tools you allow. This connection is read-only."
+#. translators: 1: Free or Pro. 2: The name of the person who holds the site's license.
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:82
+#, php-format
+msgid "%1$s, held by %2$s"
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:90
-msgid "Stay connected. No access to read or change site data is requested."
+msgid "Tool use on this site counts toward the daily limit shared across sites on this license."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:103
-msgid "Review your AI app’s approval settings:"
+#. translators: %s: The name of the person who holds the site's license.
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:96
+#, php-format
+msgid "%s, the license holder, can see your Uncanny Automator account name, email address, and the site on their Members page. They may also get an email, depending on their preferences."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:103
-msgid "Your AI app may ask you to approve actions before they run. This depends on the app, its mode, and your approval settings."
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:109
+msgid "Approve only if you started this connection. Then open Your connections in Uncanny Automator and add this site to each AI app you want to use it with."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:110
-msgid "You control access"
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:111
+msgid "This site can be used by AI apps you approve in Uncanny Automator, including apps already connected. Each app’s approved access and any site removals still apply. Continue only if you started this connection."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:114
-msgid "Your WordPress permissions and the tools you allow on this site limit what this app can do."
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:113
+msgid "Allow this app to work with this WordPress site. Continue only if you started this connection and recognize the app."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:116
-msgid "Your WordPress account permissions limit what this app can do. Site tool, database and Automator action and ability settings control other connected AI apps. Uncanny Agent follows your WordPress permissions, the Site management switch, code and file reading settings, database table limits and other plugins’ ability settings."
+#. translators: %s: The address of the app on this computer that the browser goes back to.
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:122
+#, php-format
+msgid "After you approve or cancel, you’ll return to the app on this device at %s."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:118
-msgid " On this subsite, the Database access switch also applies to Uncanny Agent."
+#. translators: %s: The website the browser goes back to.
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:125
+#, php-format
+msgid "After you approve or cancel, you’ll return to %s."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:127
-msgid "Site management and code and file reading are enabled by default unless you have turned them off. Database reading is off by default on this subsite and a super administrator can enable it."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:129
-msgid "Code and file reading are enabled by default unless you have turned them off. Database reading is off by default on this subsite and a super administrator can enable it."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:131
-msgid "Site management, database reading, and code and file reading are enabled by default unless you have turned them off."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:133
-msgid "Database reading and code and file reading are enabled by default unless you have turned them off."
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:132
+msgid "Access you’re granting"
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:136
-msgid "Review these permissions before connecting, or change them later under Automator › Settings › MCP settings › Site tools. These choices control access for connected AI apps."
+msgid "Uncanny Automator can use the access listed below. Other approved AI apps can use the site tools you allow. Your WordPress permissions still apply."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:139
-msgid "WordPress abilities:"
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:138
+msgid "Read site information and make changes through the tools you allow."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:139
-msgid "WordPress and plugins provide these features for connected apps. You choose which abilities are available."
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:140
+msgid "Look up site information through the tools you allow. This connection is read-only."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:141
-msgid "How your data is used:"
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:142
+msgid "Stay connected. No access to read or change site data is requested."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:141
-msgid "Information read through this connection is sent to this app and may be processed by the AI services it uses."
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:155
+msgid "Review your AI app’s approval settings:"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:145
-msgid "Connection duration"
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:155
+msgid "Your AI app may ask you to approve actions before they run. This depends on the app, its mode, and your approval settings."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:149
-msgid "This request does not include renewal access."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:151
-msgid "This app stays connected until access expires or you disconnect."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:152
-msgid "Remove access under Automator › Settings › MCP settings › Connections to stop future access."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:154
-msgid "Disconnecting does not undo completed changes."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:158
-msgid "Recipes created through this connection can keep running until you turn them off."
-msgstr ""
-
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:163
-msgid "Connection details"
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:162
+msgid "You control access"
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:166
-msgid "App website"
+msgid "Your WordPress permissions and the tools you allow on this site limit what this app can do."
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:168
-msgid "Return to"
+msgid "Your WordPress account permissions limit what this app can do. Site tool, database and Automator action and ability settings control other connected AI apps. Uncanny Agent follows your WordPress permissions, the Site management switch, code and file reading settings, database table limits and other plugins’ ability settings."
 msgstr ""
 
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:170
+msgid " On this subsite, the Database access switch also applies to Uncanny Agent."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:179
+msgid "Site management and code and file reading are enabled by default unless you have turned them off. Database reading is off by default on this subsite and a super administrator can enable it."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:181
+msgid "Code and file reading are enabled by default unless you have turned them off. Database reading is off by default on this subsite and a super administrator can enable it."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:183
+msgid "Site management, database reading, and code and file reading are enabled by default unless you have turned them off."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:185
+msgid "Database reading and code and file reading are enabled by default unless you have turned them off."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:188
+msgid "Review these permissions before connecting, or change them later under Automator › Settings › MCP settings › Site tools. These choices control access for connected AI apps."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:191
+msgid "WordPress abilities:"
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:191
+msgid "WordPress and plugins provide these features for connected apps. You choose which abilities are available."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:193
+msgid "How your data is used:"
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:193
+msgid "Information read through this connection is sent to this app and may be processed by the AI services it uses."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:197
+msgid "Connection duration"
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:201
+msgid "This request does not include renewal access."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:203
+msgid "This app stays connected until access expires or you disconnect."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:204
+msgid "Remove access under Automator › Settings › MCP settings › Connections to stop future access."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:206
+msgid "Disconnecting does not undo completed changes."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:210
+msgid "Recipes created through this connection can keep running until you turn them off."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:215
+msgid "Connection details"
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:218
+msgid "App website"
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:220
+msgid "Return to"
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:222
 msgid "Future connections from this app will use this return address."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:172
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:224
 msgid "Requested permissions (scopes)"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:174
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:226
 msgid "Database limits:"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:174
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:226
 msgid "By default, access excludes database views and tables of another WordPress installation, identified by their own options and posts tables. On a single site, the owner can approve exact tables or views in Site tools settings; views can expose data from other tables. On a network, site and super administrator restrictions apply. Automator blocks known sensitive fields by default, including password hashes and activation keys, but cannot guarantee that all sensitive information is filtered out."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:184
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:236
 msgid "Approve connection"
 msgstr ""
 
@@ -10297,7 +10794,7 @@ msgstr ""
 msgid "Connection request details"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/views/status.php:31
+#: src/app/Transports/Model_Context_Protocol/OAuth/views/status.php:36
 msgid "You can close this window."
 msgstr ""
 
@@ -10356,30 +10853,35 @@ msgctxt "Addons"
 msgid "Define user-specific or global dynamic content blocks and shortcodes that update in real-time for use with Uncanny Automator."
 msgstr ""
 
-#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:137
+#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:110
+msgctxt "Addons"
+msgid "Create your own tags for WordPress users (e.g. \"VIP\" or \"Needs follow-up\") and let recipes add tags, remove them, and run actions for every tagged user."
+msgstr ""
+
+#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:144
 msgctxt "Addons"
 msgid "Version"
 msgstr ""
 
-#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:141
+#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:148
 msgctxt "Addons"
 msgid "Requires WordPress"
 msgstr ""
 
 #. translators: %s is a WordPress version number.
-#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:144
+#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:151
 #, php-format
 msgctxt "Addons"
 msgid "%s or higher"
 msgstr ""
 
-#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:149
+#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:156
 msgctxt "Addons"
 msgid "Last updated"
 msgstr ""
 
 #. translators: 1: Plugin version number 2: Changelog URL.
-#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:197
+#: src/app/Transports/Restful/Addons/Addon_Card_Response.php:204
 #, php-format
 msgctxt "Addons"
 msgid "%1$s [Changelog](%2$s)"
@@ -10765,7 +11267,7 @@ msgctxt "Uncanny Automator"
 msgid "Uncanny Automator cannot currently run in WP Playground environments because Playground cannot support custom tables, cURL or SSL PHP functions. Please consider trying the free Uncanny Automator plugin in your own environment instead."
 msgstr ""
 
-#: src/class-automator-load.php:673
+#: src/class-automator-load.php:678
 msgid "Heads up!"
 msgstr ""
 
@@ -10866,9 +11368,8 @@ msgid "%1$s settings"
 msgstr ""
 
 #: src/core/admin/admin-settings/tabs/advanced-tabs/automator-cache.php:39
-#: src/core/views/admin-settings/tab/advanced/automator-cache.php:30
-#: src/core/views/html-admin-status.php:412
-msgid "Automator cache"
+#: src/core/views/admin-settings/tab/advanced/automator-cache.php:22
+msgid "Cache and saved checks"
 msgstr ""
 
 #: src/core/admin/admin-settings/tabs/advanced-tabs/background-actions.php:38
@@ -10891,57 +11392,57 @@ msgstr ""
 msgid "Improve Automator"
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:57
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:58
 #: src/core/views/admin-settings/tab/general/license.php:25
 msgid "License"
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:199
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:234
 msgctxt "license activation error"
 msgid "The license key could not be activated. Please check that your license key is valid and try again."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:200
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:235
 msgctxt "download error"
 msgid "Unable to download the Pro plugin. Please try again or contact support if the issue persists."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:201
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:236
 msgctxt "installation error"
 msgid "The Pro plugin could not be installed. Please check your file permissions and try again."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:202
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:237
 msgctxt "activation error"
 msgid "The Pro plugin was installed but could not be activated. Please go to the Plugins page to activate it manually."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:203
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:238
 msgctxt "permissions error"
 msgid "You do not have permission to install plugins. Please contact your administrator."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:204
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:239
 msgctxt "invalid link error"
 msgid "The download link is invalid. Please try again or contact support."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:205
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:240
 msgctxt "license key required error"
 msgid "Please enter a valid license key."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:206
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:241
 msgctxt "invalid request error"
 msgid "Invalid request. Please refresh the page and try again."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:211
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:246
 msgctxt "generic error"
 msgid "An unexpected error occurred. Please try again or contact support."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:227
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:262
 msgctxt "installation success"
 msgid "Automator Pro has been successfully installed and activated!"
 msgstr ""
@@ -11007,27 +11508,35 @@ msgid "Saving…"
 msgstr ""
 
 #. translators: %s Name of the action that was switched on.
+#. translators: %s Name of the tool that was switched on.
+#. translators: %s Name of the ability that was switched on.
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/automator-abilities.php:136
+#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/tools.php:508
+#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/wordpress-abilities.php:181
 #, php-format
-msgid "Saved. %s is on."
+msgid "%s is on for all AI apps connected to this site."
 msgstr ""
 
 #. translators: %s Name of the action that was switched off.
+#. translators: %s Name of the tool that was switched off.
+#. translators: %s Name of the ability that was switched off.
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/automator-abilities.php:138
+#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/tools.php:510
+#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/wordpress-abilities.php:183
 #, php-format
-msgid "Saved. %s is off."
+msgid "%s is off for all AI apps connected to this site."
 msgstr ""
 
 #. translators: %s Integration name.
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/automator-abilities.php:140
 #, php-format
-msgid "Saved. %s is on. AI apps with the required access can use its selected actions."
+msgid "%s is on. Connected AI apps with permission can run the selected actions from this integration."
 msgstr ""
 
 #. translators: %s Integration name.
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/automator-abilities.php:142
 #, php-format
-msgid "Saved. %s is off for direct action requests from connected AI apps."
+msgid "%s is off. Connected AI apps can’t run its actions directly."
 msgstr ""
 
 #. translators: %s Integration name.
@@ -11150,22 +11659,6 @@ msgstr ""
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/tools.php:505
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/tools.php:959
 msgid "The saved state could not be confirmed. Refresh the page to check it."
-msgstr ""
-
-#. translators: %s Name of the tool that was switched on.
-#. translators: %s Name of the ability that was switched on.
-#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/tools.php:508
-#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/wordpress-abilities.php:181
-#, php-format
-msgid "%s is on."
-msgstr ""
-
-#. translators: %s Name of the tool that was switched off.
-#. translators: %s Name of the ability that was switched off.
-#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/tools.php:510
-#: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/wordpress-abilities.php:183
-#, php-format
-msgid "%s is off."
 msgstr ""
 
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/tools.php:511
@@ -11675,7 +12168,7 @@ msgstr ""
 #. translators: %d Number of abilities switched on in a group.
 #. translators: %d Number of abilities switched on in the group.
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/wordpress-abilities.php:185
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:133
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:134
 #, php-format
 msgctxt "MCP WordPress abilities group state"
 msgid "%d on"
@@ -11684,7 +12177,7 @@ msgstr ""
 #. translators: %d Number of abilities switched on across all groups.
 #. translators: %d Number of abilities switched on.
 #: src/core/admin/admin-settings/tabs/model-context-protocol-tabs/wordpress-abilities.php:187
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:93
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:94
 #, php-format
 msgctxt "MCP WordPress abilities on count"
 msgid "%d on"
@@ -11703,7 +12196,7 @@ msgid "App integrations"
 msgstr ""
 
 #: src/core/admin/admin-settings/tabs/uncanny-page-builder.php:47
-#: src/core/views/html-admin-status.php:721
+#: src/core/views/html-admin-status.php:722
 msgid "Uncanny Page Builder"
 msgstr ""
 
@@ -11717,7 +12210,7 @@ msgid "Tools"
 msgstr ""
 
 #: src/core/admin/admin-tools/tabs/tools/tools.php:147
-#: src/core/views/html-admin-status.php:1190
+#: src/core/views/html-admin-status.php:1198
 msgid "Database"
 msgstr ""
 
@@ -11745,7 +12238,7 @@ msgid "API log"
 msgstr ""
 
 #: src/core/admin/api-log/class-api-log.php:67
-#: src/core/views/html-admin-status.php:1146
+#: src/core/views/html-admin-status.php:1154
 #: src/integrations/uncanny-codes/tokens/uc-tokens.php:120
 msgid "Type"
 msgstr ""
@@ -11783,8 +12276,8 @@ msgstr ""
 msgid "Clear activity logs"
 msgstr ""
 
-#: src/core/admin/class-admin-ai-menu.php:204
-#: src/core/admin/class-admin-ai-menu.php:205
+#: src/core/admin/class-admin-ai-menu.php:218
+#: src/core/admin/class-admin-ai-menu.php:219
 msgid "AI Connections"
 msgstr ""
 
@@ -11817,11 +12310,11 @@ msgstr ""
 msgid "Action log"
 msgstr ""
 
-#: src/core/admin/class-admin-menu.php:1156
+#: src/core/admin/class-admin-menu.php:1149
 msgid "Only a site administrator can disconnect this account."
 msgstr ""
 
-#: src/core/admin/class-admin-menu.php:1191
+#: src/core/admin/class-admin-menu.php:1184
 msgid "AI connections could not all be disconnected. Please try disconnecting your account again."
 msgstr ""
 
@@ -11959,6 +12452,21 @@ msgstr ""
 #: src/core/admin/class-import-recipe.php:390
 msgctxt "Import Recipe"
 msgid "The recipe could not be imported. The technical details have been recorded in the Automator logs."
+msgstr ""
+
+#: src/core/admin/class-licensing-failure.php:186
+msgctxt "licensing error"
+msgid "The request to the licensing server was blocked. Please contact support."
+msgstr ""
+
+#: src/core/admin/class-licensing-failure.php:190
+msgctxt "licensing error"
+msgid "The licensing server refused the request. Please check your license and try again."
+msgstr ""
+
+#: src/core/admin/class-licensing-failure.php:193
+msgctxt "licensing error"
+msgid "The licensing server did not answer. Try again in a few minutes."
 msgstr ""
 
 #. translators: %d: Number of megabytes
@@ -12175,10 +12683,6 @@ msgstr ""
 
 #: src/core/admin/notifications/views/banner.php:18
 msgid "Notifications"
-msgstr ""
-
-#: src/core/admin/notifications/views/banner.php:30
-msgid "Dismiss"
 msgstr ""
 
 #: src/core/admin/pro-upgrade/class-pro-upsell.php:35
@@ -13432,7 +13936,7 @@ msgctxt "API error message"
 msgid "Your connection has expired or is invalid. [reconnect your account](%s)"
 msgstr ""
 
-#: src/core/lib/app-integrations/abstract-automator-platform-caller.php:1022
+#: src/core/lib/app-integrations/abstract-automator-platform-caller.php:1050
 msgctxt "API error message"
 msgid "This action may only be used in an Automator action context."
 msgstr ""
@@ -13446,7 +13950,7 @@ msgid "Flush cache"
 msgstr ""
 
 #: src/core/lib/helpers/class-automator-cache-handler.php:881
-msgid "Automator uses object caching to accelerate some processes. Disable when troubleshooting recipes."
+msgid "Keep this on to help recipes run faster. If a recipe change is not showing up, try turning it off and saving. Turn it back on after you finish testing."
 msgstr ""
 
 #: src/core/lib/helpers/class-automator-email-helpers.php:115
@@ -14193,13 +14697,13 @@ msgid "Missing base tables: %s. Some Automator functionality may not work as exp
 msgstr ""
 
 #: src/core/lib/utilities/class-automator-system-report.php:653
-#: src/core/views/html-admin-status.php:1369
+#: src/core/views/html-admin-status.php:1377
 msgid "Visit plugin homepage"
 msgstr ""
 
 #. translators: %s: plugin author
 #: src/core/lib/utilities/class-automator-system-report.php:665
-#: src/core/views/html-admin-status.php:1383
+#: src/core/views/html-admin-status.php:1391
 #, php-format
 msgid "by %s"
 msgstr ""
@@ -14752,6 +15256,14 @@ msgstr ""
 msgid "Upgrade to %1$s for advanced log filters!"
 msgstr ""
 
+#: src/core/views/admin-settings/tab/advanced/automator-cache.php:34
+msgid "Recipe cache"
+msgstr ""
+
+#: src/core/views/admin-settings/tab/advanced/automator-cache.php:40
+msgid "Save cache setting"
+msgstr ""
+
 #: src/core/views/admin-settings/tab/general/improve-automator/feedback.php:22
 msgid "Have feedback or requests?"
 msgstr ""
@@ -14812,6 +15324,10 @@ msgstr ""
 #: src/core/views/admin-settings/tab/general/license/connect-site.php:65
 #: src/core/views/admin-settings/tab/premium-integrations/not-connected.php:78
 msgid "Create a free account"
+msgstr ""
+
+#: src/core/views/admin-settings/tab/general/license/licensing-failure.php:21
+msgid "License request failed"
 msgstr ""
 
 #: src/core/views/admin-settings/tab/general/license/upgrade-to-pro.php:34
@@ -15379,86 +15895,86 @@ msgctxt "MCP settings help"
 msgid "Connected AI apps only. These settings do not affect Uncanny Agent."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:30
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:31
 msgctxt "MCP action default access"
 msgid "Available actions are on by default, including new actions in enabled integrations. Restricted actions cannot be turned on."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:31
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:32
 msgctxt "MCP action execution boundary"
 msgid "Turning an action off does not stop existing recipes that use it."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:33
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:34
 msgctxt "MCP action execution details"
 msgid "What turning an action off does not block"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:34
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:35
 msgctxt "MCP action execution details"
 msgid "Existing recipe actions can still be edited. Other allowed actions or WordPress abilities may use the same integration. To control recipe execution, review Run a recipe under WordPress abilities or Site tools."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:46
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:47
 msgctxt "MCP abilities search label"
 msgid "Search integrations and actions"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:49
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:50
 msgctxt "MCP abilities search placeholder"
 msgid "Search integrations and actions"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:54
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:55
 msgctxt "MCP abilities search empty help"
 msgid "Try a different name or clear the search."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:55
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:56
 msgctxt "MCP abilities clear search"
 msgid "Clear search"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:59
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:60
 msgctxt "MCP abilities available heading"
 msgid "Available integrations"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:62
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:63
 msgctxt "MCP abilities available explanation"
 msgid "Expand an integration to choose individual actions. Turning it off blocks access through these controls and keeps your selections for when you turn it back on."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:64
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:162
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:101
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:65
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:163
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:102
 msgctxt "MCP saving status"
 msgid "Saves automatically"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:64
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:162
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:101
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:65
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:163
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:102
 msgctxt "MCP saving help"
 msgid "Applies to new requests."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:67
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:68
 msgctxt "MCP abilities loading"
 msgid "Loading integrations and actions…"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:78
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:79
 msgctxt "MCP abilities unavailable explanation"
 msgid "These integrations need additional setup before AI apps can use their actions. Check the requirement shown for each integration."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:94
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:95
 msgctxt "MCP abilities switch on"
 msgid "On"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:94
+#: src/core/views/admin-settings/tab/model-context-protocol/automator-abilities.php:95
 msgctxt "MCP abilities switch off"
 msgid "Off"
 msgstr ""
@@ -16145,6 +16661,23 @@ msgctxt "MCP enum values label"
 msgid "Choices"
 msgstr ""
 
+#. translators: 1: The AI app's name, such as Claude. 2: The name of the administrator who connected it.
+#: src/core/views/admin-settings/tab/model-context-protocol/shared-settings-notice.php:29
+#, php-format
+msgctxt "MCP shared settings connected AI"
+msgid "%1$s, connected by %2$s"
+msgstr ""
+
+#: src/core/views/admin-settings/tab/model-context-protocol/shared-settings-notice.php:41
+msgctxt "MCP shared settings heading"
+msgid "Settings for all connected AI apps"
+msgstr ""
+
+#: src/core/views/admin-settings/tab/model-context-protocol/shared-settings-notice.php:42
+msgctxt "MCP shared settings help"
+msgid "Changes apply to every AI app connected to this site, including apps other administrators connected."
+msgstr ""
+
 #: src/core/views/admin-settings/tab/model-context-protocol/tools.php:43
 msgctxt "settings panel title"
 msgid "Site tools"
@@ -16168,14 +16701,14 @@ msgid "Connected AI apps. Site management and database table limits also affect 
 msgstr ""
 
 #. translators: %1$s opens the WordPress abilities settings link and %2$s closes it.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:64
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:65
 #, php-format
 msgctxt "MCP tools abilities link"
 msgid "Manage abilities from Automator, WordPress and other plugins under %1$sWordPress abilities%2$s."
 msgstr ""
 
 #. translators: %d Number of MCP tools.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:76
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:77
 #, php-format
 msgid "%d tool"
 msgid_plural "%d tools"
@@ -16183,420 +16716,420 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d Number of read-only MCP tools.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:86
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:87
 #, php-format
 msgctxt "MCP read tool count"
 msgid "%d read-only"
 msgstr ""
 
 #. translators: %d Number of MCP tools that can make changes.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:96
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:97
 #, php-format
 msgctxt "MCP write tool count"
 msgid "%d can make changes"
 msgstr ""
 
 #. translators: %d Number of MCP tools whose access depends on what they run.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:106
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:107
 #, php-format
 msgctxt "MCP variable tool count"
 msgid "%d depend on the operation"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:115
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:116
 msgctxt "MCP tools help summary"
 msgid "How tool access works"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:116
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:117
 msgctxt "MCP tools help"
 msgid "An app can use a tool only when it is on and the app has the required access. Action permissions, ability settings and database consent still apply."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:122
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:123
 msgctxt "MCP tools load error"
 msgid "Site tools could not be loaded. Refresh the page to try again."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:127
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:128
 msgctxt "MCP database extra tables saved"
 msgid "The table list was saved."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:129
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:130
 msgctxt "MCP database extra tables invalid"
 msgid "The list was not saved. Enter up to 100 exact table names, one per line. Each name can have up to 64 letters, numbers or underscores."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:131
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:132
 msgctxt "MCP database extra tables error"
 msgid "The list could not be saved. Refresh the page, check your permissions and try again."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:134
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:135
 msgctxt "MCP database redaction saved"
 msgid "Your redaction list was saved. AI apps now see [REDACTED] in place of these values."
 msgstr ""
 
 #. translators: %s is the line of the redaction list that could not be read.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:140
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:141
 #, php-format
 msgctxt "MCP database redaction invalid line"
 msgid "Your list was not saved: “%s” isn’t a line Automator can read."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:143
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:144
 msgctxt "MCP database redaction invalid"
 msgid "Your list was not saved."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:145
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:146
 msgctxt "MCP database redaction invalid help"
 msgid "Write each line like one of the examples: a table and column joined by a colon, a column on its own, or a setting name ending in *. Use letters, numbers and underscores (setting names may also use hyphens and dots), with no spaces. Enter up to 200 lines."
 msgstr ""
 
 #. translators: %s is the line of the redaction list that names a table without settings.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:152
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:153
 #, php-format
 msgctxt "MCP database redaction not settings table"
 msgid "Your list was not saved: “%s” ends in *, which hides settings, but that table doesn’t store settings. Use a settings table such as the options or user meta table, write the setting name alone to hide it in every settings table, or name a column without *."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:156
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:157
 msgctxt "MCP database redaction error"
 msgid "The list could not be saved. Refresh the page, check your permissions and try again."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:159
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:160
 msgctxt "MCP tools administrator required"
 msgid "You do not have permission to manage these settings. Contact a site administrator."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:166
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:167
 msgctxt "MCP read tools heading"
 msgid "Read-only tools"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:167
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:168
 msgctxt "MCP read tools description"
 msgid "Read site information without changing site data. Returned information may include sensitive data."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:172
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:173
 msgctxt "MCP access controls heading"
 msgid "Additional access controls"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:173
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:174
 msgctxt "MCP settings help"
 msgid "These controls limit database tools and code or file reading. Individual tool switches still apply. Access buttons apply immediately; extra table names and file exclusions have their own save buttons."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:177
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:178
 msgctxt "MCP database access heading"
 msgid "Database access"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:178
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:179
 msgctxt "MCP database access state"
 msgid "On"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:178
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:179
 msgctxt "MCP database access state"
 msgid "Off"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:182
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:183
 msgctxt "MCP database access body"
 msgid "Lets connected AI apps look up your site’s tables and records to answer your questions. These tools only read; they never change records. Password hashes, WordPress salts and session tokens, WooCommerce API keys and Automator’s own credentials are withheld. Other plugins’ data, including any API keys they store, is readable while this is on unless you hide it with Table column redaction below."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:184
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:185
 msgctxt "MCP database subsite default"
 msgid "Database access is off by default on a network subsite, including for Uncanny Agent. A super administrator can enable it."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:186
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:187
 msgctxt "MCP database default"
 msgid "Database access is on by default."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:188
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:189
 msgctxt "MCP database access help"
 msgid "By default, tools can read this site’s tables that start with its table prefix. Tables of another WordPress installation that shares this database are excluded, and so are database views. On a single site, you can approve exact tables or views below. On a multisite network, shared tables also require a super administrator."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:189
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:190
 msgctxt "MCP database visibility help"
 msgid "If Automator cannot verify which tables are available, ask your hosting provider to check schema-wide SELECT access for the WordPress database user. On a single site, you can still approve exact table or view names below."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:191
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:192
 msgctxt "MCP database consent warning heading"
 msgid "Good to know:"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:192
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:193
 msgctxt "MCP database consent warning"
 msgid "Any AI app you connect with read access, such as Claude or ChatGPT, can use these tools. Results can include personal details, private content or settings that plugins store. Automator hides known secret fields, but it can’t recognize every private value. If you’d rather keep your data out of AI apps, turn database access off here."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:197
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:198
 msgctxt "MCP database consent multisite restriction"
 msgid "On a multisite network, only a super administrator can enable database access."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:201
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:202
 msgctxt "MCP database consent acknowledgement"
 msgid "I understand that connected AI apps will be able to read database information."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:204
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:205
 msgctxt "MCP database access enabled explanation"
 msgid "You can turn database access off here at any time. AI apps then can’t read the database, and the tool switches above still apply."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:215
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:216
 msgctxt "MCP database revoke button"
 msgid "Disable database access"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:215
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:216
 msgctxt "MCP database consent button"
 msgid "Enable database access"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:222
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:223
 msgctxt "MCP database extra tables heading"
 msgid "Additional database tables"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:223
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:224
 msgctxt "MCP database extra tables help"
 msgid "Add exact table or database view names below only if you want to share them. A database view is a saved query and may expose data from tables that are otherwise excluded. Leave the list empty to keep the default."
 msgstr ""
 
 #. translators: %s is the site's database table prefix.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:224
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:225
 #, php-format
 msgctxt "MCP database table prefix"
 msgid "This site’s table prefix is %s."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:229
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:230
 msgctxt "MCP database extra tables instructions"
 msgid "Enter up to 100 exact table names, one per line. Each name can have up to 64 letters, numbers or underscores."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:233
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:234
 msgctxt "MCP database extra tables save"
 msgid "Save table list"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:238
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:239
 msgctxt "MCP database redaction heading"
 msgid "Table column redaction"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:239
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:240
 msgctxt "MCP database redaction help"
 msgid "Hide information you don’t want AI apps to read, such as another plugin’s API key or your customers’ phone numbers. Automator already hides passwords and the keys it knows for certain. For anything else, add a line below and AI apps will see [REDACTED] instead of the real value."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:240
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:241
 msgctxt "MCP database redaction examples intro"
 msgid "Add one line for each thing to hide. Each line is one of these:"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:245
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:246
 msgctxt "MCP database redaction example: one setting"
 msgid "One setting. Hides the value of the setting named ai1wm_secret_key. A setting name ends in *."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:249
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:250
 msgctxt "MCP database redaction example: setting prefix"
 msgid "A group of settings. Hides every setting whose name starts with myplugin_. This works in any table that stores settings by name, such as the options table and the post, user, term and comment meta tables."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:253
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:254
 msgctxt "MCP database redaction example: setting everywhere"
 msgid "A setting everywhere. With no table in front, hides settings with that name in every settings table."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:257
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:258
 msgctxt "MCP database redaction example: column"
 msgid "A column in one table. Hides the secret column of that table in every row."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:261
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:262
 msgctxt "MCP database redaction example: column everywhere"
 msgid "A column in every table. Hides any column named api_token, wherever it appears."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:275
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:276
 msgctxt "MCP database redaction finding names"
 msgid "Not sure what a plugin calls its settings or columns? Ask the plugin’s developer, or ask your AI app to list them: names stay visible, only the values are hidden. A hidden value also can’t be searched, sorted or totaled, so it can’t be worked out by guessing."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:277
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:278
 msgctxt "MCP database redaction developers summary"
 msgid "For developers"
 msgstr ""
 
 #. translators: %s is the filter name.
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:281
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:282
 #, php-format
 msgctxt "MCP database redaction filter help"
 msgid "A plugin can add lines in the same format with the %s filter. Those lines are added to yours: they don’t appear in this list, and a plugin can’t remove or change any line you save here. Lines that aren’t valid are ignored."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:290
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:291
 msgctxt "MCP database redaction instructions"
 msgid "One per line, up to 200 lines. Capital letters don’t matter."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:294
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:295
 msgctxt "MCP database redaction save"
 msgid "Save redaction list"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:301
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:302
 msgctxt "MCP file reading heading"
 msgid "Code and file reading"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:302
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:303
 msgctxt "MCP file reading state"
 msgid "On"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:302
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:303
 msgctxt "MCP file reading state"
 msgid "Off"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:306
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:307
 msgctxt "MCP file reading body"
 msgid "Lets connected AI apps read your site’s code and files, so they can find the cause of errors and check that WordPress’s own files are unchanged."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:307
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:308
 msgctxt "MCP file reading help"
 msgid "These tools can search and read files, but never change them. Code and file reading is on by default."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:309
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:310
 msgctxt "MCP file reading multisite scope"
 msgid "The sites of this network share their files, so these choices apply to every site."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:314
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:315
 msgctxt "MCP file reading multisite restriction"
 msgid "On a multisite network, only a super administrator can turn code and file reading back on."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:316
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:317
 msgctxt "MCP file reading disabled explanation"
 msgid "AI apps can’t read your site’s code and files while this is off."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:318
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:319
 msgctxt "MCP file reading enabled explanation"
 msgid "You can turn code and file reading off here at any time."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:328
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:329
 msgctxt "MCP file reading revoke button"
 msgid "Turn off code and file reading"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:328
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:329
 msgctxt "MCP file reading grant button"
 msgid "Turn on code and file reading"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:334
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:335
 msgctxt "MCP file reading default protections heading"
 msgid "Protected by default"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:335
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:336
 msgctxt "MCP file reading default protections introduction"
 msgid "Built-in rules block access to the contents of known sensitive files and folders, including:"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:337
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:338
 msgctxt "MCP file reading protected configuration examples"
 msgid "Configuration and credentials: wp-config.php and its copies, .env files, .htpasswd and known cloud credential files."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:338
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:339
 msgctxt "MCP file reading protected key examples"
 msgid "Private keys and password stores: .ssh folders, .pem and .key files, and .kdbx password databases."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:339
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:340
 msgctxt "MCP file reading protected backup examples"
 msgid "Database dumps, archives and known backup folders: .sql, .zip and .tar files, updraft and ai1wm-backups."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:340
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:341
 msgctxt "MCP file reading protected folder examples"
 msgid "Other protected folders: .git, .svn, uploads/private, wflogs and wp-rocket-config."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:342
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:343
 msgctxt "MCP file reading binary content and metadata explanation"
 msgid "PDFs and other files detected as binary cannot be displayed or searched as text. File names and basic details, such as size, can still be listed."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:343
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:344
 msgctxt "MCP file reading protection limits"
 msgid "File contents are also checked for known credential patterns, but these checks do not detect every secret. Logs such as debug.log and other readable text files may contain private information. Add any other files or folders you want to protect below."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:346
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:347
 msgctxt "MCP file reading exclusions label"
 msgid "Additional files and folders to block"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:347
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:348
 msgctxt "MCP file reading exclusions default note"
 msgid "Your list adds to the built-in protections; it cannot turn them off. Leaving this list empty keeps the default protections in place. AI apps can still see a blocked file’s name, but cannot read its contents."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:348
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:349
 msgctxt "MCP file reading exclusions help"
 msgid "Add one per line. A name, such as “invoices” or “*.csv”, matches every file or folder with that name. A path, such as “wp-content/uploads/invoices”, matches that folder and everything in it."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:350
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:351
 msgctxt "MCP file reading exclusions multisite restriction"
 msgid "On a multisite network, only a super administrator can remove an entry from this list."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:365
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:366
 msgctxt "MCP file reading exclusions save button"
 msgid "Save list"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:379
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:380
 msgctxt "MCP write tools heading"
 msgid "Tools that make changes"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:380
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:381
 msgctxt "MCP write tools description"
 msgid "Create, update, run or remove items. These tools require Read and make changes access."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:390
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:391
 msgctxt "MCP variable tools heading"
 msgid "Tools that can read or make changes"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:391
+#: src/core/views/admin-settings/tab/model-context-protocol/tools.php:392
 msgctxt "MCP variable tools description"
 msgid "These tools run other operations or abilities. Read-only operations need Read only access; operations that make changes need Read and make changes access. Each operation’s permissions still apply."
 msgstr ""
@@ -16651,119 +17184,119 @@ msgctxt "MCP settings help"
 msgid "Each provider shows whether these controls also affect Uncanny Agent."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:73
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:74
 msgctxt "MCP WordPress abilities unsupported"
 msgid "The WordPress Abilities API is not available on this site."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:77
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:78
 msgctxt "MCP WordPress abilities load error"
 msgid "Some abilities could not be loaded. Refresh the page to try again."
 msgstr ""
 
 #. translators: %d Number of abilities.
 #. translators: %d Number of abilities in the group.
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:84
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:142
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:85
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:143
 #, php-format
 msgid "%d ability"
 msgid_plural "%d abilities"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:107
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:108
 msgctxt "MCP WordPress abilities empty"
 msgid "No WordPress abilities found."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:108
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:109
 msgctxt "MCP WordPress abilities empty help"
 msgid "Abilities appear here when WordPress or an active plugin provides them."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:128
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:129
 msgctxt "MCP provider scope"
 msgid "Connected AI apps only"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:128
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:129
 msgctxt "MCP provider scope"
 msgid "Connected AI apps and Uncanny Agent"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:152
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:153
 msgctxt "MCP WordPress abilities supporting text"
 msgid "This provider’s abilities are on by default. Turn off any you do not want AI apps to use."
 msgstr ""
 
 #. translators: %1$s: plugin name
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:158
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:159
 #, php-format
 msgctxt "MCP WordPress ability managed by plugin explanation"
 msgid "%1$s keeps the abilities marked Unavailable away from AI apps, so you can’t turn them on here. They become available as soon as %1$s allows AI apps to use them, for example after a plugin update."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:166
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:167
 msgctxt "MCP WordPress abilities dispatcher off heading"
 msgid "Run a WordPress ability is off."
 msgstr ""
 
 #. translators: %1$s opens the link to the Site tools tab and %2$s closes it.
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:170
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:171
 #, php-format
 msgctxt "MCP WordPress abilities dispatcher off"
 msgid "Turn on Run a WordPress ability in %1$sSite tools%2$s so connected AI apps can use this provider’s enabled abilities."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:191
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:192
 msgctxt "MCP ability details"
 msgid "Technical details"
 msgstr ""
 
 #. translators: %s Ability name.
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:205
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:206
 #, php-format
 msgctxt "MCP WordPress ability switch accessible name"
 msgid "Allow %s"
 msgstr ""
 
 #. translators: %s Ability name.
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:206
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:207
 msgctxt "MCP WordPress ability switch on"
 msgid "On"
 msgstr ""
 
 #. translators: %s Ability name.
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:206
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:207
 msgctxt "MCP WordPress ability switch off"
 msgid "Off"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:211
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:212
 msgctxt "MCP WordPress ability access state"
 msgid "Unavailable"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:219
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:220
 msgctxt "MCP WordPress ability technical details label"
 msgid "Ability identifiers"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:233
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:234
 msgid "How these permissions work"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:234
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:235
 msgctxt "MCP WordPress abilities scope note"
 msgid "Each switch saves automatically and applies to new requests. It does not edit existing recipes. Each provider’s note explains whether its switches also affect Uncanny Agent."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:235
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:236
 msgctxt "MCP WordPress abilities provider note"
 msgid "Descriptions and behavior labels come from the provider. Review abilities that can make changes before turning them on."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:236
+#: src/core/views/admin-settings/tab/model-context-protocol/wordpress-abilities.php:237
 msgctxt "MCP WordPress abilities read-access help"
 msgid "Turning an ability on does not grant an app extra access. The app’s approved access and the provider’s permission checks still apply."
 msgstr ""
@@ -17067,6 +17600,10 @@ msgstr ""
 msgid "Displays whether or not WordPress is using an external object cache."
 msgstr ""
 
+#: src/core/views/html-admin-status.php:412
+msgid "Automator cache"
+msgstr ""
+
 #: src/core/views/html-admin-status.php:415
 msgid "Displays whether or not Automator is using an internal cache."
 msgstr ""
@@ -17311,52 +17848,52 @@ msgstr ""
 msgid "Available app credits."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:727
+#: src/core/views/html-admin-status.php:728
 msgid "Whether the Page Builder that ships with Automator is running on this site."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:735
+#: src/core/views/html-admin-status.php:743
 msgid "Technical detail"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:736
+#: src/core/views/html-admin-status.php:744
 msgid "The exact reason Page Builder reported. Include this when contacting support."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:741
+#: src/core/views/html-admin-status.php:749
 msgid "Page Builder version"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:742
+#: src/core/views/html-admin-status.php:750
 msgid "The version of the built-in Page Builder module."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:746
+#: src/core/views/html-admin-status.php:754
 msgid "PHP DOM extension"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:747
+#: src/core/views/html-admin-status.php:755
 msgid "Page Builder needs the PHP DOM extension to read and write page markup."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:751
+#: src/core/views/html-admin-status.php:759
 msgid "Database engine (InnoDB)"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:752
+#: src/core/views/html-admin-status.php:760
 msgid "The WordPress posts, postmeta and options tables must use InnoDB so Page Builder can save changes safely."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:765
+#: src/core/views/html-admin-status.php:773
 msgid "Page Builder tables"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:766
+#: src/core/views/html-admin-status.php:774
 msgid "The database tables Page Builder creates for sections, page state and published artifacts."
 msgstr ""
 
 #. translators: %d: number of tables
-#: src/core/views/html-admin-status.php:774
+#: src/core/views/html-admin-status.php:782
 #, php-format
 msgid "%d table present"
 msgid_plural "%d tables present"
@@ -17364,332 +17901,332 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: comma-separated table names
-#: src/core/views/html-admin-status.php:779
+#: src/core/views/html-admin-status.php:787
 #, php-format
 msgctxt "Automator status page, Page Builder tables"
 msgid "Missing: %s"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:788
+#: src/core/views/html-admin-status.php:796
 msgid "Page Builder schema version"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:789
+#: src/core/views/html-admin-status.php:797
 msgid "The database schema version Page Builder last installed."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:793
+#: src/core/views/html-admin-status.php:801
 msgid "Preview refresh queue"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:794
+#: src/core/views/html-admin-status.php:802
 msgid "Background jobs that rebuild page previews. Failed jobs mean some previews may be out of date; published pages are not affected."
 msgstr ""
 
 #. translators: 1: pending job count, 2: failed job count
-#: src/core/views/html-admin-status.php:805
+#: src/core/views/html-admin-status.php:813
 #, php-format
 msgctxt "Automator status page, Page Builder refresh queue"
 msgid "%1$d pending, %2$d failed"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:946
+#: src/core/views/html-admin-status.php:954
 msgid "Automator loading"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:952
+#: src/core/views/html-admin-status.php:960
 msgid "Load mode"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:953
+#: src/core/views/html-admin-status.php:961
 msgid "Whether Automator is loading all integrations or only those needed by published recipes."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:957
+#: src/core/views/html-admin-status.php:965
 msgid "Peak memory"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:958
+#: src/core/views/html-admin-status.php:966
 msgid "Peak PHP memory usage for this page load."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:962
+#: src/core/views/html-admin-status.php:970
 msgid "Class instances"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:963
+#: src/core/views/html-admin-status.php:971
 msgid "Total Automator class instances tracked by Utilities."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:967
+#: src/core/views/html-admin-status.php:975
 msgid "Active integrations"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:968
+#: src/core/views/html-admin-status.php:976
 msgid "Number of integrations whose plugins are active on this site."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:972
+#: src/core/views/html-admin-status.php:980
 msgid "Loaded triggers"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:973
+#: src/core/views/html-admin-status.php:981
 msgid "Triggers instantiated this request vs total available in the item map."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:980
+#: src/core/views/html-admin-status.php:988
 msgid "Loaded actions"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:981
+#: src/core/views/html-admin-status.php:989
 msgid "Actions instantiated this request vs total available in the item map."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:988
+#: src/core/views/html-admin-status.php:996
 msgid "Loaded conditions"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:989
+#: src/core/views/html-admin-status.php:997
 msgid "Conditions instantiated this request vs total available in the item map."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:996
+#: src/core/views/html-admin-status.php:1004
 msgid "Loaded loop filters"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:997
+#: src/core/views/html-admin-status.php:1005
 msgid "Loop filters instantiated this request vs total available in the item map."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1010
+#: src/core/views/html-admin-status.php:1018
 msgid "Recipe manifest"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1018
+#: src/core/views/html-admin-status.php:1026
 msgid "Integrations needed"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1019
+#: src/core/views/html-admin-status.php:1027
 msgid "Number of distinct integrations referenced by published recipes."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1026
+#: src/core/views/html-admin-status.php:1034
 msgid "Triggers in manifest"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1027
+#: src/core/views/html-admin-status.php:1035
 msgid "Trigger codes active in published recipes."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1034
+#: src/core/views/html-admin-status.php:1042
 msgid "Actions in manifest"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1035
+#: src/core/views/html-admin-status.php:1043
 msgid "Action codes active in published recipes."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1043
+#: src/core/views/html-admin-status.php:1051
 msgid "Conditions in manifest"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1044
+#: src/core/views/html-admin-status.php:1052
 msgid "Condition codes active in published recipes."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1053
+#: src/core/views/html-admin-status.php:1061
 msgid "Loop filters in manifest"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1054
+#: src/core/views/html-admin-status.php:1062
 msgid "Loop filter codes active in published recipes."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1062
+#: src/core/views/html-admin-status.php:1070
 msgid "Active codes"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1063
+#: src/core/views/html-admin-status.php:1071
 msgid "All composite keys in the manifest (INTEGRATION_CODE format)."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1144
+#: src/core/views/html-admin-status.php:1152
 msgid "Composite Key"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1145
+#: src/core/views/html-admin-status.php:1153
 msgid "Integration"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1161
+#: src/core/views/html-admin-status.php:1169
 msgid "No published recipes with active codes."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1166
+#: src/core/views/html-admin-status.php:1174
 msgid "Item map"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1167
+#: src/core/views/html-admin-status.php:1175
 msgid "Whether the build-time item map file exists."
 msgstr ""
 
 #. translators: %s: date and time the item map file was generated.
-#: src/core/views/html-admin-status.php:1175
+#: src/core/views/html-admin-status.php:1183
 #, php-format
 msgid "Generated %s"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1177
+#: src/core/views/html-admin-status.php:1185
 msgid "Missing: demand-driven loading disabled"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1199
+#: src/core/views/html-admin-status.php:1207
 msgid "Automator database version"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1202
+#: src/core/views/html-admin-status.php:1210
 msgid "The database version of Automator."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1207
+#: src/core/views/html-admin-status.php:1215
 msgid "Automator database VIEWS version"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1210
+#: src/core/views/html-admin-status.php:1218
 msgid "The database VIEWS version of Automator."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1215
+#: src/core/views/html-admin-status.php:1223
 msgid "Database prefix"
 msgstr ""
 
 #. translators: %1$s: database table prefix, %2$s: documentation link.
-#: src/core/views/html-admin-status.php:1221
+#: src/core/views/html-admin-status.php:1229
 #, php-format
 msgid "%1$s - We recommend using a prefix with less than 20 characters. See: %2$s"
 msgstr ""
 
 #. translators: %1$s: database table prefix, %2$s: documentation link.
-#: src/core/views/html-admin-status.php:1221
+#: src/core/views/html-admin-status.php:1229
 msgid "How to update your database table prefix"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1231
+#: src/core/views/html-admin-status.php:1239
 msgid "Total Database Size"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1237
+#: src/core/views/html-admin-status.php:1245
 msgid "Database Data Size"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1243
+#: src/core/views/html-admin-status.php:1251
 msgid "Database Index Size"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1259
+#: src/core/views/html-admin-status.php:1267
 #: src/core/views/html-database-tools.php:111
 msgid "View does not exist"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1260
+#: src/core/views/html-admin-status.php:1268
 #: src/core/views/html-database-tools.php:112
 msgid "DB view is disabled by site administrator"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1261
+#: src/core/views/html-admin-status.php:1269
 #: src/core/views/html-database-tools.php:113
 msgid "Table does not exist"
 msgstr ""
 
 #. translators: %1$s: data size in MB, %2$s: index size in MB, %3$s: storage engine name.
 #. translators: %1$f: Table size, %2$f: Index size, %3$s Engine.
-#: src/core/views/html-admin-status.php:1266
+#: src/core/views/html-admin-status.php:1274
 #: src/core/views/html-database-tools.php:128
 #, php-format
 msgid "Data: %1$.2fMB + Index: %2$.2fMB + Engine %3$s"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1275
+#: src/core/views/html-admin-status.php:1283
 msgid "Database information:"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1279
+#: src/core/views/html-admin-status.php:1287
 msgid "Unable to retrieve database information. Usually, this is not a problem, and it only means that your install is using a class that replaces the WordPress database class (e.g., HyperDB) and Automator is unable to get database information."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1295
+#: src/core/views/html-admin-status.php:1303
 msgid "Active plugins"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1309
+#: src/core/views/html-admin-status.php:1317
 msgid "Inactive plugins"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1324
+#: src/core/views/html-admin-status.php:1332
 msgid "Dropin Plugins"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1355
+#: src/core/views/html-admin-status.php:1363
 msgid "Must Use Plugins"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1398
+#: src/core/views/html-admin-status.php:1406
 msgid "Theme"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1404
+#: src/core/views/html-admin-status.php:1412
 msgid "The name of the current active theme."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1408
+#: src/core/views/html-admin-status.php:1416
 msgid "Version"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1409
+#: src/core/views/html-admin-status.php:1417
 msgid "The installed version of the current active theme."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1417
+#: src/core/views/html-admin-status.php:1425
 msgid "Author URL"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1418
+#: src/core/views/html-admin-status.php:1426
 msgid "The theme developers URL."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1425
+#: src/core/views/html-admin-status.php:1433
 msgid "Child theme"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1426
+#: src/core/views/html-admin-status.php:1434
 msgid "Displays whether or not the current theme is a child theme."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1436
+#: src/core/views/html-admin-status.php:1444
 msgid "Parent theme name"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1439
+#: src/core/views/html-admin-status.php:1447
 msgid "The name of the parent theme."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1443
+#: src/core/views/html-admin-status.php:1451
 msgid "Parent theme author URL"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1446
+#: src/core/views/html-admin-status.php:1454
 msgid "The parent theme developers URL."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1457
+#: src/core/views/html-admin-status.php:1465
 msgid "Status report information"
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1464
+#: src/core/views/html-admin-status.php:1472
 msgid "This section shows information about this status report."
 msgstr ""
 
-#: src/core/views/html-admin-status.php:1476
+#: src/core/views/html-admin-status.php:1484
 msgid "Generated at"
 msgstr ""
 
@@ -18009,80 +18546,80 @@ msgctxt "ActiveCampaign"
 msgid "Remove {{a tag}} from the user"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:47
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:53
 msgctxt "ActiveCampaign"
 msgid "Try reconnecting your ActiveCampaign account and try again"
 msgstr ""
 
 #. translators: 1: Status code, 2: Message, 3: Status code text
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:52
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:58
 #, php-format
 msgctxt "ActiveCampaign"
 msgid "ActiveCampaign has responded with status code: %1$d (%3$s) &mdash; %2$s"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:147
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:153
 msgctxt "ActiveCampaign"
 msgid "The contact has no tags."
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:165
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:171
 msgctxt "ActiveCampaign"
 msgid "The contact doesn't have the given tag."
 msgstr ""
 
 #. translators: %s - Contact email
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:195
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:201
 #, php-format
 msgctxt "ActiveCampaign"
 msgid "The contact %s does not exist in ActiveCampaign"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:371
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:377
 msgctxt "Active Campaign"
 msgid "Error validating the credentials"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:377
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:383
 msgctxt "Active Campaign"
 msgid "User was not found"
 msgstr ""
 
 #. translators: %s - Operation description
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:572
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:578
 #, php-format
 msgctxt "ActiveCampaign"
 msgid "while %s"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:577
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:583
 msgctxt "ActiveCampaign"
 msgid "Try reconnecting your ActiveCampaign account and try again if the issue persists."
 msgstr ""
 
 #. translators: 1: Status code, 2: Status code text, 3: Custom error message
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:595
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:601
 #, php-format
 msgctxt "ActiveCampaign"
 msgid "ActiveCampaign has responded with status code: %1$d (%2$s) &mdash; %3$s"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:616
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:622
 msgctxt "ActiveCampaign"
 msgid "Email is required"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:620
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:626
 msgctxt "ActiveCampaign"
 msgid "Invalid email address"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:634
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:640
 msgctxt "ActiveCampaign"
 msgid "Tag ID is required"
 msgstr ""
 
-#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:648
+#: src/integrations/active-campaign/helpers/active-campaign-api-caller.php:654
 msgctxt "ActiveCampaign"
 msgid "List ID is required"
 msgstr ""
@@ -21724,7 +22261,7 @@ msgctxt "Bitly"
 msgid "Shorten URL"
 msgstr ""
 
-#: src/integrations/bitly/helpers/bitly-api-caller.php:32
+#: src/integrations/bitly/helpers/bitly-api-caller.php:35
 #: src/integrations/bitly/helpers/bitly-app-helpers.php:84
 msgctxt "Bitly"
 msgid "Bitly API Error"
@@ -25266,7 +25803,7 @@ msgid "Failed to refresh access token."
 msgstr ""
 
 #. translators: 1: status code, 2: response data
-#: src/integrations/constant-contact/helpers/constant-contact-api-caller.php:249
+#: src/integrations/constant-contact/helpers/constant-contact-api-caller.php:252
 #, php-format
 msgctxt "Constant Contact"
 msgid ""
@@ -25804,7 +26341,7 @@ msgid "Kit API error: %s"
 msgstr ""
 
 #. translators: 1: HTTP status code, 2: response data
-#: src/integrations/convertkit/helpers/convertkit-api-caller.php:138
+#: src/integrations/convertkit/helpers/convertkit-api-caller.php:141
 #, php-format
 msgctxt "ConvertKit"
 msgid "Kit API returned status %1$d. Response: %2$s"
@@ -40831,7 +41368,7 @@ msgctxt "LinkedIn"
 msgid "The scheduled date must be in the future."
 msgstr ""
 
-#: src/integrations/linkedin/helpers/linkedin-api-caller.php:118
+#: src/integrations/linkedin/helpers/linkedin-api-caller.php:121
 msgctxt "LinkedIn"
 msgid "Invalid token refresh response from LinkedIn."
 msgstr ""
@@ -45615,24 +46152,24 @@ msgid "Disable hashtags generation"
 msgstr ""
 
 #. translators: %s is the HTTP status code.
-#: src/integrations/open-ai/helpers/open-ai-api-caller.php:66
+#: src/integrations/open-ai/helpers/open-ai-api-caller.php:69
 #, php-format
 msgctxt "OpenAI"
 msgid "Request to OpenAI returned with status: %s"
 msgstr ""
 
-#: src/integrations/open-ai/helpers/open-ai-api-caller.php:109
+#: src/integrations/open-ai/helpers/open-ai-api-caller.php:112
 msgctxt "OpenAI"
 msgid "App integrations have been disabled in wp-config.php."
 msgstr ""
 
-#: src/integrations/open-ai/helpers/open-ai-api-caller.php:115
+#: src/integrations/open-ai/helpers/open-ai-api-caller.php:118
 msgctxt "OpenAI"
 msgid "OpenAI API key is not configured."
 msgstr ""
 
-#: src/integrations/open-ai/helpers/open-ai-api-caller.php:237
-#: src/integrations/open-ai/helpers/open-ai-api-caller.php:259
+#: src/integrations/open-ai/helpers/open-ai-api-caller.php:240
+#: src/integrations/open-ai/helpers/open-ai-api-caller.php:262
 msgctxt "OpenAI"
 msgid "The model predicted a completion that results in no output. Consider adjusting your prompt."
 msgstr ""
@@ -53890,7 +54427,7 @@ msgid "Enter the URL or the Media library ID of the image you wish to share. The
 msgstr ""
 
 #. translators: %d: HTTP status code
-#: src/integrations/threads/helpers/threads-api-caller.php:45
+#: src/integrations/threads/helpers/threads-api-caller.php:48
 #, php-format
 msgctxt "Threads"
 msgid "API Exception (status code: %d). An error has occurred while performing the action. Please try again later."
@@ -55197,65 +55734,65 @@ msgid "Card URL"
 msgstr ""
 
 #. translators: %s is the error message from the Trello API
-#: src/integrations/trello/helpers/trello-api-caller.php:56
+#: src/integrations/trello/helpers/trello-api-caller.php:57
 #, php-format
 msgctxt "Trello"
 msgid "Error: %s"
 msgstr ""
 
 #. translators: %d is the HTTP status code
-#: src/integrations/trello/helpers/trello-api-caller.php:62
+#: src/integrations/trello/helpers/trello-api-caller.php:63
 #, php-format
 msgctxt "Trello"
 msgid "Failed with status code: %d"
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:85
+#: src/integrations/trello/helpers/trello-api-caller.php:87
 msgctxt "Trello"
 msgid "Unable to fetch user info."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:103
+#: src/integrations/trello/helpers/trello-api-caller.php:105
 msgctxt "Trello"
 msgid "Unable to verify Trello account."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:132
+#: src/integrations/trello/helpers/trello-api-caller.php:134
 msgctxt "Trello"
 msgid "Trello account info not found. Please reconnect."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:142
+#: src/integrations/trello/helpers/trello-api-caller.php:144
 msgctxt "Trello"
 msgid "Unable to fetch user boards."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:164
+#: src/integrations/trello/helpers/trello-api-caller.php:166
 msgctxt "Trello"
 msgid "Unable to fetch board lists."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:186
+#: src/integrations/trello/helpers/trello-api-caller.php:188
 msgctxt "Trello"
 msgid "Unable to fetch board members."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:217
+#: src/integrations/trello/helpers/trello-api-caller.php:219
 msgctxt "Trello"
 msgid "Unable to fetch board labels."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:254
+#: src/integrations/trello/helpers/trello-api-caller.php:256
 msgctxt "Trello"
 msgid "Unable to fetch list cards."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:276
+#: src/integrations/trello/helpers/trello-api-caller.php:278
 msgctxt "Trello"
 msgid "Unable to fetch checklists."
 msgstr ""
 
-#: src/integrations/trello/helpers/trello-api-caller.php:298
+#: src/integrations/trello/helpers/trello-api-caller.php:300
 msgctxt "Trello"
 msgid "Unable to get custom fields."
 msgstr ""
@@ -65085,39 +65622,39 @@ msgctxt "Zoom Webinar"
 msgid "You have successfully connected your Zoom Webinar account"
 msgstr ""
 
-#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:99
+#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:100
 msgctxt "Zoom Webinar"
 msgid "Automatically register users for Zoom Webinars when they complete actions on your site, such as completing a course, filling out a form, or even simply clicking a button!"
 msgstr ""
 
-#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:108
+#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:109
 msgctxt "Zoom Webinar"
 msgid "Setup instructions"
 msgstr ""
 
 #. translators: %1$s: Knowledge Base article link
-#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:111
+#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:112
 #, php-format
 msgctxt "Zoom Webinar"
 msgid "Connecting to Zoom requires setting up a Server-to-Server OAuth app and getting 3 values from inside your account. It's really easy, we promise! Visit our %1$s for simple instructions."
 msgstr ""
 
-#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:114
+#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:115
 msgctxt "Zoom Webinar"
 msgid "Knowledge Base article"
 msgstr ""
 
-#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:125
+#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:126
 msgctxt "Zoom Webinar"
 msgid "Account ID"
 msgstr ""
 
-#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:135
+#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:136
 msgctxt "Zoom Webinar"
 msgid "Client ID"
 msgstr ""
 
-#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:145
+#: src/integrations/zoom-webinar/settings/settings-zoom-webinar.php:146
 msgctxt "Zoom Webinar"
 msgid "Client secret"
 msgstr ""
@@ -65377,41 +65914,41 @@ msgctxt "Zoom"
 msgid "You have successfully connected your Zoom Meetings account"
 msgstr ""
 
-#: src/integrations/zoom/settings/settings-zoom.php:99
+#: src/integrations/zoom/settings/settings-zoom.php:100
 msgctxt "Zoom"
 msgid ""
 "Automatically register users for Zoom Meetings when they complete actions on your site, such as completing a course, filling out a form, or even simply clicking a button!\n"
 ""
 msgstr ""
 
-#: src/integrations/zoom/settings/settings-zoom.php:113
+#: src/integrations/zoom/settings/settings-zoom.php:114
 msgctxt "Zoom"
 msgid "Setup instructions"
 msgstr ""
 
 #. translators: %1$s: Knowledge Base article link
-#: src/integrations/zoom/settings/settings-zoom.php:116
+#: src/integrations/zoom/settings/settings-zoom.php:117
 #, php-format
 msgctxt "Zoom"
 msgid "Connecting to Zoom requires setting up a Server-to-Server OAuth app and getting 3 values from inside your account. It's really easy, we promise! Visit our %1$s for simple instructions."
 msgstr ""
 
-#: src/integrations/zoom/settings/settings-zoom.php:119
+#: src/integrations/zoom/settings/settings-zoom.php:120
 msgctxt "Zoom"
 msgid "Knowledge Base article"
 msgstr ""
 
-#: src/integrations/zoom/settings/settings-zoom.php:130
+#: src/integrations/zoom/settings/settings-zoom.php:131
 msgctxt "Zoom"
 msgid "Account ID"
 msgstr ""
 
-#: src/integrations/zoom/settings/settings-zoom.php:140
+#: src/integrations/zoom/settings/settings-zoom.php:141
 msgctxt "Zoom"
 msgid "Client ID"
 msgstr ""
 
-#: src/integrations/zoom/settings/settings-zoom.php:150
+#: src/integrations/zoom/settings/settings-zoom.php:151
 msgctxt "Zoom"
 msgid "Client secret"
 msgstr ""
@@ -65785,53 +66322,52 @@ msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:60
 msgctxt "Page Builder"
-msgid "Build this page for me"
+msgid "Build a page for me"
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:61
 msgctxt "Page Builder"
-msgid "Help me build this page. Ask me a couple of quick questions about what it should be about and who it's for, then create the sections."
+msgid "Help me build a new page. Ask me a couple of quick questions about what it should be about and who it's for, then create the sections."
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:64
 msgctxt "Page Builder"
-msgid "Start with a homepage layout"
+msgid "What can I do here?"
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:65
 msgctxt "Page Builder"
-msgid "Create a homepage layout on this page: a hero, key benefits, social proof, and a call to action. Use placeholder copy I can refine."
+msgid "Provide a summary of how Uncanny Page Builder works and the available features."
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:68
 msgctxt "Page Builder"
-msgid "Make a pricing page"
+msgid "Create a pricing page"
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:69
 msgctxt "Page Builder"
-msgid "Turn this page into a pricing page with three plans. Ask me about the plans before you build."
+msgid "Help me build a pricing page. Ask me for some details about the product for sale and the pricing tiers available, as well as any other information that should be on the page, then create the sections."
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:72
 msgctxt "Page Builder"
-msgid "Make a contact page"
+msgid "Create a contact page"
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:73
 msgctxt "Page Builder"
-msgid "Turn this page into a contact page with our details and a clear way to get in touch."
+msgid "Help me build a contact page. Ask me what information should appear on the page. Check which form plugins are installed and search for a contact form to include on the page; if you can't find one, ask me where to find it."
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:76
-#: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:97
 msgctxt "Page Builder"
-msgid "Match my brand styles"
+msgid "Create an about us page"
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:77
 msgctxt "Page Builder"
-msgid "When you build this page, make sure the colors, fonts, and spacing follow my brand styles."
+msgid "Help me build an about us page. Suggest some common About Us page sections, and then ask me to provide information for the sections."
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:89
@@ -65852,6 +66388,11 @@ msgstr ""
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:94
 msgctxt "Page Builder"
 msgid "Review the text on this page and rewrite the headlines and copy to be clearer and more confident. Keep the design exactly as it is."
+msgstr ""
+
+#: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:97
+msgctxt "Page Builder"
+msgid "Match my brand styles"
 msgstr ""
 
 #: src/page-builder/Infrastructure/Automator/McpConversationStarters.php:98
@@ -71850,27 +72391,27 @@ msgctxt "Page Builder"
 msgid "Clear this notice"
 msgstr ""
 
-#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:180
+#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:226
 msgctxt "Page Builder"
 msgid "This page is managed by Uncanny Page Builder. Ask a site administrator with Page Builder access to edit it."
 msgstr ""
 
-#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:185
+#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:231
 msgctxt "Page Builder"
 msgid "You need a higher level of permission."
 msgstr ""
 
-#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:534
+#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:564
 msgctxt "Page Builder"
 msgid "Page layout was not saved because the page draft identity is missing."
 msgstr ""
 
-#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:573
+#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:603
 msgctxt "Page Builder"
 msgid "Page Builder settings were not saved because the page layout choice was invalid."
 msgstr ""
 
-#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:614
+#: src/page-builder/Kernel/Providers/WordPress/Admin/EditorEnvironmentProvider.php:644
 msgctxt "Page Builder"
 msgid "Page Builder settings were not saved because an unexpected error occurred. Reload the page and try again."
 msgstr ""

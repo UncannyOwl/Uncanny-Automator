@@ -28,6 +28,7 @@ use UncannyPageBuilder\Infrastructure\WordPress\WordPressPostId;
 use UncannyPageBuilder\Infrastructure\WordPress\WorkingCanvasAssetEnqueuer;
 use UncannyPageBuilder\Kernel\Container;
 use UncannyPageBuilder\Kernel\Contracts\ServiceProviderInterface;
+use UncannyPageBuilder\Plugin;
 
 final class CanvasIntegrationProvider implements ServiceProviderInterface
 {
@@ -115,7 +116,16 @@ final class CanvasIntegrationProvider implements ServiceProviderInterface
 
         // Canvas routing is frontend-only. Admin chrome is hidden only by
         // AdminCanvasPage when rendering the dedicated wp-admin canvas editor.
-        add_filter('template_include', [$hijacker, 'hijack'], 99);
+        //
+        // Page Builder's templates read their renderer from Plugin, which holds
+        // it only after every provider has booted. This hook is registered
+        // part-way through that boot, so when a later provider fails it stays
+        // for the rest of the request. The page then keeps WordPress's own
+        // template, which serves the copy in post_content, instead of a Page
+        // Builder template that cannot reach its renderer.
+        add_filter('template_include', static function ($template = null) use ($hijacker) {
+            return Plugin::isRunning() ? $hijacker->hijack($template) : $template;
+        }, 99);
 
         // 7. Site design custom properties (must come AFTER Bootstrap CSS <link> tag)
         add_action('wp_head', [$tokenInjector, 'inject'], 50);

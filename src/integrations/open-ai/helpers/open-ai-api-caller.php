@@ -60,6 +60,9 @@ class OpenAI_Api_Caller extends \Uncanny_Automator\App_Integrations\Api_Caller {
 		parent::check_for_errors( $response, $args );
 
 		if ( isset( $response['statusCode'] ) && 200 !== $response['statusCode'] ) {
+			// The platform's description says what went wrong; the status is the fallback.
+			$this->throw_platform_description( $response );
+
 			throw new Exception(
 				sprintf(
 					// translators: %s is the HTTP status code.

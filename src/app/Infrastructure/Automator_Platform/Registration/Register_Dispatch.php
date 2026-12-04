@@ -334,7 +334,7 @@ final class Register_Dispatch {
 		// it pending. Until the platform answers this register it cannot redeem
 		// the attempt, and a poll now would read the 404 as "unknown attempt"
 		// and abandon it. Hold polls for the round trip; the 202 releases them.
-		$this->challenge->hold_polls_until( time() + Platform_Http::TIMEOUT_SECONDS );
+		$this->challenge->hold_polls_until( $this->challenge->now() + Platform_Http::TIMEOUT_SECONDS );
 
 		$response = (array) $this->http->post( $this->wire->register_url(), $body, $headers );
 
@@ -359,7 +359,7 @@ final class Register_Dispatch {
 		// before its first try can only read a 425.
 		if ( 202 === $status ) {
 			$retry_after = $answer->retry_after();
-			$this->challenge->hold_polls_until( 0 < $retry_after ? time() + $retry_after : 0 );
+			$this->challenge->hold_polls_until( 0 < $retry_after ? $this->challenge->now() + $retry_after : 0 );
 			// The wait ends, the refusal ladder does not: the attempt can still
 			// end unconfirmed, and a site the platform never reaches must climb.
 			$this->backoff->clear_window();

@@ -17,9 +17,12 @@ use Uncanny_Automator\App\Infrastructure\Webhooks\Answers_Own_Refusal;
 use Uncanny_Automator\App\Infrastructure\Webhooks\Durable_Storage_Exception;
 use Uncanny_Automator\App\Infrastructure\Webhooks\Durable_Webhook_Handler;
 use Uncanny_Automator\App\Infrastructure\Webhooks\Malformed_Webhook_Batch_Exception;
+use Uncanny_Automator\App\Infrastructure\Webhooks\Response_Closer;
 use Uncanny_Automator\App\Infrastructure\Webhooks\Webhook_Router;
 use WP_REST_Request;
 use WP_REST_Response;
+
+use function Uncanny_Automator\App\Infrastructure\automator_response_closer;
 
 /**
  * Handles integration fan-out from the Automator Platform:
@@ -139,6 +142,13 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 	private $clock;
 
 	/**
+	 * Sends the answer and closes the platform's connection before a drain runs.
+	 *
+	 * @var Response_Closer
+	 */
+	private $closer;
+
+	/**
 	 * @param Site_Credentials_Store     $store     Per-site signing-secret store.
 	 * @param Hmac_Validator             $validator HMAC verifier for the request signature.
 	 * @param Platform_Inbox_Store|null  $inbox     Durable ingress inbox (defaults to the shared store).
@@ -146,6 +156,8 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 	 * @param Reverification_Ledger|null $ledger    Where the re-verification a refused delivery asks for is recorded
 	 *                                              (defaults to the ledger over the same store).
 	 * @param Clock_Skew_Monitor|null    $clock     Owner of the clock record.
+	 * @param Response_Closer|null       $closer    Closes the platform's connection before a drain runs
+	 *                                              (the host's own closing function by default).
 	 */
 	public function __construct(
 		Site_Credentials_Store $store,
@@ -153,7 +165,8 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 		?Platform_Inbox_Store $inbox = null,
 		?Background_Job_Store $jobs = null,
 		?Reverification_Ledger $ledger = null,
-		?Clock_Skew_Monitor $clock = null
+		?Clock_Skew_Monitor $clock = null,
+		?Response_Closer $closer = null
 	) {
 
 		$this->store     = $store;
@@ -162,6 +175,7 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 		$this->jobs      = $jobs ?? Database::get_background_job_store();
 		$this->ledger    = $ledger ?? new Reverification_Ledger( $store );
 		$this->clock     = $clock ?? new Clock_Skew_Monitor();
+		$this->closer    = $closer ?? automator_response_closer();
 	}
 
 	/**
@@ -374,7 +388,8 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 	}
 
 	/**
-	 * Queue a bucket drain for `shutdown`, after the response has flushed.
+	 * Queue a bucket drain for `shutdown`, and close the platform's connection
+	 * before it runs.
 	 *
 	 * This handler is a {@see Durable_Webhook_Handler}, so `process()` runs
 	 * INSIDE the request — the row has to be durable before the platform is
@@ -382,7 +397,13 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 	 * recipes, takes arbitrarily long, and its work is already crash-safe
 	 * because the row survives in the inbox and the recovery sweep re-fires
 	 * anything left pending. So the durable half is synchronous and the slow
-	 * half is not, which keeps response latency where it was before.
+	 * half runs after the answer has gone.
+	 *
+	 * Flushing the output buffers does not end the request: the platform keeps
+	 * waiting until PHP ends, and a drain that outlasts its timeout makes it
+	 * count the delivery as failed and send it again. So the drain first
+	 * closes the connection ({@see Response_Closer}). On a server that cannot
+	 * close it early (mod_php), the platform still waits for the drain.
 	 *
 	 * Priority 100 places it after `wp_ob_end_flush_all` (priority 1) and
 	 * before Trigger_Queue's late drain (priority 900) — the same window the
@@ -394,9 +415,12 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 	 */
 	private function schedule_drain( int $bucket ): void {
 
+		$closer = $this->closer;
+
 		add_action(
 			'shutdown',
-			static function () use ( $bucket ) {
+			static function () use ( $bucket, $closer ) {
+				$closer->close();
 				Dispatcher::action( Inbox_Drainer::DRAIN_HOOK, $bucket );
 			},
 			100

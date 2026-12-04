@@ -120,6 +120,27 @@ final class Hosted_Sign_In_Liveness {
 	}
 
 	/**
+	 * Whether the user's sign-in was issued to a hosted app this site no longer
+	 * trusts, such as one approved before the site moved to another hosted app.
+	 *
+	 * status() leaves it unproven, so the credential is kept, but waiting cannot
+	 * prove it: only an administrator who removes the old connection settles it.
+	 *
+	 * @since 8.1.2
+	 */
+	public function issued_to_untrusted_app( int $user_id, string $family_id ): bool {
+		$state = '' === $family_id ? null : $this->artifacts->get_confirmed( 'family', $family_id );
+		if ( null === $state || ! $state['exists'] || (int) ( $state['record']['user_id'] ?? 0 ) !== $user_id ) {
+			return false;
+		}
+
+		$family_client = $state['record']['client_id'] ?? null;
+		$client        = is_string( $family_client ) && '' !== $family_client ? $this->clients->resolve( $family_client ) : null;
+
+		return is_array( $client ) && ! Hosted_Agent_Access::allows_client( $client );
+	}
+
+	/**
 	 * When the admin approved the sign-in: its family's issue time, which
 	 * renewals keep. Unknown sign-ins sort last.
 	 */

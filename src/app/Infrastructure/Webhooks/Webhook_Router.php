@@ -9,6 +9,8 @@ use Uncanny_Automator\App\Infrastructure\Webhooks\Webhook_Handler_Interface;
 use Uncanny_Automator\App\Recipe_Runner\Services\Error_Code;
 use Uncanny_Automator\App\Recipe_Runner\Value_Objects\Action_Error;
 
+use function Uncanny_Automator\App\Infrastructure\automator_response_closer;
+
 /**
  * Class Webhook_Router
  *
@@ -30,7 +32,9 @@ use Uncanny_Automator\App\Recipe_Runner\Value_Objects\Action_Error;
  *
  * A request that verified is processed as {@see handle()} describes: inline
  * for a {@see Durable_Webhook_Handler} (a throw steers the status), deferred to
- * `shutdown` for every other handler.
+ * `shutdown` for every other handler, after the sender has its answer and the
+ * connection is closed ({@see Response_Closer}), so a slow recipe never holds
+ * the sender's request open (it would time out and send the event again).
  *
  * @since 7.0.0
  * @package Uncanny_Automator\App\Infrastructure\Webhooks
@@ -48,6 +52,24 @@ class Webhook_Router {
 	 * @var Webhook_Handler_Interface[]
 	 */
 	private $handlers = array();
+
+	/**
+	 * Sends the answer and closes the sender's connection before a deferred
+	 * handler runs recipes.
+	 *
+	 * @var Response_Closer
+	 */
+	private $closer;
+
+	/**
+	 * @since 8.1.2
+	 *
+	 * @param Response_Closer|null $closer Closes the sender's connection before a deferred handler runs
+	 *                                     (the request's shared closer by default).
+	 */
+	public function __construct( ?Response_Closer $closer = null ) {
+		$this->closer = $closer ?? automator_response_closer();
+	}
 
 	/**
 	 * The full REST route a handler is registered at — the one owner of the
@@ -220,9 +242,18 @@ class Webhook_Router {
 		// downstream — write the error to uap_error_log so admin UIs
 		// can surface "webhook processing failed" instead of the user
 		// seeing a recipe stuck indefinitely.
+		//
+		// Flushing the buffers does not end the request: the sender keeps
+		// waiting until PHP ends, and a recipe that outlasts its timeout makes
+		// it count the delivery as failed and send it again. So the connection
+		// is closed first ({@see Response_Closer}; once per request, and left
+		// open on a server that cannot close it early, mod_php). The answer is
+		// fixed before processing, so closing changes nothing the sender sees.
 		add_action(
 			'shutdown',
 			function () use ( $handler, $request ) {
+				$this->closer->close();
+
 				try {
 					$handler->process( $request );
 				} catch ( \Throwable $e ) {

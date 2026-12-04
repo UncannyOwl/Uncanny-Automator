@@ -40,6 +40,12 @@ class Active_Campaign_Api_Caller extends Api_Caller {
 
 		// Get errors.
 		$errors = $response['data']['errors'] ?? array();
+
+		// No vendor errors: the platform's own description says what went wrong.
+		if ( empty( $errors ) ) {
+			$this->throw_platform_description( $response );
+		}
+
 		$errors = ! empty( $errors )
 			// Extract titles.
 			? wp_list_pluck( $errors, 'title' )

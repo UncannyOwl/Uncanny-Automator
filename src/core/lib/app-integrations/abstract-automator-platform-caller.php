@@ -896,10 +896,38 @@ abstract class Caller {
 
 		// Surface the real platform/vendor message. When nothing usable is
 		// present we leave it to the original re-thrown exception in api_request.
+		$this->throw_platform_description( $response );
+	}
+
+	/**
+	 * Throw the message the platform (or the vendor, through the platform)
+	 * gave for a failed request, when it gave one.
+	 *
+	 * The one place a /v2 integration's `check_for_errors()` turns an answer
+	 * into what the site owner reads, so no integration builds a generic
+	 * sentence about the status, or dumps the raw response, in place of the
+	 * platform's `error.description`. An integration states what is specific
+	 * to its vendor first (a field-level error, a credential message) and calls
+	 * this before any fallback of its own. When the answer carries nothing
+	 * usable, nothing is thrown and the caller's fallback, or api_request()'s
+	 * original exception, applies.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @param array $response The response `api_request()` hands to `check_for_errors()`.
+	 *
+	 * @return void
+	 * @throws Action_Error_Exception With the message, classified by the HTTP status.
+	 */
+	protected function throw_platform_description( $response ) {
+
 		$message = $this->extract_error_message( $response );
-		if ( '' !== $message ) {
-			throw Action_Error_Exception::from_http_status( esc_html( $message ), absint( $response['statusCode'] ?? 0 ) );
+
+		if ( '' === $message ) {
+			return;
 		}
+
+		throw Action_Error_Exception::from_http_status( esc_html( $message ), absint( $response['statusCode'] ?? 0 ) );
 	}
 
 	/**
