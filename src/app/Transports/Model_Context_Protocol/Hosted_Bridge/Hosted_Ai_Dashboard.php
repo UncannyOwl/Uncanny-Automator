@@ -19,6 +19,13 @@ use WP_Error;
  */
 final class Hosted_Ai_Dashboard {
 
+	/**
+	 * A kept sign-in was issued to a hosted app this site no longer trusts.
+	 *
+	 * @since 8.1.2
+	 */
+	public const SIGN_IN_CONFLICT = 'hosted_sign_in_conflict';
+
 	/** Dashboard result => hosted outcomes. */
 	private const RESULT_OUTCOMES = array(
 		'done'        => array( 'success' ),
@@ -174,7 +181,28 @@ final class Hosted_Ai_Dashboard {
 	 * @return list<array{id:string,brand:?string,name:string,connected_by:array{id:int,name:string},last_used_at:?string,vendor:string,open_url:?string,prompt_param:?string,prompt_prefix:?string,app_url:?string,app_prompt_param:?string,is_mine:bool}>|WP_Error
 	 */
 	public function connections( bool $fresh = false ) {
-		$apps = $this->live_apps( $fresh );
+		return $this->list_connections( $this->live_apps( $fresh ) );
+	}
+
+	/**
+	 * The connections as connections() lists them, from kept reads only: for
+	 * admin pages WordPress draws on the server, which must never wait on the
+	 * hosted service. An error when any sign-in has nothing kept.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return list<array{id:string,brand:?string,name:string,connected_by:array{id:int,name:string},last_used_at:?string,vendor:string,open_url:?string,prompt_param:?string,prompt_prefix:?string,app_url:?string,app_prompt_param:?string,is_mine:bool}>|WP_Error
+	 */
+	public function kept_connections() {
+		return $this->list_connections( $this->live_apps( false, true ) );
+	}
+
+	/**
+	 * @param array|WP_Error $apps The apps live_apps() gathered.
+	 *
+	 * @return array|WP_Error
+	 */
+	private function list_connections( $apps ) {
 		if ( $apps instanceof WP_Error ) {
 			return $apps;
 		}
@@ -241,20 +269,27 @@ final class Hosted_Ai_Dashboard {
 	 *
 	 * @return array<string,array{app:array{id:string,name:string,vendor:string,brand:?string,last_used_at:?string},user_id:int,user_ids:list<int>}>|WP_Error
 	 */
-	private function live_apps( bool $fresh = false ) {
+	private function live_apps( bool $fresh = false, bool $kept_only = false ) {
 		if ( ! $this->may_read() ) {
 			return $this->forbidden();
 		}
 
-		$credentials = $this->reaper->live_credentials_in_connection_order();
+		$credentials = $this->reaper->live_credentials_in_connection_order( $kept_only );
 		if ( $this->reaper->has_unconfirmed_credentials() ) {
-			return $this->unconfirmed();
+			return $this->unconfirmed_scan();
 		}
 
 		$apps   = array();
 		$failed = null;
 		foreach ( $credentials as $credential ) {
-			$reply = $fresh ? $this->client->fresh_apps( $credential ) : $this->client->apps( $credential );
+			if ( $kept_only ) {
+				$reply = $this->client->kept_apps( $credential );
+				if ( $reply instanceof WP_Error ) {
+					return $reply;
+				}
+			} else {
+				$reply = $fresh ? $this->client->fresh_apps( $credential ) : $this->client->apps( $credential );
+			}
 			if ( $reply instanceof WP_Error ) {
 				if ( Hosted_Site_Client::INVALID_CLIENT === $reply->get_error_code() ) {
 					if ( $this->reaper->forget_invalid_credential( $credential ) ) {
@@ -307,7 +342,7 @@ final class Hosted_Ai_Dashboard {
 
 		$credentials = $this->reaper->live_credentials();
 		if ( $this->reaper->has_unconfirmed_credentials() ) {
-			return $this->unconfirmed();
+			return $this->unconfirmed_scan();
 		}
 		if ( 1 === count( $credentials ) ) {
 			$page = $this->activity_for_credential( $credentials[0], $query );
@@ -320,24 +355,59 @@ final class Hosted_Ai_Dashboard {
 
 	/**
 	 * The AI tool use meter, or null when it does not apply: the user cannot
-	 * manage options, not exactly one hosted account is connected, or the
-	 * account has no usage plan or could not be read.
+	 * manage options, no hosted account is connected, or the account has no
+	 * usage plan or could not be read.
 	 *
-	 * @return array{unlimited:bool,used:int,limit:?int,resets_at:string}|null
+	 * The meter is the site's: a free license's count is shared by every AI
+	 * connected to the site, whoever connected it. So any sign-in on the site
+	 * reads it, the viewer's own first. `license_ended` says the site's
+	 * license ended and its AI tool uses are refused.
+	 *
+	 * @return array{unlimited:bool,used:int,limit:?int,resets_at:string,license_ended:bool}|null
 	 */
 	public function ai_tool_uses(): ?array {
+		return $this->read_ai_tool_uses( false );
+	}
+
+	/**
+	 * The meter as ai_tool_uses() reads it, from a kept read only: for admin
+	 * pages WordPress draws on the server. Null when nothing is kept.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return array{unlimited:bool,used:int,limit:?int,resets_at:string,license_ended:bool}|null
+	 */
+	public function kept_ai_tool_uses(): ?array {
+		return $this->read_ai_tool_uses( true );
+	}
+
+	/**
+	 * @param bool $kept_only Whether to use only a kept read.
+	 *
+	 * @return array{unlimited:bool,used:int,limit:?int,resets_at:string,license_ended:bool}|null
+	 */
+	private function read_ai_tool_uses( bool $kept_only ): ?array {
 		if ( ! $this->may_read() ) {
 			return null;
 		}
 
-		$credentials = $this->reaper->live_credentials();
-		if ( 1 !== count( $credentials ) || $this->reaper->has_unconfirmed_credentials() ) {
+		$credentials = $this->reaper->live_credentials( $kept_only );
+		if ( array() === $credentials || $this->reaper->has_unconfirmed_credentials() ) {
 			return null;
 		}
 
-		$usage = $this->client->usage( $credentials[0] );
+		$viewer     = get_current_user_id();
+		$credential = $credentials[0];
+		foreach ( $credentials as $candidate ) {
+			if ( $viewer === (int) $candidate['user_id'] ) {
+				$credential = $candidate;
+				break;
+			}
+		}
+
+		$usage = $kept_only ? $this->client->kept_usage( $credential ) : $this->client->usage( $credential );
 		if ( $usage instanceof WP_Error && Hosted_Site_Client::INVALID_CLIENT === $usage->get_error_code() ) {
-			$this->reaper->forget_invalid_credential( $credentials[0] );
+			$this->reaper->forget_invalid_credential( $credential );
 		}
 		if ( $usage instanceof WP_Error || null === $usage['resets_at'] ) {
 			return null;
@@ -349,10 +419,11 @@ final class Hosted_Ai_Dashboard {
 		}
 
 		return array(
-			'unlimited' => $unlimited,
-			'used'      => $usage['used'],
-			'limit'     => $unlimited ? null : $usage['limit'],
-			'resets_at' => $usage['resets_at'],
+			'unlimited'     => $unlimited,
+			'used'          => $usage['used'],
+			'limit'         => $unlimited ? null : $usage['limit'],
+			'resets_at'     => $usage['resets_at'],
+			'license_ended' => $usage['license_ended'],
 		);
 	}
 
@@ -716,8 +787,31 @@ final class Hosted_Ai_Dashboard {
 	private function unconfirmed(): WP_Error {
 		return new WP_Error(
 			Hosted_Site_Client::UNAVAILABLE,
-			esc_html__( 'Your AI connections could not be checked. Refresh this page to try again. If the problem continues, ask your host to check outgoing connections.', 'uncanny-automator' ),
+			esc_html__( 'Uncanny Automator couldn’t check this site’s AI connections. Refresh the page to try again. If it still fails, ask your web host to check whether the site can reach mcp.automatorplugin.com.', 'uncanny-automator' ),
 			array( 'retry_after' => 30 )
+		);
+	}
+
+	/**
+	 * Why the last credential scan stopped short: a conflict no retry settles, or
+	 * a sign-in that could not be checked yet.
+	 *
+	 * @since 8.1.2
+	 */
+	private function unconfirmed_scan(): WP_Error {
+		return $this->reaper->has_conflicting_credentials() ? $this->conflict() : $this->unconfirmed();
+	}
+
+	/**
+	 * A kept sign-in belongs to a hosted app this site no longer trusts. The
+	 * message says how to clear it, never which app holds it.
+	 *
+	 * @since 8.1.2
+	 */
+	private function conflict(): WP_Error {
+		return new WP_Error(
+			self::SIGN_IN_CONFLICT,
+			esc_html__( 'We couldn’t check this site’s AI connections. Go to Automator → Settings → MCP settings → Connections. Remove the old connections, then connect your AI again.', 'uncanny-automator' )
 		);
 	}
 

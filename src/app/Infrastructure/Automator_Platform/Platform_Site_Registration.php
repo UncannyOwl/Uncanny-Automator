@@ -385,14 +385,14 @@ final class Platform_Site_Registration {
 	 */
 	public function confirm( int $within = self::CONFIRM_SECONDS ): bool {
 
-		$started = time();
+		$started = $this->challenge->now();
 		$waited  = 0;
 
 		$registered = $this->register_if_needed();
 
 		while ( ! $registered && $this->is_challenge_pending() ) {
-			$pause = max( 0, $this->challenge->next_poll_at() - time() );
-			if ( max( time() - $started, $waited ) + $pause > $within ) {
+			$pause = max( 0, $this->challenge->next_poll_at() - $this->challenge->now() );
+			if ( max( $this->challenge->now() - $started, $waited ) + $pause > $within ) {
 				break;
 			}
 

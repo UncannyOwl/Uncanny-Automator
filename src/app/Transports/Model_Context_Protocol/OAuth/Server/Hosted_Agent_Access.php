@@ -25,9 +25,7 @@ final class Hosted_Agent_Access {
 			return null;
 		}
 
-		// Use the same license source as the component catalog on this site.
-		$key = sanitize_text_field( ( new License_Service() )->get_license_key() );
-		if ( '' !== $key ) {
+		if ( null !== self::site_license() ) {
 			return null;
 		}
 
@@ -35,6 +33,32 @@ final class Hosted_Agent_Access {
 			'automator_site_license_required',
 			// phpcs:ignore Uncanny_Automator.Strings.AutoContextTranslation.MissingContext -- Plain-text WP_Error; the consent page escapes it when rendering.
 			_x( 'This site needs an Automator license before it can connect to Uncanny Automator. Connect a free account or enter your Pro license key in Automator → Settings → General → License.', 'MCP hosted connection license requirement', 'uncanny-automator' )
+		);
+	}
+
+	/**
+	 * The site's license, for the hosted app to confirm with the Platform.
+	 *
+	 * An administrator who does not hold the license can connect, so the hosted
+	 * app cannot take the license from their account. Only the trusted hosted
+	 * app receives Agent grants (require_client), and this travels only in the
+	 * server-to-server token reply, never through the browser.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return array{license_key: string, item_name: string}|null Null without a license.
+	 */
+	public static function site_license(): ?array {
+		// The same license source as the component catalog on this site.
+		$service = new License_Service();
+		$key     = sanitize_text_field( $service->get_license_key() );
+		if ( '' === $key ) {
+			return null;
+		}
+
+		return array(
+			'license_key' => $key,
+			'item_name'   => $service->get_item_name(),
 		);
 	}
 

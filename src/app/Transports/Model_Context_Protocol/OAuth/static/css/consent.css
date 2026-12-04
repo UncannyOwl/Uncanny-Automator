@@ -77,13 +77,24 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
 strong { font-weight: 600; }
 .consent-heading, .group { display: grid; gap: 8px; min-width: 0; }
 .site { font-weight: 600; }
-.signed-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-.chip, .client-label { display: inline-block; width: fit-content; max-width: 100%; padding: 3px 10px; border-radius: 20px; background: #f2f3f5; color: var(--ink); font-size: 13px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin: 4px 0 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 20px; }
+.facts > div { display: contents; }
+.facts dt, .facts dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.facts dt { padding-right: 24px; color: var(--muted); }
+.facts dd { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+ .facts { grid-template-columns: minmax(0, 1fr); }
+ .facts dt { padding: 8px 0 0; border-bottom: 0; }
+ .facts dd { padding-top: 0; }
+}
+.license-note { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.client-label { display: inline-block; width: fit-content; max-width: 100%; padding: 3px 10px; border-radius: 20px; background: #f2f3f5; color: var(--ink); font-size: 13px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
 ul { display: grid; gap: 8px; padding-inline-start: 20px; margin: 0; }
 li::marker { color: var(--muted); }
 .fine, .acting { color: var(--muted); font-size: 13px; line-height: 20px; }
 .alert { display: grid; gap: 8px; padding: 14px 16px; border-radius: 8px; background: #fff0ef; color: #782923; }
 .alert.info { background: #eff7fc; color: #174e70; }
+.holder-told { margin: 12px 0 0; font-weight: 600; }
 .details { font-size: 13px; color: var(--muted); }
 .details summary { cursor: pointer; min-height: 28px; padding-block: 4px; }
 .detail-values { display: grid; gap: 12px; margin-top: 12px; }

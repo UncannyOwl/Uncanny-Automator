@@ -95,6 +95,53 @@ final class EditorEnvironmentProvider implements ServiceProviderInterface
         });
     }
 
+    /**
+     * Keep an ordinary WordPress save from replacing the public fields of a
+     * page Page Builder manages.
+     *
+     * Both guards read ownership from post meta and need no Page Builder table.
+     * They run on every request, also while another request installs the Page
+     * Builder tables and Page Builder does not start in this one
+     * (Plugin::boot()). Without them, a REST client or another plugin could
+     * save content to a managed page in those seconds.
+     */
+    public static function registerOwnedPageWriteGuards(
+        DatabaseSectionRepository $sectionRepo,
+        SupportsPostTypeUseCase $supportsPostType,
+    ): void {
+        add_filter('wp_insert_post_data', static function ($data = null, $postarr = null) use ($sectionRepo, $supportsPostType): array {
+            $data = is_array($data) ? $data : [];
+            $postarr = is_array($postarr) ? $postarr : [];
+
+            // This filter cannot return an error. A check that fails must stop
+            // the request: returning the data would save an unvalidated write.
+            return (array) WordPressCallbackBoundary::valueOrDie(
+                'owned_page.public_fields',
+                static fn (): array => self::protectOwnedPublicFields($data, $postarr, $sectionRepo, $supportsPostType),
+            );
+        }, 10, 2);
+
+        /*
+         * A REST client reads the silent restore above as a saved change, so
+         * refuse that request before WordPress writes. Post types register on
+         * init, which runs before rest_api_init.
+         */
+        $ownedPageRestWriteGuard = new OwnedPageRestWriteGuard($sectionRepo, $supportsPostType);
+        $callbacks = new WordPressCallbackBoundary();
+        add_action('rest_api_init', $callbacks->action('owned_page_rest_guard.register', static function () use ($ownedPageRestWriteGuard, $supportsPostType): void {
+            foreach (get_post_types(['show_in_rest' => true]) as $postType) {
+                if (!$supportsPostType->isEnabledByAdministrator($postType)) {
+                    continue;
+                }
+                // The guard contains its own failure and refuses the request.
+                // The filter boundary would pass an unvalidated write on.
+                add_filter('rest_pre_insert_' . $postType, static function ($preparedPost = null) use ($ownedPageRestWriteGuard) {
+                    return $ownedPageRestWriteGuard->refuseManagedFieldChanges($preparedPost);
+                });
+            }
+        }));
+    }
+
     public function boot(Container $container): void
     {
         $sectionRepo      = $container->typed(DatabaseSectionRepository::class);
@@ -108,8 +155,7 @@ final class EditorEnvironmentProvider implements ServiceProviderInterface
         $supportsPostType = $container->typed(SupportsPostTypeUseCase::class);
         $blockEditorButton = $container->typed(BlockEditorButton::class);
         $pageOwnershipActions = $container->typed(PageOwnershipActions::class);
-        $ownedPageRestWriteGuard = new OwnedPageRestWriteGuard($sectionRepo, $supportsPostType);
-        $ownedPageRestField = new OwnedPageRestField($ownedPageRestWriteGuard);
+        $ownedPageRestField = new OwnedPageRestField(new OwnedPageRestWriteGuard($sectionRepo, $supportsPostType));
         $pageSource = $container->has(PageSourceMutation::class)
             ? $container->typed(PageSourceMutation::class)
             : null;
@@ -187,37 +233,21 @@ final class EditorEnvironmentProvider implements ServiceProviderInterface
             );
         });
 
-        // The edit-screen gate above is the primary access control. Preserve
-        // public fields as defense in depth for stale tabs and other writers.
-        add_filter('wp_insert_post_data', static function ($data = null, $postarr = null) use ($sectionRepo, $supportsPostType): array {
-            $data = is_array($data) ? $data : [];
-            $postarr = is_array($postarr) ? $postarr : [];
-
-            // This filter cannot return an error. A check that fails must stop
-            // the request: returning the data would save an unvalidated write.
-            return (array) WordPressCallbackBoundary::valueOrDie(
-                'owned_page.public_fields',
-                static fn (): array => self::protectOwnedPublicFields($data, $postarr, $sectionRepo, $supportsPostType),
-            );
-        }, 10, 2);
+        // The edit-screen gate above is the primary access control. The write
+        // guards preserve public fields as defense in depth for stale tabs and
+        // other writers.
+        self::registerOwnedPageWriteGuards($sectionRepo, $supportsPostType);
 
         /*
-         * A REST client reads the silent restore above as a saved change, so
-         * refuse that request before WordPress writes, and state the boundary
-         * on reads so a client can route before it writes. Post types register
-         * on init, which runs before rest_api_init.
+         * State the boundary on REST reads so a client can route before it
+         * writes. Post types register on init, which runs before rest_api_init.
          */
-        add_action('rest_api_init', $callbacks->action('owned_page_rest_guard.register', static function () use ($ownedPageRestWriteGuard, $ownedPageRestField, $supportsPostType): void {
+        add_action('rest_api_init', $callbacks->action('owned_page_rest_field.register', static function () use ($ownedPageRestField, $supportsPostType): void {
             foreach (get_post_types(['show_in_rest' => true]) as $postType) {
                 (new RestPostSlugValidation())->register($postType);
                 if (!$supportsPostType->isEnabledByAdministrator($postType)) {
                     continue;
                 }
-                // The guard contains its own failure and refuses the request.
-                // The filter boundary would pass an unvalidated write on.
-                add_filter('rest_pre_insert_' . $postType, static function ($preparedPost = null) use ($ownedPageRestWriteGuard) {
-                    return $ownedPageRestWriteGuard->refuseManagedFieldChanges($preparedPost);
-                });
                 $ownedPageRestField->register($postType);
             }
         }));

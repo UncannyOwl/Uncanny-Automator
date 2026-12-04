@@ -122,6 +122,14 @@ final class Database_Secrets {
 		'uap_automator__license_key',
 		'uap_automator_free_license_key',
 		'uap_automator_pro_license_key',
+		// The license reply set_transient keeps: the key and the license holder's
+		// name and email. Administrators who don't hold the license connect their
+		// own AI to the site, so neither may reach their AI.
+		'_transient_automator_api_license',
+		// The same license reply, kept as the last good copy for outages.
+		'automator_api_license_last_good',
+		// Each hosted connection's Automator account email: other administrators'.
+		'automator_mcp_oauth_clients_v1',
 	);
 
 	/** Automator's integration credentials, automator_<integration>_<kind>: Automator owns this naming. */
@@ -308,7 +316,9 @@ final class Database_Secrets {
 		if ( in_array( $name, self::SECRET_SETTINGS, true )
 			|| 1 === preg_match( '/^(?:automator|uap)_[a-z0-9_]+_(?:' . self::AUTOMATOR_CREDENTIAL_SUFFIXES . ')$/', $name )
 			// Automator's MCP internal and stored tokens, per site on a network.
-			|| 1 === preg_match( '/^automator_mcp_(?:internal_token|tokens_encrypted)(?:_site_[0-9]+)?$/', $name ) ) {
+			|| 1 === preg_match( '/^automator_mcp_(?:internal_token|tokens_encrypted)(?:_site_[0-9]+)?$/', $name )
+			// Each pending approval: the connecting administrator's Automator account email.
+			|| 1 === preg_match( '/^automator_mcp_oauth_v1_consent_[0-9a-f]{64}$/', $name ) ) {
 			return true;
 		}
 		$lower = strtolower( $name );
@@ -333,7 +343,7 @@ final class Database_Secrets {
 	public static function sql_not_secret_setting( string $name_column, array $prefixes = array() ): string {
 		global $wpdb;
 		$names = implode( ', ', array_map( static fn( $name ) => "'" . $name . "'", self::SECRET_SETTINGS ) );
-		$regex = "'^(automator|uap)_[a-z0-9_]+_(" . self::AUTOMATOR_CREDENTIAL_SUFFIXES . ")$|^automator_mcp_(internal_token|tokens_encrypted)(_site_[0-9]+)?$'";
+		$regex = "'^(automator|uap)_[a-z0-9_]+_(" . self::AUTOMATOR_CREDENTIAL_SUFFIXES . ")$|^automator_mcp_(internal_token|tokens_encrypted)(_site_[0-9]+)?$|^automator_mcp_oauth_v1_consent_[0-9a-f]{64}$'";
 		$owner = '';
 		foreach ( $prefixes as $prefix ) {
 			// A prefix's _ and % are literal, not LIKE wildcards.

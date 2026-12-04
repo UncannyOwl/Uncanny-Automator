@@ -21,6 +21,9 @@ use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Atomic_Option_
  */
 final class Hosted_Read_Credential_Reaper {
 
+	/** The WP-Cron event that sweeps where a page cannot be sent before PHP ends. */
+	public const BACKGROUND_HOOK = 'automator_mcp_hosted_reap_background';
+
 	private const FAMILY_PREFIX = 'automator_mcp_oauth_v1_family_';
 
 	private const MARKER_PREFIX = 'automator_mcp_oauth_v1_user_revocation_';
@@ -55,9 +58,28 @@ final class Hosted_Read_Credential_Reaper {
 
 	private bool $has_unconfirmed_credentials = false;
 
+	private bool $has_conflicting_credentials = false;
+
 	private bool $scheduled = false;
 
+	/**
+	 * Whether this sweep runs at shutdown, after the page is finished.
+	 *
+	 * @var bool
+	 */
+	private bool $finishing_response = false;
+
 	private bool $attempted = false;
+
+	/** Whether this sweep runs from WP-Cron, with no browser waiting. */
+	private bool $in_background = false;
+
+	/**
+	 * Whether this server can send the page before PHP ends.
+	 *
+	 * @var callable
+	 */
+	private $sends_page_first;
 
 	/**
 	 * Share the request's cleanup budget between dashboard reads and shutdown.
@@ -75,12 +97,18 @@ final class Hosted_Read_Credential_Reaper {
 		?Hosted_Read_Credential_Store $store = null,
 		?Hosted_Site_Client $client = null,
 		?Hosted_Sign_In_Liveness $liveness = null,
-		?Atomic_Option_Lock $lock = null
+		?Atomic_Option_Lock $lock = null,
+		?callable $sends_page_first = null
 	) {
-		$this->store    = $store ?? new Hosted_Read_Credential_Store();
-		$this->client   = $client ?? new Hosted_Site_Client();
-		$this->liveness = $liveness ?? new Hosted_Sign_In_Liveness();
-		$this->lock     = $lock ?? new Atomic_Option_Lock();
+		$this->store            = $store ?? new Hosted_Read_Credential_Store();
+		$this->client           = $client ?? new Hosted_Site_Client();
+		$this->liveness         = $liveness ?? new Hosted_Sign_In_Liveness();
+		$this->lock             = $lock ?? new Atomic_Option_Lock();
+		$this->sends_page_first = $sends_page_first ?? static function (): bool {
+			// PHP-FPM and LiteSpeed can send the page before PHP ends. On the
+			// command line nobody is waiting on a page.
+			return function_exists( 'fastcgi_finish_request' ) || function_exists( 'litespeed_finish_request' ) || 'cli' === PHP_SAPI;
+		};
 	}
 
 	/**
@@ -91,6 +119,7 @@ final class Hosted_Read_Credential_Reaper {
 		add_action( 'updated_option', array( $this, 'on_option_updated' ), 10, 3 );
 		add_action( 'deleted_option', array( $this, 'on_option_deleted' ), 10, 1 );
 		add_action( 'admin_init', array( $this, 'continue_reaping' ) );
+		add_action( self::BACKGROUND_HOOK, array( $this, 'reap_in_background' ) );
 	}
 
 	/**
@@ -178,11 +207,41 @@ final class Hosted_Read_Credential_Reaper {
 	}
 
 	/**
+	 * Sweep from WP-Cron, where no browser waits on the hosted service.
+	 *
+	 * @since 8.1.2
+	 */
+	public function reap_in_background(): void {
+		$this->in_background = true;
+		try {
+			$this->reap();
+		} finally {
+			$this->in_background = false;
+		}
+	}
+
+	/**
+	 * Ask WP-Cron for one sweep.
+	 *
+	 * @since 8.1.2
+	 */
+	private function hand_to_background(): void {
+		if ( false === wp_next_scheduled( self::BACKGROUND_HOOK ) ) {
+			wp_schedule_single_event( time(), self::BACKGROUND_HOOK );
+		}
+	}
+
+	/**
 	 * Sweep after the request's revocations are written.
 	 */
 	public function reap(): void {
-		$this->scheduled = false;
-		$this->live_credentials();
+		$this->scheduled          = false;
+		$this->finishing_response = true;
+		try {
+			$this->live_credentials();
+		} finally {
+			$this->finishing_response = false;
+		}
 	}
 
 	/**
@@ -190,13 +249,20 @@ final class Hosted_Read_Credential_Reaper {
 	 * removed only after the hosted service confirms revocation.
 	 *
 	 * @return list<array{user_id:int,family_id:string,client_id:string,version:int,secret:string}>
+	 *
+	 * @param bool $defer_revocation Whether to hand an ended sign-in back at
+	 *                               shutdown, after the page is sent, instead
+	 *                               of now: for pages WordPress draws on the
+	 *                               server, which must not wait on the hosted
+	 *                               service.
 	 */
-	public function live_credentials(): array {
+	public function live_credentials( bool $defer_revocation = false ): array {
 		$observed                          = automator_get_option( self::SIGNAL, '', true );
 		$credentials                       = $this->store->readable();
 		$live                              = array();
 		$ended                             = array();
 		$this->has_unconfirmed_credentials = false;
+		$this->has_conflicting_credentials = false;
 		foreach ( $credentials as $credential ) {
 			$status = $this->liveness->status( $credential['user_id'], $credential['family_id'] );
 			if ( true === $status ) {
@@ -205,6 +271,8 @@ final class Hosted_Read_Credential_Reaper {
 			}
 			if ( null === $status ) {
 				$this->has_unconfirmed_credentials = true;
+				$this->has_conflicting_credentials = $this->has_conflicting_credentials
+					|| $this->liveness->issued_to_untrusted_app( $credential['user_id'], $credential['family_id'] );
 				continue;
 			}
 			$ended[ hash( 'sha256', $credential['user_id'] . "\0" . $credential['family_id'] ) ] = $credential;
@@ -213,7 +281,20 @@ final class Hosted_Read_Credential_Reaper {
 		if ( array() !== $ended ) {
 			// Also records pending work if the request's attempt was already spent.
 			$this->mark_pending();
-			if ( ! $this->attempted ) {
+			if ( $defer_revocation && ! $this->finishing_response ) {
+				$this->schedule( false );
+			} elseif ( $this->finishing_response && ! $this->in_background && ! ( $this->sends_page_first )() ) {
+				// This server sends the page only when PHP ends, so the call
+				// would hold the browser while the hosted service is slow or
+				// unreachable. WP-Cron makes it instead.
+				$this->hand_to_background();
+			} elseif ( ! $this->attempted ) {
+				if ( $this->finishing_response ) {
+					// At shutdown, the page has finished: let the browser go
+					// before telling the hosted service, so saving a user is
+					// no slower while it is slow or unreachable.
+					$this->release_browser();
+				}
 				$this->revoke_one( $ended );
 			}
 		} elseif ( ! $this->has_unconfirmed_credentials ) {
@@ -337,12 +418,22 @@ final class Hosted_Read_Credential_Reaper {
 	}
 
 	/**
+	 * Whether the last scan kept a credential issued to a hosted app this site no
+	 * longer trusts. It is also unconfirmed, but no retry settles it.
+	 *
+	 * @since 8.1.2
+	 */
+	public function has_conflicting_credentials(): bool {
+		return $this->has_conflicting_credentials;
+	}
+
+	/**
 	 * The live credentials in the order their admins connected, first first.
 	 *
 	 * @return list<array{user_id:int,family_id:string,client_id:string,version:int,secret:string}>
 	 */
-	public function live_credentials_in_connection_order(): array {
-		$live = $this->live_credentials();
+	public function live_credentials_in_connection_order( bool $defer_revocation = false ): array {
+		$live = $this->live_credentials( $defer_revocation );
 		usort(
 			$live,
 			fn( array $a, array $b ): int => array( $this->liveness->connected_at( $a['family_id'] ), $a['user_id'] )
@@ -357,6 +448,19 @@ final class Hosted_Read_Credential_Reaper {
 	 */
 	private function is_revocation_record( string $option ): bool {
 		return self::REVOKED_CLIENTS === $option || 0 === strpos( $option, self::MARKER_PREFIX );
+	}
+
+	/**
+	 * Send the finished page now, where the server can (PHP-FPM, LiteSpeed).
+	 *
+	 * @since 8.1.2
+	 */
+	private function release_browser(): void {
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		} elseif ( function_exists( 'litespeed_finish_request' ) ) {
+			litespeed_finish_request();
+		}
 	}
 
 	/**

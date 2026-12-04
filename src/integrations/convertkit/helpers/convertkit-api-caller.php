@@ -131,6 +131,9 @@ class ConvertKit_Api_Caller extends Api_Caller {
 			);
 		}
 
+		// The platform's description says what went wrong.
+		$this->throw_platform_description( $response );
+
 		// Fallback — include status code for context when data is empty/null.
 		throw new Exception(
 			sprintf(

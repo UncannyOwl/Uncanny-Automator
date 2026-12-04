@@ -137,24 +137,24 @@
             "Prompt": "Help me een receptcategorieplan te maken. Vraag welk soort recepten ik het vaakst bouw en beveel vervolgens categorienamen aan."
         },
         "Automator.Dashboard.1": {
-            "Starter": "Geef me een snelle winst",
-            "Prompt": "Stel één kleine Automator-verbetering voor die ik vandaag kan doorvoeren en die waarschijnlijk tijd bespaart of handmatig werk op mijn site vermindert."
+            "Starter": "Hoe kan ik mijn site automatiseren?",
+            "Prompt": "Stel een recept voor op basis van het soort site dat ik lijk te runnen. Houd het praktisch, niet generiek."
         },
         "Automator.Dashboard.2": {
-            "Starter": "Inspireer me",
-            "Prompt": "Stel een nuttig automatiseringsidee voor op basis van het soort site dat ik lijk te runnen. Houd het praktisch, niet generiek."
+            "Starter": "Mijn sitegezondheid bekijken",
+            "Prompt": "Controleer de gezondheid van mijn site en noem alles wat aandacht nodig heeft, zoals openstaande updates voor WordPress, plugins en thema's, de PHP- en databaseversies, achterstallige geplande taken en recente receptfouten. Zet de dringendste problemen bovenaan en leg uit hoe ik elk ervan oplos."
         },
         "Automator.Dashboard.3": {
-            "Starter": "Controleer de essentiële zaken",
-            "Prompt": "Controleer of er iets belangrijks aandacht behoeft, zoals mislukte uitvoeringen, niet-verbonden apps, weinig credits of instellingen die de betrouwbaarheid kunnen beïnvloeden."
+            "Starter": "Mijn sitebeveiliging bekijken",
+            "Prompt": "Bekijk de beveiliging van mijn site. Controleer op openstaande updates voor WordPress, plugins en thema's, verifieer de WordPress-kernbestanden met de officiële checksums, controleer of er beveiligingsplugins en plugins voor tweefactorauthenticatie zijn en noem de beheerdersaccounts. Zet de dringendste risico's bovenaan en leg uit hoe ik elk ervan oplos."
         },
         "Automator.Dashboard.4": {
-            "Starter": "Leer me een nuttige truc",
-            "Prompt": "Toon me één Automator-functie of workflow-idee dat ik mogelijk nog niet gebruik en leg uit wanneer het de moeite waard is om te proberen."
+            "Starter": "Mijn site-SEO bekijken",
+            "Prompt": "Bekijk de SEO van mijn site. Controleer of zoekmachines de site mogen indexeren en welke SEO-plugin is geïnstalleerd, en zoek daarna gepubliceerde berichten en pagina's zonder SEO-titel of metabeschrijving, zonder uitgelichte afbeelding of met heel weinig inhoud. Zet de grootste problemen bovenaan en stel oplossingen voor."
         },
         "Automator.Dashboard.5": {
-            "Starter": "Verras me met een automatisering",
-            "Prompt": "Geef me één creatief maar realistisch receptidee voor mijn site en leg vervolgens uit welk probleem het zou oplossen."
+            "Starter": "Een nieuw blogbericht opstellen",
+            "Prompt": "Bekijk de inhoud van mijn site en stel een paar ideeën voor blogberichten voor die gaten in de inhoud kunnen opvullen."
         },
         "Automator.Logs.1": {
             "Starter": "Recente fouten vinden",

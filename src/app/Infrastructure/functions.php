@@ -13,6 +13,11 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure;
 
+// Prevent direct access
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Client;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Hmac_Validator;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Json_Canonical;
@@ -34,6 +39,7 @@ use Uncanny_Automator\App\Infrastructure\Connections\Disconnect_Service;
 use Uncanny_Automator\App\Infrastructure\Connections\Reconnect_Service;
 use Uncanny_Automator\App\Infrastructure\Connections\Legacy_Upgrade_Observer;
 use Uncanny_Automator\App\Infrastructure\Database\Database;
+use Uncanny_Automator\App\Infrastructure\Webhooks\Response_Closer;
 use Uncanny_Automator\App\Infrastructure\Webhooks\Webhook_Router;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Api_Log_Store;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Wire_Cipher;
@@ -46,11 +52,6 @@ use Uncanny_Automator\App\Feature_State\Application\Get_Feature_State;
 use Uncanny_Automator\App\Feature_State\Infrastructure\Automator_Policy_State_Adapter;
 use Uncanny_Automator\App\Feature_State\Infrastructure\Mcp_Allocation_Facts_Reader;
 use Uncanny_Automator\App\Feature_State\Infrastructure\WP_Last_Known_Feature_State_Store;
-
-// Prevent direct access
-if ( ! defined( 'ABSPATH' ) ) {
-	exit;
-}
 
 /**
  * Get the License Manager instance.
@@ -705,6 +706,34 @@ function automator_connection_adoption( ?Connection_Adoption $override = null, b
 			automator_platform_site_registration(),
 			automator_connection_sync()
 		);
+	}
+	return $instance;
+}
+
+/**
+ * The request's one Response_Closer, shared by everything that answers a
+ * webhook sender before it runs recipes ({@see Webhook_Router} for deferred
+ * handlers, the platform receiver for its inbox drain), so the response is
+ * closed once per request however many of them schedule work.
+ *
+ * @since 8.1.2
+ *
+ * @param Response_Closer|null $override Optional override for testing.
+ * @param bool                 $reset    Reset the cached instance.
+ * @return Response_Closer|null
+ */
+function automator_response_closer( ?Response_Closer $override = null, bool $reset = false ): ?Response_Closer {
+	static $instance = null;
+	if ( $reset ) {
+		$instance = null;
+		return null;
+	}
+	if ( null !== $override ) {
+		$instance = $override;
+		return $instance;
+	}
+	if ( null === $instance ) {
+		$instance = new Response_Closer();
 	}
 	return $instance;
 }

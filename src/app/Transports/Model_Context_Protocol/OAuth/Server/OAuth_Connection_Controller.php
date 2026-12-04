@@ -61,7 +61,7 @@ final class OAuth_Connection_Controller {
 	 * require WordPress hosts to serve OAuth .well-known discovery paths.
 	 */
 	public function connection_info(): array {
-		$metadata                                   = array(
+		$metadata = array(
 			'issuer'                                     => $this->configuration->get_issuer(),
 			'authorization_endpoint'                     => $this->configuration->get_authorization_endpoint(),
 			'token_endpoint'                             => $this->configuration->get_token_endpoint(),
@@ -77,6 +77,9 @@ final class OAuth_Connection_Controller {
 			'client_id_metadata_document_supported'      => true,
 			'automator_hosted_agent_access_supported'    => true,
 			'automator_shared_site_access_supported'     => true,
+			// Hosted grants carry the site's license, so an administrator who does
+			// not hold it can connect. Older releases leave this out.
+			'automator_site_license_supported'           => true,
 			'automator_version'                          => defined( 'AUTOMATOR_PLUGIN_VERSION' ) ? AUTOMATOR_PLUGIN_VERSION : '',
 		);
 		$metadata['automator_metadata_fingerprint'] = $this->configuration->fingerprint( $metadata );

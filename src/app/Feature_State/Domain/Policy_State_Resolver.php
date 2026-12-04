@@ -30,6 +30,32 @@ final class Policy_State_Resolver {
 	private const AI_PRICE_IDS              = array( 5, 6, 7, 8, 9, 10 );
 
 	/**
+	 * Check whether resolving these license facts reads an allocation.
+	 *
+	 * This is the single statement of which license situations consult the
+	 * allocation ledger. resolve() requires an allocation in exactly these
+	 * situations, and the refresh service asks here before it makes a request.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @param License_Facts $license License observations.
+	 *
+	 * @return bool
+	 */
+	public static function reads_allocation( License_Facts $license ): bool {
+		if ( License_Facts::LITE_ONLY === $license->installation() ) {
+			// Disconnected Lite is locally conclusive, so no ledger is needed.
+			return $license->connected();
+		}
+
+		// No key, expired, and every other non-valid status are local-only rows.
+		// Both lifetime rows are selected by the extended-support fact instead.
+		return $license->license_entered()
+			&& 'valid' === $license->license_status()
+			&& true !== $license->is_lifetime();
+	}
+
+	/**
 	 * Resolve one policy state.
 	 *
 	 * @param License_Facts         $license    License observations.

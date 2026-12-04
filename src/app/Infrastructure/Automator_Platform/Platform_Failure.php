@@ -190,6 +190,13 @@ final class Platform_Failure {
 			?? self::KIND_BY_TYPE[ $type ]
 			?? self::KIND_REFUSED;
 
+		// The license gate's verdict also arrives as a 402; it is the site being
+		// refused, not a credit answer. The credit cap (`credits_exhausted`) and an
+		// answer with no reason, or one this plugin does not know, stay credits.
+		if ( self::KIND_CREDITS === $kind && in_array( $response->error_reason(), Site_License_Refusal_Observer::VERDICTS, true ) ) {
+			$kind = self::KIND_LICENSE;
+		}
+
 		return new self( $response, $kind );
 	}
 

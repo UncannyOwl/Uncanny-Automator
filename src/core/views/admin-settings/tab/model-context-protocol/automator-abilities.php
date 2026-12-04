@@ -26,6 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<?php echo esc_html_x( 'Choose which Automator actions connected AI apps can find, add to recipes and run directly on this site.', 'MCP abilities introduction', 'uncanny-automator' ); ?>
 			</div>
 			<p><strong><?php echo esc_html_x( 'Applies to:', 'MCP settings label', 'uncanny-automator' ); ?></strong> <?php echo esc_html_x( 'Connected AI apps only. These settings do not affect Uncanny Agent.', 'MCP settings help', 'uncanny-automator' ); ?></p>
+			<?php require Utilities::automator_get_view( 'admin-settings/tab/model-context-protocol/shared-settings-notice.php' ); ?>
 
 			<p><?php echo esc_html_x( 'Available actions are on by default, including new actions in enabled integrations. Restricted actions cannot be turned on.', 'MCP action default access', 'uncanny-automator' ); ?></p>
 			<uo-alert class="uap-spacing-top uap-spacing-bottom" type="info" heading="<?php echo esc_attr_x( 'Turning an action off does not stop existing recipes that use it.', 'MCP action execution boundary', 'uncanny-automator' ); ?>">

@@ -137,24 +137,24 @@
             "Prompt": "Pomóż mi stworzyć plan kategorii przepisów. Zapytaj, jakie przepisy buduję najczęściej, a następnie zaproponuj nazwy kategorii."
         },
         "Automator.Dashboard.1": {
-            "Starter": "Daj mi szybkie zwycięstwo",
-            "Prompt": "Zasugeruj jedno małe usprawnienie Automator, które mogę wprowadzić dziś, a które prawdopodobnie zaoszczędzi czas lub zmniejszy ręczną pracę na mojej witrynie."
+            "Starter": "Jak mogę zautomatyzować moją witrynę?",
+            "Prompt": "Zasugeruj przepis na podstawie rodzaju witryny, jaką wydaję się prowadzić. Niech będzie praktyczny, nie ogólnikowy."
         },
         "Automator.Dashboard.2": {
-            "Starter": "Zainspiruj mnie",
-            "Prompt": "Zasugeruj przydatny pomysł na automatyzację na podstawie rodzaju witryny, jaką wydaję się prowadzić. Niech będzie praktyczny, nie ogólnikowy."
+            "Starter": "Przejrzyj kondycję mojej witryny",
+            "Prompt": "Sprawdź kondycję mojej witryny i wypisz wszystko, co wymaga uwagi, na przykład oczekujące aktualizacje WordPressa, wtyczek i motywów, wersje PHP i bazy danych, zaległe zaplanowane zadania oraz ostatnie błędy przepisów. Najpilniejsze problemy podaj najpierw i wyjaśnij, jak naprawić każdy z nich."
         },
         "Automator.Dashboard.3": {
-            "Starter": "Sprawdź najważniejsze rzeczy",
-            "Prompt": "Sprawdź, czy coś ważnego wymaga mojej uwagi, na przykład nieudane uruchomienia, odłączone aplikacje, niskie kredyty lub ustawienia, które mogą wpływać na niezawodność."
+            "Starter": "Przejrzyj bezpieczeństwo mojej witryny",
+            "Prompt": "Przejrzyj bezpieczeństwo mojej witryny. Sprawdź oczekujące aktualizacje WordPressa, wtyczek i motywów, zweryfikuj pliki rdzenia WordPressa z oficjalnymi sumami kontrolnymi, sprawdź, czy są zainstalowane wtyczki bezpieczeństwa i uwierzytelniania dwuskładnikowego, oraz wypisz konta administratorów. Najpilniejsze zagrożenia podaj najpierw i wyjaśnij, jak naprawić każde z nich."
         },
         "Automator.Dashboard.4": {
-            "Starter": "Naucz mnie przydatnej sztuczki",
-            "Prompt": "Pokaż mi jedną funkcję Automator lub pomysł na przepływ pracy, którego mogę jeszcze nie używać, i wyjaśnij, kiedy warto go wypróbować."
+            "Starter": "Przejrzyj SEO mojej witryny",
+            "Prompt": "Przejrzyj SEO mojej witryny. Sprawdź, czy wyszukiwarki mogą indeksować witrynę i która wtyczka SEO jest zainstalowana, a następnie znajdź opublikowane wpisy i strony bez tytułu SEO lub metaopisu, bez obrazka wyróżniającego albo z bardzo małą ilością treści. Największe problemy podaj najpierw i zaproponuj poprawki."
         },
         "Automator.Dashboard.5": {
-            "Starter": "Zaskocz mnie automatyzacją",
-            "Prompt": "Daj mi jeden kreatywny, ale realistyczny pomysł na przepis dla mojej witryny, a następnie wyjaśnij, jaki problem by rozwiązał."
+            "Starter": "Napisz nowy wpis na blogu",
+            "Prompt": "Przejrzyj treści mojej witryny i zaproponuj kilka pomysłów na wpisy na blogu, które mogłyby wypełnić luki w treściach."
         },
         "Automator.Logs.1": {
             "Starter": "Znajdź ostatnie błędy",

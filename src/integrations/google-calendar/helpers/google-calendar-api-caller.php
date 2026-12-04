@@ -45,6 +45,7 @@ class Google_Calendar_Api_Caller extends Api_Caller {
 	 */
 	public function check_for_errors( $response, $args = array() ) {
 		if ( ! in_array( $response['statusCode'], array( 200, 201 ), true ) ) {
+			$this->throw_platform_description( $response );
 			throw new Exception( esc_html( wp_json_encode( $response ) ), absint( $response['statusCode'] ) );
 		}
 	}

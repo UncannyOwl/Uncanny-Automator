@@ -25,13 +25,29 @@ final class Atomic_Option_Lock {
 	private $wpdb;
 
 	/**
+	 * Whether the lock is stored as "<expiry>.<owner as digits>" instead of an array.
+	 *
+	 * One lock needs this: the allocation refresh lease, which versions up to
+	 * 8.1.1 stored as a bare expiry time and read with is_numeric(). While a
+	 * site updates, PHP workers on the old and the new code run side by side for
+	 * a few seconds. In this format each honors a live lease the other wrote,
+	 * and an owner is still named, so only the worker that took a lease gives
+	 * it back.
+	 *
+	 * @var bool
+	 */
+	private bool $legacy_numeric_expiry;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param \wpdb|null $wpdb WordPress database adapter.
+	 * @param bool       $legacy_numeric_expiry Keep the value readable by workers that expect a numeric expiry.
 	 */
-	public function __construct( $wpdb = null ) {
+	public function __construct( $wpdb = null, bool $legacy_numeric_expiry = false ) {
 
-		$this->wpdb = null !== $wpdb ? $wpdb : $GLOBALS['wpdb'];
+		$this->wpdb                  = null !== $wpdb ? $wpdb : $GLOBALS['wpdb'];
+		$this->legacy_numeric_expiry = $legacy_numeric_expiry;
 
 	}
 
@@ -49,11 +65,14 @@ final class Atomic_Option_Lock {
 		$deadline = microtime( true ) + max( 0, (float) $wait_seconds );
 
 		while ( true ) {
-			$now  = microtime( true );
-			$lock = array(
-				'owner'      => $owner,
-				'expires_at' => $now + max( 1, $ttl ),
-			);
+			$now        = microtime( true );
+			$expires_at = $now + max( 1, $ttl );
+			$lock       = $this->legacy_numeric_expiry
+				? (int) $expires_at . '.' . $this->numeric_owner( $owner )
+				: array(
+					'owner'      => $owner,
+					'expires_at' => $expires_at,
+				);
 
 			if ( $this->insert( $lock_name, $lock ) ) {
 				return $owner;
@@ -97,6 +116,29 @@ final class Atomic_Option_Lock {
 
 	}
 
+	/**
+	 * Whether an owner holds this lock right now.
+	 *
+	 * This reads the database and takes nothing. A malformed or expired value
+	 * is not a held lock: the next acquire() replaces it.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @param string $lock_name Lock option name.
+	 * @return bool Whether an unexpired owner is stored.
+	 */
+	public function is_held( string $lock_name ): bool {
+
+		$stored_value = $this->read_stored_value( $lock_name );
+
+		if ( false === $stored_value ) {
+			return false;
+		}
+
+		return ! $this->is_stale( automator_safe_unserialize( $stored_value ), microtime( true ) );
+
+	}
+
 	// -------------------------------------------------------------------------
 	// Atomic persistence.
 	// -------------------------------------------------------------------------
@@ -104,11 +146,11 @@ final class Atomic_Option_Lock {
 	/**
 	 * Insert one lock without permitting duplicate-key updates.
 	 *
-	 * @param string $lock_name Lock option name.
-	 * @param array  $lock Lock value.
+	 * @param string       $lock_name Lock option name.
+	 * @param array|string $lock Lock value.
 	 * @return bool Whether this request inserted the unique row.
 	 */
-	private function insert( string $lock_name, array $lock ): bool {
+	private function insert( string $lock_name, $lock ): bool {
 
 		$wpdb = $this->wpdb;
 
@@ -227,6 +269,10 @@ final class Atomic_Option_Lock {
 	 */
 	private function is_stale( $lock, $now ): bool {
 
+		if ( $this->legacy_numeric_expiry && is_numeric( $lock ) ) {
+			return (int) $lock <= (int) $now;
+		}
+
 		if ( ! is_array( $lock ) || ! isset( $lock['owner'], $lock['expires_at'] ) ) {
 			return true;
 		}
@@ -248,11 +294,30 @@ final class Atomic_Option_Lock {
 	 */
 	private function is_owned_by( $lock, string $owner ): bool {
 
+		if ( $this->legacy_numeric_expiry && is_string( $lock ) && is_numeric( $lock ) ) {
+			$parts = explode( '.', $lock, 2 );
+
+			return isset( $parts[1] ) && hash_equals( $this->numeric_owner( $owner ), $parts[1] );
+		}
+
 		return is_array( $lock )
 			&& isset( $lock['owner'] )
 			&& is_string( $lock['owner'] )
 			&& hash_equals( $lock['owner'], $owner );
 
+	}
+
+	/**
+	 * Encode the UUID as decimal digits after the expiry's decimal point.
+	 *
+	 * ASCII hex characters encode as 30–39 or 61–66. Older workers can
+	 * cast the numeric string to an integer and get the same expiry.
+	 *
+	 * @param string $owner UUID returned when acquiring the lock.
+	 * @return string Digits identifying the owner without rounding.
+	 */
+	private function numeric_owner( string $owner ): string {
+		return bin2hex( str_replace( '-', '', $owner ) );
 	}
 
 	/**

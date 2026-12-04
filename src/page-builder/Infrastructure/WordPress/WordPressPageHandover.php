@@ -165,6 +165,7 @@ final class WordPressPageHandover implements ReturnPageToWordPressTransitionInte
             $status = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS WHERE Name = %s', $table));
             $engine = is_object($status) && isset($status->Engine) ? (string) $status->Engine : '';
             if (strcasecmp($engine, 'InnoDB') !== 0) {
+                SchemaManager::forgetConfirmedTransactionalTables();
                 throw new SourceTransactionsUnavailableException(esc_html($table), esc_html($engine !== '' ? $engine : 'unknown'));
             }
 

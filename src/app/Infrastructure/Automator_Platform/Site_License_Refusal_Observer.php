@@ -35,9 +35,11 @@ use Uncanny_Automator\App\Infrastructure\Http\Request_Headers;
 final class Site_License_Refusal_Observer {
 
 	/**
-	 * The license gate's verdicts on this site's license (contract §4.10).
+	 * The license gate's verdicts on this site's license (contract §4.10), the
+	 * one list {@see Platform_Failure::of()} also reads to tell a 402 verdict
+	 * from a credit answer.
 	 */
-	private const VERDICTS = array(
+	public const VERDICTS = array(
 		'license_headers_missing',
 		'license_key_invalid',
 		'license_product_mismatch',

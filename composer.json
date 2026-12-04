@@ -1,0 +1,213 @@
+{
+    "name": "uncanny-owl/uncanny-automator",
+    "version": "7.3.0",
+    "description": "Composer package for Uncanny Automator",
+    "type": "wordpress-plugin",
+    "license": "GPL-3.0-or-later",
+    "authors": [
+        {
+            "name": "Uncanny Automator",
+            "email": "support@uncannyautomator.com"
+        }
+    ],
+    "require": {
+        "chriskonnertz/string-calc": "^v1.0.12",
+        "woocommerce/action-scheduler": "3.9.3"
+    },
+    "config": {
+        "platform-check": false,
+        "process-timeout": 0,
+        "allow-plugins": {},
+        "preferred-install": {
+            "woocommerce/action-scheduler": "dist"
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "scripts": {
+        "docs:validate": "@php docs/product/bin/validate.php",
+        "docs:check": "@docs:validate",
+        "docs:test": [
+            "@php docs/product/bin/test-upload.php",
+            "bash docs/product/bin/test-enforcement.sh"
+        ],
+        "docs:upload": [
+            "@docs:validate",
+            "@php docs/product/bin/upload.php"
+        ],
+        "docs:publish": "@docs:upload",
+        "build": [
+            "composer install --no-dev",
+            "@build-frontend",
+            "@page-builder-build"
+        ],
+        "build:dev": [
+            "@install:dev",
+            "@build-frontend",
+            "@page-builder-build"
+        ],
+        "build-frontend": "npm install && npm run build-assets:no-test",
+        "release-prep": [
+            "@build-frontend",
+            "@page-builder-build",
+            "rimraf vendor",
+            "composer install",
+            "@generate-item-map",
+            "composer install --no-dev",
+            "composer dump-autoload --optimize",
+            "@verify:page-builder-autoload"
+        ],
+        "bleeding-prep": [
+            "@build-frontend",
+            "@page-builder-build",
+            "rimraf vendor",
+            "composer install",
+            "@generate-item-map",
+            "@stamp-version",
+            "composer install --no-dev",
+            "composer dump-autoload --optimize",
+            "@verify:page-builder-autoload"
+        ],
+        "app-bridge:count": "bash -c 'count=$(grep -rn \"Automator()->\" src/app/ --include=\"*.php\" 2>/dev/null | grep -v \"src/app/Bridge/\" | grep -v \"src/app/_docs/\" | grep -vE \"^[^:]+:[0-9]+:[[:space:]]*\\*\" | grep -vE \"^[^:]+:[0-9]+:[[:space:]]*//\" | wc -l | tr -d \" \"); echo \"src/app/ Automator()->* calls outside bridge/: $count\"; if [ \"$count\" -gt 0 ]; then echo \"(Rule 6 — bridge/ is the only place allowed to call legacy globals; see .claude/skills/app-layer/SKILL.md)\"; fi; exit 0'",
+        "app-bridge:list": "bash -c 'grep -rn \"Automator()->\" src/app/ --include=\"*.php\" 2>/dev/null | grep -v \"src/app/Bridge/\" | grep -v \"src/app/_docs/\" | grep -vE \"^[^:]+:[0-9]+:[[:space:]]*\\*\" | grep -vE \"^[^:]+:[0-9]+:[[:space:]]*//\" || echo \"clean — zero violations\"'",
+        "page-builder-build": [
+            "composer --working-dir=src/page-builder install --no-interaction",
+            "npm --prefix src/page-builder ci",
+            "composer --working-dir=src/page-builder verify:release"
+        ],
+        "unit-tests:app": "php ./tests/tools/vendor/bin/phpunit --testsuite app --exclude-group deprecated",
+        "unit-tests:multisite": [
+            "@putenv WP_MULTISITE=1",
+            "php ./tests/tools/vendor/bin/paratest --processes=auto tests/wpunit/app/transports/model-context-protocol",
+            "php ./tests/tools/vendor/bin/phpunit --group multisite"
+        ],
+        "api-tests": [
+            "@unit-tests:app"
+        ],
+        "app-tests:coverage": "XDEBUG_MODE=coverage php ./tests/tools/vendor/bin/phpunit --testsuite app --exclude-group deprecated --coverage-html tests/_output/coverage --coverage-clover tests/_output/coverage.xml",
+        "unit-tests": "php ./tests/tools/vendor/bin/phpunit --exclude-group Full_Coverage --exclude-group app --exclude-group integrations --exclude-group migration",
+        "unit-tests:integrations": "php ./tests/tools/vendor/bin/phpunit --exclude-group Full_Coverage --exclude-group app",
+        "unit-tests:full": "php ./tests/tools/vendor/bin/phpunit",
+        "unit-tests:unit": "php ./tests/tools/vendor/bin/phpunit -c phpunit-unit.xml.dist",
+        "unit-tests:coverage": "XDEBUG_MODE=coverage php ./tests/tools/vendor/bin/phpunit --exclude-group app --exclude-group integrations --coverage-html tests/_output/coverage --coverage-clover tests/_output/coverage.xml",
+        "unit-tests:parallel": [
+            "php ./tests/tools/vendor/bin/paratest --processes=auto --exclude-group Full_Coverage --exclude-group app --exclude-group integrations --exclude-group migration --exclude-group serial",
+            "php ./tests/tools/vendor/bin/phpunit --group serial --exclude-group Full_Coverage --exclude-group app --exclude-group integrations --exclude-group migration"
+        ],
+        "unit-tests:full:parallel": [
+            "php ./tests/tools/vendor/bin/paratest --processes=auto --exclude-group serial",
+            "php ./tests/tools/vendor/bin/phpunit --group serial"
+        ],
+        "unit-tests:with-pro": [
+            "@putenv WP_TEST_KERNEL_PROFILE=currentpair",
+            "php ./tests/tools/vendor/bin/phpunit --group requires-pro --fail-on-skipped"
+        ],
+        "unit-tests:parity": [
+            "@putenv WP_TEST_KERNEL_PROFILE=released",
+            "php ./tests/tools/vendor/bin/phpunit -c phpunit-parity.xml.dist",
+            "@putenv WP_TEST_KERNEL_PROFILE=currentpair",
+            "php ./tests/tools/vendor/bin/phpunit -c phpunit-parity.xml.dist --group parity --group currentpair"
+        ],
+        "mutate": "php ./tests/tools/vendor/bin/mutate",
+        "plugin-check": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/plugin-check.php --plugin-path . --build",
+        "install:dev": [
+            "@putenv COMPOSER_IGNORE_PLATFORM_REQS=1",
+            "composer install --ignore-platform-reqs"
+        ],
+        "tools:install": "@php scripts/install-test-tools.php",
+        "pre-install-cmd": "@tools:install",
+        "pre-update-cmd": "@tools:install",
+        "platform:clear": "wp eval 'namespace Uncanny_Automator\\App\\Infrastructure; automator_site_credentials_store()->forget_registration(); ( new Automator_Platform\\Registration_Challenge() )->clear_attempt(); ( new Automator_Platform\\Registration\\Registration_Backoff() )->clear_backoff(); ( new Automator_Platform\\Registration\\Reverification_Ledger() )->forget_reverification(); ( new Automator_Platform\\Registration\\Reverification_Ledger() )->forget_refused_delivery_pace(); ( new Automator_Platform\\Registration\\Registration_Outcomes() )->forget_license_refusal(); \\WP_CLI::success( \"Platform registration cleared. Load any wp-admin page to register again.\" );'",
+        "post-autoload-dump": [
+            "php generate_load_files.php",
+            "php scripts/fix-api-dir-case.php",
+            "@generate-item-map-if-available",
+            "@generate-trigger-metadata-if-available"
+        ],
+        "generate-item-map-if-available": "@php scripts/generate-item-map.php --if-available",
+        "generate-item-map": "@php scripts/generate-item-map.php",
+        "generate-trigger-metadata-if-available": "@php scripts/run-if-exists.php tests/tools/vendor/uncanny-owl/developer-tools/bin/generate-trigger-metadata.php --plugin-path .",
+        "generate-trigger-metadata": "php tests/tools/vendor/uncanny-owl/developer-tools/bin/generate-trigger-metadata.php --plugin-path .",
+        "check-classmap": "php scripts/check-integration-classmap.php",
+        "verify:page-builder-autoload": "@php scripts/verify-page-builder-autoload.php",
+        "verify:page-builder-host": "@php tests/page-builder-host-smoke.php",
+        "phpcs": "./tests/tools/vendor/bin/phpcs -s --standard=Uncanny-Automator --warning-severity=1",
+        "phpcsOnSave": "./tests/tools/vendor/bin/phpcs -s -v --standard=Uncanny-Automator --warning-severity=1 --report=full",
+        "phpcbf": "./tests/tools/vendor/bin/phpcbf -s --standard=Uncanny-Automator",
+        "phpcbfOnSave": "./tests/tools/vendor/bin/phpcbf -s -v --standard=Uncanny-Automator",
+        "phpcs:pr": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/run-platform-specific.php phpcs",
+        "phpcbf:pr": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/run-platform-specific.php phpcbf",
+        "phpcbf:wp": "./tests/tools/vendor/bin/phpcbf -s --standard=WordPress --",
+        "crap-score": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/crap-score.php",
+        "crap-score:pr": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/crap-score.php --pr",
+        "lint:integration": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/lint-integration.php --plugin-path . --pro-path ../uncanny-automator-pro",
+        "lint:scope": "php scope-docs/bin/lint-scope.php",
+        "scope:index": "php scope-docs/bin/ecosystem-index.php",
+        "scope:stories": "php scope-docs/bin/stories.php",
+        "scope:backtest": "php scope-docs/bin/backtest.php",
+        "scope:templates": "php scope-docs/bin/templates-index.php",
+        "scope:tokens": "php scope-docs/bin/tokens-index.php",
+        "scope:snapshot": "php scope-docs/bin/snapshot.php",
+        "scope:signoff": "php scope-docs/bin/signoff-export.php",
+        "lint:integration:changed": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/lint-integration.php --plugin-path . --pro-path ../uncanny-automator-pro --changed",
+        "lint:covers": "php ./tests/tools/vendor/bin/wp-test-kernel covers-check tests/wpunit tests/unit tests/parity --source=src,uncanny-automator.php,uninstall.php",
+        "stamp-version": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/stamp-version.php --plugin-path .",
+        "stamp-since": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/stamp-since.php --plugin-path .",
+        "stamp-version:restore": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/stamp-version.php --plugin-path . --restore",
+        "bench": "./tests/tools/vendor/bin/phpbench run benchmarks/ --iterations 1 --revs 1 --warmup 1 --report=aggregate --progress=plain",
+        "bench:full": "./tests/tools/vendor/bin/phpbench run benchmarks/ --iterations 3 --revs 5 --warmup 2 --report=aggregate --progress=plain --store",
+        "bench:baseline": "./tests/tools/vendor/bin/phpbench run benchmarks/ --iterations 1 --revs 2 --warmup 1 --report=aggregate --progress=plain --tag=baseline --store",
+        "bench:export": "php benchmarks/export-results.php",
+        "bench:report": [
+            "@bench:export",
+            "php benchmarks/generate-report.php"
+        ],
+        "bench:single": "./tests/tools/vendor/bin/phpbench run --iterations 1 --revs 1 --warmup 1 --report=aggregate --progress=plain",
+        "bench:memory": "php benchmarks/memory-dissection-report.php",
+        "bench:memory-baseline": "BENCH_DISABLE_AUTOMATOR=1 php benchmarks/memory-dissection-report.php",
+        "scan-hooks": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/scan-hooks.php --plugin-path . --pro-path ../uncanny-automator-pro",
+        "enrich-hooks": "python3 ./tests/tools/vendor/uncanny-owl/developer-tools/bin/enrich-hooks.py --input hook-docs/docs ../uncanny-automator-pro/hook-docs/docs",
+        "sync-hooks": "php ./tests/tools/vendor/uncanny-owl/developer-tools/bin/sync-hooks.php --input hook-docs/docs,../uncanny-automator-pro/hook-docs/docs",
+        "generate-hook-docs": [
+            "@scan-hooks",
+            "@enrich-hooks",
+            "@sync-hooks"
+        ],
+        "unit-tests:canary": "php ./tests/tools/vendor/bin/phpunit --group canary --order-by=random --repeat 3"
+    },
+    "autoload": {
+        "classmap": [
+            "src/core/",
+            "src/integrations/"
+        ],
+        "exclude-from-classmap": [
+            "**/node_modules/**",
+            "/src/page-builder/tests/",
+            "/src/page-builder/vendor/"
+        ],
+        "psr-4": {
+            "Uncanny_Automator\\App\\": "src/app/",
+            "UncannyPageBuilder\\": "src/page-builder/"
+        }
+    },
+    "scripts-descriptions": {
+        "tools:install": "Install the test and development tools (tests/tools, a Composer project of its own, so WordPress never loads them). composer install runs it in dev mode; a --no-dev install skips it.",
+        "unit-tests": "WordPress tests (tests/wpunit) on the Developer-Tools test kernel, without the Full_Coverage, app, integrations and migration groups.",
+        "unit-tests:parallel": "unit-tests in parallel worker processes (ParaTest, one test database per worker), then the serial group (tests that change the shared WordPress files) in one process.",
+        "unit-tests:full:parallel": "Every WordPress test in parallel worker processes (ParaTest), then the serial group in one process. What CI runs.",
+        "unit-tests:with-pro": "The tests that need Pro loaded (the requires-pro group), with this Free and the Pro checkout beside it (../uncanny-automator-pro, the currentpair profile). Every other lane runs without Pro, where these tests skip; here a skip fails the run. What CI's WordPress Tests with Pro runs.",
+        "unit-tests:parity": "Behavioral parity scenarios against the current releases (Free 7.7.1 + Pro 7.7.0 by default), then this Free + Pro. Needs those release folders installed; see docs/reference/testing.md.",
+        "mutate": "Mutation testing of src/app judged per file (scope: tests/mutate.php). Try: composer mutate -- --advise",
+        "plugin-check": "WordPress.org Plugin Check against the release build, with this repo's baseline.",
+        "unit-tests:canary": "Contract canaries (tests/wpunit/canary), three times in random order.",
+        "lint:covers": "Check every test class declares coverage targets that exist in src/ with the right kind, without running the tests.",
+        "lint:scope": "Check a plugin scope doc (or --all) for what an audit checks first: sections, Plugin Info with Scoped on and Scope revision, hook and action tables with file:line evidence, current release, decisions file, stories, build specs and abilities, and at scope revision 4 the one Runs for block, the build-spec facts and per-object triggers. Writes nothing.",
+        "scope:index": "Rebuild scope-docs/index/ecosystem.json from the released catalogue, the scope pipeline, the lead's answers and the usage pairs (--catalog=FILE for a saved copy, --check to see if it is stale, --local to rebuild only the answers and usage parts without the feed, as after a sign-off). Writes the index.",
+        "scope:stories": "Draft stories and item recommendations for one scope from the ecosystem index: composer scope:stories {slug} [-- --json]. Writes nothing. Exit 3: the vocabulary has no word for some sentences (listed); exit 4: the index is older than the vocabulary, the answers or the usage pairs (rebuild it).",
+        "scope:templates": "Rebuild scope-docs/index/templates.json from the v2 template library (20,000+ recipe exports): which actions each trigger is used with, which recipes each condition gates, what each loop filter's loop runs. --save=FILE / --from=FILE keep or reuse the fetched records.",
+        "scope:tokens": "Rebuild scope-docs/index/tokens.json from the token manifest export: the token names each released trigger and action offers, which scope:stories suggests for new items. --from=DIR reads saved export files.",
+        "scope:snapshot": "Work out a decision page's snapshot and pre-filled answers from the engine, the lint and the rulebook history: composer scope:snapshot -- {slug} [--write] [--rules-ref=REF]. With --write it rewrites the decisions file; without it, it writes nothing.",
+        "scope:signoff": "Write a signed-off decision page into the repo (R36): the doc's Sign-off record and scope-docs/index/answers/{slug}.json, from the page's saved answers, checked against the reviewer account ids in scope-docs/reviewers.json: composer scope:signoff -- {slug} --answers=DIR [--meta=FILE] [--names=FILE] [--dry-run] [--replace-answers]. It writes both files; --dry-run writes nothing.",
+        "scope:backtest": "Replay the story engine on every page with recorded answers and compare with what a reviewer chose, reporting in-sample pages (the ones the engine's rules were written from) and held-out pages separately. Writes nothing."
+    }
+}

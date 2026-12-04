@@ -49,7 +49,7 @@ final class Account_Summary_Service {
 	/**
 	 * The account summary, or a WP_Error carrying its HTTP status.
 	 *
-	 * @return array{linked:bool,license_scenario:string,owner:array{name:string,avatar_url:string}|null,plan:string,links:array<string,string>}|WP_Error
+	 * @return array{linked:bool,license_scenario:string,owner:array{name:string,avatar_url:string,is_viewer:bool}|null,plan:string,links:array<string,string>}|WP_Error
 	 */
 	public function get_summary() {
 		$license = $this->reader->read();
@@ -100,11 +100,13 @@ final class Account_Summary_Service {
 	/**
 	 * The owner named by the license: the customer name, else their email.
 	 * The avatar is the license's when it is a safe URL, else the Gravatar
-	 * for the owner's email — never the viewer's.
+	 * for the owner's email — never the viewer's. `is_viewer` says the signed-in
+	 * WordPress user has the license holder's email, so the Dashboard doesn't
+	 * invite the holder to connect as if they were someone else.
 	 *
 	 * @param array<string,mixed> $license License payload.
 	 *
-	 * @return array{name:string,avatar_url:string}|null Null when the license names no one.
+	 * @return array{name:string,avatar_url:string,is_viewer:bool}|null Null when the license names no one.
 	 */
 	private function owner( array $license ): ?array {
 		$email = is_string( $license['customer_email'] ?? null ) ? trim( $license['customer_email'] ) : '';
@@ -117,9 +119,12 @@ final class Account_Summary_Service {
 
 		$avatar = is_string( $license['user_avatar'] ?? null ) ? esc_url_raw( $license['user_avatar'], array( 'https', 'http' ) ) : '';
 
+		$viewer = wp_get_current_user();
+
 		return array(
 			'name'       => $name,
 			'avatar_url' => '' !== $avatar ? $avatar : (string) get_avatar_url( $email ),
+			'is_viewer'  => '' !== $email && $viewer->exists() && 0 === strcasecmp( $email, trim( (string) $viewer->user_email ) ),
 		);
 	}
 

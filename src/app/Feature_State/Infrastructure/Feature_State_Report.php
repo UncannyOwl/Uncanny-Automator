@@ -11,6 +11,7 @@ namespace Uncanny_Automator\App\Feature_State\Infrastructure;
 
 use Uncanny_Automator\Admin_Settings_Uncanny_Agent_General;
 use Uncanny_Automator\App\Application\Mcp\Mcp_Client;
+use Uncanny_Automator\App\Feature_State\Domain\Allocation_Observation_Lifetime;
 use Uncanny_Automator\App\Feature_State\Domain\Feature_State_Policy;
 use Uncanny_Automator\App\Feature_State\Domain\Pending_First_Use_Allocation;
 use Uncanny_Automator\App\Transient\Domain\License_Transient_Keys;
@@ -118,6 +119,7 @@ final class Feature_State_Report {
 			array(
 				'allocation_cache_present'     => $this->format( false !== $cached ),
 				'allocation_schema_version'    => $this->field( $cached, 'schema_version' ),
+				'allocation_cache_saved_at_utc' => is_array( $cached ) && is_int( $cached['fetched_at'] ?? null ) ? gmdate( 'Y-m-d H:i:s', $cached['fetched_at'] ) : 'Unavailable',
 				'allocation_cache_key_matches' => $this->format( false !== $cached ? '' !== $key && is_string( $hash ) && hash_equals( hash( 'sha256', $key ), $hash ) : null ),
 			),
 			$this->fields( $facts, array( 'success', 'active_allocations', 'used_allocations', 'expired_allocations', 'pending_first_use_allocation', 'phase_1_lite_enrolled', 'observed_at' ) )
@@ -127,12 +129,13 @@ final class Feature_State_Report {
 	/** @return array<string,string> */
 	private function cache_and_settings(): array {
 		$snapshot = get_transient( License_Transient_Keys::FEATURE_STATE_LAST_KNOWN_GOOD );
-		$lock     = get_option( Mcp_Allocation_Facts_Refresh::LOCK_OPTION, 0 );
 		$rows     = array(
 			'allocation_service'              => $this->service_url(),
 			'allocation_refresh_suppressed'   => $this->format( false !== get_transient( Mcp_Allocation_Facts_Refresh::FAILURE_TRANSIENT ) ),
-			'allocation_refresh_lock_active'  => $this->format( is_numeric( $lock ) && (int) $lock > time() ),
-			'allocation_cache_ttl_seconds'    => (string) Mcp_Allocation_Facts_Refresh::CACHE_DURATION,
+			'allocation_refresh_lock_active'  => $this->format( Mcp_Allocation_Facts_Refresh::is_lease_held() ),
+			'allocation_cache_ttl_seconds'    => (string) Mcp_Allocation_Facts_Refresh::RETENTION_DURATION,
+			'allocation_refresh_after_seconds_with_full_access' => (string) Allocation_Observation_Lifetime::SETTLED_SECONDS,
+			'allocation_refresh_after_seconds_awaiting_access' => (string) Allocation_Observation_Lifetime::AWAITING_SECONDS,
 			'allocation_failure_ttl_seconds'  => (string) Mcp_Allocation_Facts_Refresh::FAILURE_DURATION,
 			'last_known_good_present'         => $this->format( false !== $snapshot ),
 			'last_known_good_valid'           => $this->format( null !== ( new WP_Last_Known_Feature_State_Store() )->load() ),

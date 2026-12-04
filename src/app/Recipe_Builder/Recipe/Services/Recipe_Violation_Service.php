@@ -86,6 +86,17 @@ final class Recipe_Violation_Service {
 	public const ITEM_INTEGRATION_UNAVAILABLE = 'item_integration_unavailable';
 
 	/**
+	 * Violation code: the item refuses a value it stores, through its save
+	 * check (`automator_item_save_refusals`). A step with no field is added
+	 * without a save, so publishing is where its check meets it.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @var string
+	 */
+	public const ITEM_VALUE_REFUSED = 'item_value_refused';
+
+	/**
 	 * Violation code: the recipe's run-as setting was saved with a blank value
 	 * it needs: the value used to find an existing user, or the email and
 	 * username of a user the recipe creates.
@@ -340,7 +351,8 @@ final class Recipe_Violation_Service {
 	 * Item→on rules for one trigger/action: integration availability, then
 	 * required fields (skipped when the integration is unavailable — its
 	 * field definitions aren't resolvable, and a second violation for the
-	 * same root cause is noise). Every violation targets the item.
+	 * same root cause is noise), then the item's own save check on the values
+	 * it stores (`automator_item_save_refusals`). Every violation targets the item.
 	 *
 	 * @param int         $item_id          Item post ID (item targets are always int).
 	 * @param string      $item_type        'trigger' | 'action'.
@@ -379,6 +391,18 @@ final class Recipe_Violation_Service {
 				new Recipe_Violation(
 					self::ITEM_REQUIRED_FIELDS_EMPTY,
 					$this->required_fields_message( $item_type, $name ),
+					$target
+				),
+			);
+		}
+
+		// The item's own save check, as its save asks it: the sentence the site owner reads.
+		$refused = $this->field_validation->check_item_save( $item_type, $code, $fields );
+		if ( is_wp_error( $refused ) ) {
+			return array(
+				new Recipe_Violation(
+					self::ITEM_VALUE_REFUSED,
+					$refused->get_error_message(),
 					$target
 				),
 			);

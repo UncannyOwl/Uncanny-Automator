@@ -14,6 +14,7 @@ use Uncanny_Automator\App\Feature_State\Domain\Allocation_Facts;
 use Uncanny_Automator\App\Feature_State\Domain\License_Facts;
 use Uncanny_Automator\App\Feature_State\Domain\Policy_State;
 use Uncanny_Automator\App\Feature_State\Domain\Policy_State_Resolver;
+use Uncanny_Automator\App\Feature_State\Ports\Allocation_Requirement_Port;
 use Uncanny_Automator\App\Feature_State\Ports\Policy_State_Port;
 use Uncanny_Automator\App\Infrastructure\License\License_Manager;
 
@@ -24,7 +25,7 @@ use Uncanny_Automator\App\Infrastructure\License\License_Manager;
  * facts to Policy_State_Resolver::resolve(). Keeping visibility choices in the
  * Domain gives reviewers one place to compare behavior with the Axis.
  */
-final class Automator_Policy_State_Adapter implements Policy_State_Port {
+final class Automator_Policy_State_Adapter implements Policy_State_Port, Allocation_Requirement_Port {
 
 	private License_Manager $licenses;
 	private Mcp_Allocation_Facts_Reader $allocations;
@@ -47,6 +48,34 @@ final class Automator_Policy_State_Adapter implements Policy_State_Port {
 	 * @return Policy_State
 	 */
 	public function get_state(): Policy_State {
+		$license = $this->license_facts();
+
+		// Rows that read no allocation are complete from local facts. Requiring a
+		// ledger for them would turn recovery UI into all-hidden on a cold cache,
+		// and it keeps menu rendering cache-only and free of remote work.
+		return Policy_State_Resolver::resolve(
+			$license,
+			Policy_State_Resolver::reads_allocation( $license ) ? $this->allocation_facts() : null
+		);
+	}
+
+	/**
+	 * Check whether the feature policy reads an allocation for this site.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return bool
+	 */
+	public function reads_allocation(): bool {
+		return Policy_State_Resolver::reads_allocation( $this->license_facts() );
+	}
+
+	/**
+	 * Observe the local license facts without reading any allocation.
+	 *
+	 * @return License_Facts
+	 */
+	private function license_facts(): License_Facts {
 		if ( ! $this->licenses->is_pro_active() ) {
 			$license_key    = self::local_option_string(
 				automator_get_option( 'uap_automator_free_license_key', '' )
@@ -55,17 +84,10 @@ final class Automator_Policy_State_Adapter implements Policy_State_Port {
 				automator_get_option( 'uap_automator_free_license_status', '' )
 			);
 
-			$connected = 'valid' === $license_status && '' !== $license_key;
-
-			// Connected Lite rows require a successful MCP allocation observation.
 			// The local Free key and status are the connection authority. Unlike valid
 			// Pro, Lite has no product catalog decision, so a separate Platform cache
 			// would add an unrelated cold-cache failure to the direct MCP read.
-			// A missing observation is unavailable; three zero counts are "never had".
-			return Policy_State_Resolver::resolve(
-				License_Facts::lite_only( $connected ),
-				$connected ? $this->allocation_facts() : null
-			);
+			return License_Facts::lite_only( 'valid' === $license_status && '' !== $license_key );
 		}
 
 		$license_key    = self::local_option_string(
@@ -79,39 +101,24 @@ final class Automator_Policy_State_Adapter implements Policy_State_Port {
 		$status          = $license_status;
 
 		// These three local-only Pro rows are complete without a cached Platform
-		// payload: no key, expired, and every other non-valid status. Requiring a
-		// ledger here would incorrectly turn recovery UI into all-hidden on a cold
-		// cache. It also keeps menu rendering cache-only and free of remote work.
+		// payload: no key, expired, and every other non-valid status.
 		if ( ! $license_entered || 'valid' !== $status ) {
-			return Policy_State_Resolver::resolve(
-				License_Facts::pro( $license_entered, $status, null, null, null, null ),
-				null
-			);
+			return License_Facts::pro( $license_entered, $status, null, null, null, null );
 		}
 
 		$license = $this->validated_cached_license( $license_key );
 
-		$download_id = self::nullable_integer_field( $license, 'download_id' );
-		$price_id    = self::nullable_integer_field( $license, 'price_id' );
-		$is_lifetime = self::nullable_boolean_field( $license, 'is_lifetime' );
 		// v2/credits identifies lifetime licenses but does not expose the status
 		// of their sibling extended-support license. Preserve that fact as unknown;
 		// both lifetime Axis rows are all-hidden, so the application safely closes.
-		$has_active_extended_support_license = null;
-		$facts                               = License_Facts::pro(
+		return License_Facts::pro(
 			true,
 			$status,
-			$download_id,
-			$price_id,
-			$is_lifetime,
-			$has_active_extended_support_license
+			self::nullable_integer_field( $license, 'download_id' ),
+			self::nullable_integer_field( $license, 'price_id' ),
+			self::nullable_boolean_field( $license, 'is_lifetime' ),
+			null
 		);
-
-		if ( true === $is_lifetime ) {
-			return Policy_State_Resolver::resolve( $facts, null );
-		}
-
-		return Policy_State_Resolver::resolve( $facts, $this->allocation_facts() );
 	}
 
 	/**

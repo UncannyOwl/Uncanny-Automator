@@ -57,24 +57,24 @@ final class McpConversationStarters
     {
         return self::starters([
             [
-                _x('Build this page for me', 'Page Builder', 'uncanny-automator'),
-                _x("Help me build this page. Ask me a couple of quick questions about what it should be about and who it's for, then create the sections.", 'Page Builder', 'uncanny-automator'),
+                _x('Build a page for me', 'Page Builder', 'uncanny-automator'),
+                _x("Help me build a new page. Ask me a couple of quick questions about what it should be about and who it's for, then create the sections.", 'Page Builder', 'uncanny-automator'),
             ],
             [
-                _x('Start with a homepage layout', 'Page Builder', 'uncanny-automator'),
-                _x('Create a homepage layout on this page: a hero, key benefits, social proof, and a call to action. Use placeholder copy I can refine.', 'Page Builder', 'uncanny-automator'),
+                _x('What can I do here?', 'Page Builder', 'uncanny-automator'),
+                _x('Provide a summary of how Uncanny Page Builder works and the available features.', 'Page Builder', 'uncanny-automator'),
             ],
             [
-                _x('Make a pricing page', 'Page Builder', 'uncanny-automator'),
-                _x('Turn this page into a pricing page with three plans. Ask me about the plans before you build.', 'Page Builder', 'uncanny-automator'),
+                _x('Create a pricing page', 'Page Builder', 'uncanny-automator'),
+                _x('Help me build a pricing page. Ask me for some details about the product for sale and the pricing tiers available, as well as any other information that should be on the page, then create the sections.', 'Page Builder', 'uncanny-automator'),
             ],
             [
-                _x('Make a contact page', 'Page Builder', 'uncanny-automator'),
-                _x('Turn this page into a contact page with our details and a clear way to get in touch.', 'Page Builder', 'uncanny-automator'),
+                _x('Create a contact page', 'Page Builder', 'uncanny-automator'),
+                _x("Help me build a contact page. Ask me what information should appear on the page. Check which form plugins are installed and search for a contact form to include on the page; if you can't find one, ask me where to find it.", 'Page Builder', 'uncanny-automator'),
             ],
             [
-                _x('Match my brand styles', 'Page Builder', 'uncanny-automator'),
-                _x('When you build this page, make sure the colors, fonts, and spacing follow my brand styles.', 'Page Builder', 'uncanny-automator'),
+                _x('Create an about us page', 'Page Builder', 'uncanny-automator'),
+                _x('Help me build an about us page. Suggest some common About Us page sections, and then ask me to provide information for the sections.', 'Page Builder', 'uncanny-automator'),
             ],
         ]);
     }

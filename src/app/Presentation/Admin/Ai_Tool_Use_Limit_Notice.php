@@ -15,9 +15,10 @@ use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Screen;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\Hosted_Bridge\Hosted_Ai_Dashboard;
 
 /**
- * "Your AI reached today's limit of N tool uses", on a Lite site (every paid
- * plan is unlimited), on the Dashboard and Automator's screens, while the AI
- * meter the Dashboard shows is at its limit. "Wait for the reset" (or the X)
+ * "This Free license has reached its daily limit of N AI tool uses", on a
+ * Lite site (every paid plan is unlimited), on Automator's screens, while the
+ * AI meter the Dashboard last read is at its limit. The count is the site
+ * license's, shared by every site on it, whoever's AI spent it. "Wait for the reset" (or the X)
  * hides it for that user until the reset: the meter's own reset time, else
  * the next 6 AM in Toronto.
  *
@@ -48,12 +49,14 @@ final class Ai_Tool_Use_Limit_Notice extends Notice {
 	private $meter_status = false;
 
 	/**
-	 * @param callable|null $meter Returns the hosted AI meter (`unlimited`, `used`, `limit`, `resets_at`); the Dashboard's when not given.
+	 * @param callable|null            $meter     Returns the hosted AI meter (`unlimited`, `used`, `limit`, `resets_at`); the dashboard's when not given.
+	 * @param Hosted_Ai_Dashboard|null $dashboard Where the meter is read; the shared one when not given.
 	 */
-	public function __construct( ?callable $meter = null ) {
+	public function __construct( ?callable $meter = null, ?Hosted_Ai_Dashboard $dashboard = null ) {
 
-		$this->meter = $meter ?? static function () {
-			return Hosted_Ai_Dashboard::instance()->ai_tool_uses();
+		$this->meter = $meter ?? static function () use ( $dashboard ) {
+			// Only a kept read: WordPress draws this notice on Automator screens, which must not wait on the hosted service.
+			return ( $dashboard ?? Hosted_Ai_Dashboard::instance() )->kept_ai_tool_uses();
 		};
 	}
 
@@ -74,6 +77,14 @@ final class Ai_Tool_Use_Limit_Notice extends Notice {
 	}
 
 	/**
+	 * @return string
+	 */
+	public function placement(): string {
+
+		return self::AUTOMATOR_SCREENS;
+	}
+
+	/**
 	 * Until the reset, for the user who waits.
 	 *
 	 * @return Notice_Dismissal
@@ -90,7 +101,7 @@ final class Ai_Tool_Use_Limit_Notice extends Notice {
 	 */
 	public function message( Notice_Screen $screen ): ?Notice_Message {
 
-		if ( is_automator_pro_active() || ! $this->is_supported_screen( $screen ) ) {
+		if ( is_automator_pro_active() ) {
 			return null;
 		}
 
@@ -125,11 +136,11 @@ final class Ai_Tool_Use_Limit_Notice extends Notice {
 			admin_url( 'edit.php' )
 		);
 
-		return Notice_Message::warning( esc_html_x( "Your AI reached today's tool-use limit", 'Admin notice', 'uncanny-automator' ) )
+		return Notice_Message::warning( esc_html_x( 'Daily AI tool limit reached', 'Admin notice', 'uncanny-automator' ) )
 			->with_paragraph(
 				sprintf(
 					/* translators: %1$s: number of tool uses in today's limit. %2$s: the time the limit resets, in the site's timezone. */
-					esc_html__( "Your AI reached today's limit of %1\$s tool uses on this site. It resets at %2\$s. Every paid plan has unlimited tool usage.", 'uncanny-automator' ),
+					esc_html__( 'This Free license has reached its daily limit of %1$s AI tool uses. The limit is shared across sites on the license and resets at %2$s. Paid plans include unlimited AI tool use.', 'uncanny-automator' ),
 					esc_html( number_format_i18n( $limit ) ),
 					esc_html( $this->reset_time_label() )
 				)
@@ -188,22 +199,6 @@ final class Ai_Tool_Use_Limit_Notice extends Notice {
 		}
 
 		return $reset->getTimestamp();
-	}
-
-	/**
-	 * The Dashboard and Automator's recipe screens.
-	 *
-	 * @param Notice_Screen $screen The screen.
-	 *
-	 * @return bool
-	 */
-	private function is_supported_screen( Notice_Screen $screen ): bool {
-
-		$id = $screen->id();
-
-		return 'dashboard' === $id
-			|| 0 === strpos( $id, AUTOMATOR_POST_TYPE_RECIPE )
-			|| 0 === strpos( $id, 'edit-' . AUTOMATOR_POST_TYPE_RECIPE );
 	}
 
 	/**

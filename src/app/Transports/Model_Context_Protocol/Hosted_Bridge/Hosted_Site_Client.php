@@ -31,6 +31,9 @@ final class Hosted_Site_Client {
 
 	public const USAGE_UNAVAILABLE = 'hosted_usage_unavailable';
 
+	/** Nothing is kept for a read that was asked for only if kept. */
+	public const NOT_KEPT = 'hosted_not_kept';
+
 	public const INVALID = 'hosted_invalid_response';
 
 	public const APPS_LIMIT = 'hosted_apps_limit';
@@ -101,6 +104,39 @@ final class Hosted_Site_Client {
 			self::APPS_READ,
 			fn() => $this->read_apps( $credential )
 		);
+	}
+
+	/**
+	 * The kept AI apps of the credential's connection, without asking the
+	 * hosted service: for pages WordPress draws on the server.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @param array{user_id:int,family_id:string,client_id:string,version:int,secret:string} $credential Stored credential.
+	 *
+	 * @return list<array{id:string,name:string,vendor:string,last_used_at:?string}>|WP_Error
+	 */
+	public function kept_apps( array $credential ) {
+		return $this->cache->kept( $this->cache_scope( $credential ), self::APPS_READ ) ?? $this->error( self::NOT_KEPT );
+	}
+
+	/**
+	 * The kept AI tool use allowance, without asking the hosted service: for
+	 * pages WordPress draws on the server.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @param array{user_id:int,family_id:string,client_id:string,version:int,secret:string} $credential Stored credential.
+	 *
+	 * @return array{plan:string,used:int,limit:?int,resets_at:?string,license_ended:bool}|WP_Error
+	 */
+	public function kept_usage( array $credential ) {
+		$usage = $this->cache->kept( $this->cache_scope( $credential ), '/api/sites/v1/usage' );
+		if ( null === $usage ) {
+			return $this->error( self::NOT_KEPT );
+		}
+
+		return isset( $usage[ self::NO_USAGE_PLAN ] ) ? $this->error( self::USAGE_UNAVAILABLE ) : $usage;
 	}
 
 	/**
@@ -515,6 +551,7 @@ final class Hosted_Site_Client {
 	private function error( string $code, int $retry_after = 0 ): WP_Error {
 		$messages = array(
 			self::UNAVAILABLE       => 'The Uncanny Automator service is not available right now.',
+			self::NOT_KEPT          => 'Nothing from the Uncanny Automator service is kept for this yet.',
 			self::INVALID_CLIENT    => esc_html__( 'This site credential is no longer accepted by the Uncanny Automator service.', 'uncanny-automator' ),
 			self::REFUSED           => 'The Uncanny Automator service did not accept this site’s credential.',
 			self::USAGE_UNAVAILABLE => 'This account has no AI usage plan.',

@@ -15,6 +15,8 @@
  * @var string   $script                Trusted local loading script.
  * @var string   $styles                Trusted local stylesheet contents.
  * @var string   $user_display_name     Administrator display name.
+ * @var string   $automator_account     Email of the Automator account connecting through the hosted app, or ''.
+ * @var array|null $site_license        The site's license lines for a hosted connection (plan, holder, free, tell_holder), or null.
  * @var array    $record                Consent record (scopes, redirect_uri).
  *
  * @package Uncanny_Automator
@@ -23,11 +25,14 @@
 defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Included inside a method; these variables are local to that call.
 
-$requested_read  = isset( $record['scopes'] ) && in_array( 'mcp:read', (array) $record['scopes'], true );
-$requested_write = isset( $record['scopes'] ) && in_array( 'mcp:write', (array) $record['scopes'], true );
-$redirect_uri    = (string) ( $record['redirect_uri'] ?? '' );
-$display_name    = $client_name;
-$client_label    = '';
+// Only a hosted connection sets these.
+$automator_account = $automator_account ?? '';
+$site_license      = $site_license ?? null;
+$requested_read    = isset( $record['scopes'] ) && in_array( 'mcp:read', (array) $record['scopes'], true );
+$requested_write   = isset( $record['scopes'] ) && in_array( 'mcp:write', (array) $record['scopes'], true );
+$redirect_uri      = (string) ( $record['redirect_uri'] ?? '' );
+$display_name      = $client_name;
+$client_label      = '';
 
 if ( 1 === preg_match( '/^(Claude Code) \((.+)\)$/u', $client_name, $client_parts ) ) {
 	$display_name = $client_parts[1];
@@ -46,14 +51,53 @@ $connection_context  = ! empty( $is_hosted_app )
 $permission_headings = array(
 	'read'  => esc_html_x( 'Read site information', 'MCP OAuth dialog', 'uncanny-automator' ),
 	'write' => esc_html_x( 'Make changes', 'MCP OAuth dialog', 'uncanny-automator' ),
-	'agent' => esc_html_x( 'Use Uncanny Agent', 'MCP OAuth dialog', 'uncanny-automator' ),
+	'agent' => sprintf(
+		/* translators: %s: The address of the hosted Uncanny Automator service, such as mcp.automatorplugin.com. */
+		esc_html_x( 'Use Uncanny Agent at %s', 'MCP OAuth dialog', 'uncanny-automator' ),
+		esc_html( $redirect_host )
+	),
 );
 require __DIR__ . '/page-start.php';
 ?>
 			<div class="consent-heading">
 				<h1><?php echo esc_html( $dialog_title ); ?></h1>
 				<p class="site"><?php echo esc_html( $site_url ); ?></p>
-				<p class="signed-in"><?php esc_html_e( 'Your WordPress account', 'uncanny-automator' ); ?> <span class="chip"><?php echo esc_html( $user_display_name ); ?></span></p>
+				<dl class="facts">
+					<div>
+						<dt><?php esc_html_e( 'WordPress user', 'uncanny-automator' ); ?></dt>
+						<dd><?php echo esc_html( $user_display_name ); ?></dd>
+					</div>
+					<?php if ( '' !== $automator_account ) : ?>
+					<div>
+						<dt><?php esc_html_e( 'Uncanny Automator account', 'uncanny-automator' ); ?></dt>
+						<dd><?php echo esc_html( $automator_account ); ?></dd>
+					</div>
+					<?php endif; ?>
+					<?php if ( is_array( $site_license ) ) : ?>
+					<div>
+						<dt><?php esc_html_e( 'Site license', 'uncanny-automator' ); ?></dt>
+						<dd>
+						<?php
+						/* translators: 1: Free or Pro. 2: The name of the person who holds the site's license. */
+						echo esc_html( sprintf( esc_html__( '%1$s, held by %2$s', 'uncanny-automator' ), $site_license['plan'], $site_license['holder'] ) );
+						?>
+						</dd>
+					</div>
+					<?php endif; ?>
+				</dl>
+				<?php if ( is_array( $site_license ) ) : ?>
+					<?php if ( $site_license['free'] ) : ?>
+				<p class="license-note"><?php esc_html_e( 'Tool use on this site counts toward the daily limit shared across sites on this license.', 'uncanny-automator' ); ?></p>
+					<?php endif; ?>
+					<?php if ( $site_license['tell_holder'] ) : ?>
+				<p class="alert info holder-told">
+						<?php
+						/* translators: %s: The name of the person who holds the site's license. */
+						echo esc_html( sprintf( esc_html__( '%s, the license holder, can see your Uncanny Automator account name, email address, and the site on their Members page. They may also get an email, depending on their preferences.', 'uncanny-automator' ), $site_license['holder'] ) );
+						?>
+				</p>
+					<?php endif; ?>
+				<?php endif; ?>
 				<?php if ( '' !== $client_label ) : ?>
 				<span class="client-label"><?php echo esc_html( $client_label ); ?></span>
 				<?php endif; ?>
@@ -61,19 +105,27 @@ require __DIR__ . '/page-start.php';
 			<div class="group">
 				<p>
 					<?php
-					if ( ! empty( $is_hosted_app ) && ! empty( $is_agent_access ) ) {
+					if ( ! empty( $is_hosted_app ) && ! empty( $is_agent_access ) && is_array( $site_license ) && $site_license['tell_holder'] ) {
+						esc_html_e( 'Approve only if you started this connection. Then open Your connections in Uncanny Automator and add this site to each AI app you want to use it with.', 'uncanny-automator' );
+					} elseif ( ! empty( $is_hosted_app ) && ! empty( $is_agent_access ) ) {
 						esc_html_e( 'This site can be used by AI apps you approve in Uncanny Automator, including apps already connected. Each app’s approved access and any site removals still apply. Continue only if you started this connection.', 'uncanny-automator' );
 					} else {
 						esc_html_e( 'Allow this app to work with this WordPress site. Continue only if you started this connection and recognize the app.', 'uncanny-automator' );
 					}
 					?>
 				</p>
-				<p class="acting"><strong><?php esc_html_e( 'Returns to', 'uncanny-automator' ); ?></strong>
+				<p class="acting">
 					<?php
-					if ( $is_local_redirect ) :
-						?>
-					<?php esc_html_e( 'This device', 'uncanny-automator' ); ?> · <?php endif; ?>
-					<span><?php echo esc_html( $redirect_host ); ?></span>
+					$return_host = '<strong>' . esc_html( $redirect_host ) . '</strong>';
+					if ( $is_local_redirect ) {
+						/* translators: %s: The address of the app on this computer that the browser goes back to. */
+						$return_line = sprintf( esc_html__( 'After you approve or cancel, you’ll return to the app on this device at %s.', 'uncanny-automator' ), $return_host );
+					} else {
+						/* translators: %s: The website the browser goes back to. */
+						$return_line = sprintf( esc_html__( 'After you approve or cancel, you’ll return to %s.', 'uncanny-automator' ), $return_host );
+					}
+					echo wp_kses( $return_line, array( 'strong' => array() ) );
+					?>
 				</p>
 			</div>
 			<div class="group">

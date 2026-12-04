@@ -566,8 +566,13 @@ class Automator_Load {
 		}
 
 		if ( null === $db_version || (string) AUTOMATOR_DATABASE_VERSION !== (string) $db_version ) {
-			Automator_DB::activation();
-			$config_instance->mysql_8_auto_increment_fix();
+			// After an update several requests find the old version at once. One changes the
+			// tables and the others wait for it. Only that one refreshes the tables' counters:
+			// the statements read every log table, and there is nothing new to read for a
+			// request that changed none of them.
+			if ( Automator_DB::activation() ) {
+				$config_instance->mysql_8_auto_increment_fix();
+			}
 		}
 
 		if ( (string) AUTOMATOR_DATABASE_VIEWS_VERSION !== (string) automator_get_option( 'uap_database_views_version', 0 ) ) {

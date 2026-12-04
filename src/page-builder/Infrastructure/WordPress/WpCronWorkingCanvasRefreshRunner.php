@@ -29,6 +29,23 @@ final class WpCronWorkingCanvasRefreshRunner
         add_action(WpCronWorkingCanvasRefreshQueue::HOOK, [$this, 'run']);
     }
 
+    /**
+     * Keep the refresh event while another request installs the Page Builder tables.
+     *
+     * WordPress removes a due cron event before it calls the hook. Without a
+     * callback the event is lost, and the queued pages wait until a later
+     * enqueue schedules a new one. While the tables install, Page Builder does
+     * not start in this request, so the queue is left as it is and the event is
+     * put back for the normal recovery delay.
+     */
+    public static function registerWhileTablesInstall(): void
+    {
+        add_action(WpCronWorkingCanvasRefreshQueue::HOOK, static function (): void {
+            // scheduleRecovery() contains and reports its own failure.
+            self::scheduleRecovery();
+        });
+    }
+
     public function run(): void
     {
         $this->runBatch(self::BATCH_SIZE);
@@ -51,8 +68,8 @@ final class WpCronWorkingCanvasRefreshRunner
         } catch (\Throwable $failure) {
             // WP-Cron is a public WordPress boundary. A queue backend failure
             // must not terminate the cron request or block unrelated events.
-            $this->reportBoundaryFailure('queue_claim', $failure);
-            $this->scheduleRecovery();
+            self::reportBoundaryFailure('queue_claim', $failure);
+            self::scheduleRecovery();
 
             return $result;
         }
@@ -81,8 +98,8 @@ final class WpCronWorkingCanvasRefreshRunner
                     // Do not report a retry or terminal result when the queue
                     // did not record either state. The claim lease expires and
                     // a recovery event can claim the job again.
-                    $this->reportBoundaryFailure('queue_recovery', $queueFailure, $pageId);
-                    $this->scheduleRecovery();
+                    self::reportBoundaryFailure('queue_recovery', $queueFailure, $pageId);
+                    self::scheduleRecovery();
                     continue;
                 }
             }
@@ -136,7 +153,7 @@ final class WpCronWorkingCanvasRefreshRunner
         return false;
     }
 
-    private function scheduleRecovery(): void
+    private static function scheduleRecovery(): void
     {
         try {
             if (!function_exists('wp_next_scheduled') || !function_exists('wp_schedule_single_event')) {
@@ -153,11 +170,11 @@ final class WpCronWorkingCanvasRefreshRunner
                 throw new \RuntimeException('WordPress did not schedule the working canvas recovery event.');
             }
         } catch (\Throwable $failure) {
-            $this->reportBoundaryFailure('schedule_recovery', $failure);
+            self::reportBoundaryFailure('schedule_recovery', $failure);
         }
     }
 
-    private function reportBoundaryFailure(string $step, \Throwable $failure, int $pageId = 0): void
+    private static function reportBoundaryFailure(string $step, \Throwable $failure, int $pageId = 0): void
     {
         $pageContext = $pageId > 0 ? sprintf(' for page %d', $pageId) : '';
 

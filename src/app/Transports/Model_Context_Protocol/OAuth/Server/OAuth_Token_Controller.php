@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Server;
 
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\Mcp_Auth_Log;
+use Uncanny_Automator\App\Transports\Model_Context_Protocol\Hosted_Bridge\Hosted_License_Seal;
+use Uncanny_Automator\App\Transports\Model_Context_Protocol\Hosted_Bridge\Hosted_Removal_Notices;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Authenticated_Token_Context;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Internal_Token_Configuration;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Token_Manager;
@@ -16,6 +18,13 @@ use WP_REST_Response;
  * OAuth token exchange and per-approval cancellation.
  */
 final class OAuth_Token_Controller {
+
+	/**
+	 * Why the hosted service revokes a sign-in: its license holder removed the person.
+	 *
+	 * @since 8.1.2
+	 */
+	private const LICENSE_HOLDER_REMOVED = 'license_holder_removed';
 
 	private const ACCESS_TOKEN_LIFETIME = HOUR_IN_SECONDS;
 
@@ -38,6 +47,9 @@ final class OAuth_Token_Controller {
 
 	private OAuth_User_Revocation_Marker $revocation_marker;
 
+	/** Seals the site's license for the hosted app before it leaves WordPress. */
+	private Hosted_License_Seal $license_seal;
+
 	/**
 	 * Constructor.
 	 */
@@ -48,7 +60,8 @@ final class OAuth_Token_Controller {
 		?OAuth_Artifact_Store $store = null,
 		?OAuth_Refresh_Token_Service $refresh_tokens = null,
 		?Token_Manager $token_manager = null,
-		?OAuth_Rate_Limiter $rate_limiter = null
+		?OAuth_Rate_Limiter $rate_limiter = null,
+		?Hosted_License_Seal $license_seal = null
 	) {
 		$this->configuration     = $configuration ?? new OAuth_Server_Configuration();
 		$this->clients           = $clients ?? new OAuth_Client_Registry();
@@ -58,6 +71,7 @@ final class OAuth_Token_Controller {
 		$this->refresh_tokens    = $refresh_tokens ?? new OAuth_Refresh_Token_Service( $this->store, $this->token_manager );
 		$this->rate_limiter      = $rate_limiter ?? new OAuth_Rate_Limiter();
 		$this->revocation_marker = new OAuth_User_Revocation_Marker( $this->store );
+		$this->license_seal      = $license_seal ?? new Hosted_License_Seal();
 	}
 
 	/**
@@ -208,6 +222,11 @@ final class OAuth_Token_Controller {
 			}
 			if ( ! $done ) {
 				return $this->failure_response( Token_Exchange_Policy::failure( Token_Exchange_Policy::CANCEL_SAVE_FAILED ) );
+			}
+			// The hosted service hands this sign-in back because the license
+			// holder removed the person: the Dashboard tells them so.
+			if ( self::LICENSE_HOLDER_REMOVED === $this->form_param( $request, 'automator_reason' ) && Hosted_Agent_Access::allows_client( $client ) ) {
+				( new Hosted_Removal_Notices() )->record( (int) $record['user_id'], time() );
 			}
 
 			if ( $retire && 'dcr' === ( $client['source'] ?? '' ) && 'public' === ( $client['type'] ?? '' ) ) {
@@ -537,6 +556,18 @@ final class OAuth_Token_Controller {
 		if ( is_array( $external ) ) {
 			$response['automator_external_access_token'] = (string) $external['token'];
 		}
+		// Only hosted grants carry it, and only sealed to the hosted app's key:
+		// this reply answers whoever redeems the code, and an administrator who
+		// cannot read the license key must not get it by connecting. Renewals
+		// carry it too, so the hosted app sees a license change without a reconnect.
+		$license = Hosted_Agent_Access::requested( $scopes ) ? Hosted_Agent_Access::site_license() : null;
+		$sealed  = null === $license ? null : $this->license_seal->seal_license( $license, $this->configuration->get_resource() );
+		if ( null !== $sealed ) {
+			$response['automator_site_license'] = $sealed;
+		}
+		// An earlier removal by the license holder is not cleared here: the
+		// hosted app checks it after this exchange and may refuse the reconnect.
+		// Its read credential, delivered only for a connection it saved, clears it.
 		return $response;
 	}
 

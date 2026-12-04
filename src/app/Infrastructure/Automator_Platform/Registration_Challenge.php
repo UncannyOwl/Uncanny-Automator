@@ -68,6 +68,38 @@ final class Registration_Challenge {
 	const POLL_LADDER_SECONDS = array( 5, 10, 20, 40, 60 );
 
 	/**
+	 * Reads the current unix time; `time()` unless a test pins it.
+	 *
+	 * @var callable
+	 */
+	private $clock;
+
+	/**
+	 * @param callable|null $clock Returns the current unix time as an int. The attempt's
+	 *                             expiry and poll times, and the pauses worked out from
+	 *                             them in {@see Platform_Site_Registration::confirm()},
+	 *                             all read it, so a test can hold or move it. `time()` by default.
+	 */
+	public function __construct( ?callable $clock = null ) {
+
+		$this->clock = $clock ?? static function (): int {
+			return time();
+		};
+	}
+
+	/**
+	 * The current unix time, from the clock this store was given.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return int
+	 */
+	public function now(): int {
+
+		return (int) ( $this->clock )();
+	}
+
+	/**
 	 * Sign the challenge with the attempt secret.
 	 *
 	 * @param string $attempt_secret_b64 Base64 attempt secret.
@@ -115,7 +147,7 @@ final class Registration_Challenge {
 		automator_update_option(
 			self::ATTEMPT_KEY,
 			$attempt + array(
-				'expires_at'          => time() + self::ATTEMPT_TTL,
+				'expires_at'          => $this->now() + self::ATTEMPT_TTL,
 				'polls'               => 0,
 				'next_poll_at'        => 0,
 				'move'                => $is_move,
@@ -201,7 +233,7 @@ final class Registration_Challenge {
 
 		$attempt = $this->record();
 
-		return null !== $attempt && time() >= (int) ( $attempt['expires_at'] ?? 0 );
+		return null !== $attempt && $this->now() >= (int) ( $attempt['expires_at'] ?? 0 );
 	}
 
 	/**
@@ -213,7 +245,7 @@ final class Registration_Challenge {
 
 		$attempt = $this->record();
 
-		return null !== $attempt && time() >= (int) ( $attempt['next_poll_at'] ?? 0 );
+		return null !== $attempt && $this->now() >= (int) ( $attempt['next_poll_at'] ?? 0 );
 	}
 
 	/**
@@ -256,7 +288,7 @@ final class Registration_Challenge {
 		$rung  = min( $polls, count( self::POLL_LADDER_SECONDS ) - 1 );
 
 		$attempt['polls']        = $polls + 1;
-		$attempt['next_poll_at'] = $this->answerable( $attempt, time() + max( self::POLL_LADDER_SECONDS[ $rung ], $min_wait ) );
+		$attempt['next_poll_at'] = $this->answerable( $attempt, $this->now() + max( self::POLL_LADDER_SECONDS[ $rung ], $min_wait ) );
 
 		if ( $answered ) {
 			$attempt['completion_unanswered'] = false;
@@ -401,7 +433,7 @@ final class Registration_Challenge {
 
 		$last = (int) ( $attempt['expires_at'] ?? 0 ) - Platform_Http::TIMEOUT_SECONDS;
 
-		return ( $next > $last && time() < $last ) ? $last : $next;
+		return ( $next > $last && $this->now() < $last ) ? $last : $next;
 	}
 
 	/**

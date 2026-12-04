@@ -40,6 +40,9 @@ class Threads_Api_Caller extends Api_Caller {
 		$this->maybe_handle_updated_credentials( $response );
 
 		if ( 201 !== $response['statusCode'] && 200 !== $response['statusCode'] && 209 !== $response['statusCode'] ) {
+			// The platform's description says what went wrong; the status is the fallback.
+			$this->throw_platform_description( $response );
+
 			$message = sprintf(
 				// translators: %d: HTTP status code
 				esc_html_x( 'API Exception (status code: %d). An error has occurred while performing the action. Please try again later.', 'Threads', 'uncanny-automator' ),

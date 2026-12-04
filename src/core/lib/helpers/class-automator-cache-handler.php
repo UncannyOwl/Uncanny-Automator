@@ -878,7 +878,7 @@ class Automator_Cache_Handler {
 			></uo-switch>
 
 			<div class="uap-field-description">
-				<?php esc_html_e( 'Automator uses object caching to accelerate some processes. Disable when troubleshooting recipes.', 'uncanny-automator' ); ?>
+				<?php esc_html_e( 'Keep this on to help recipes run faster. If a recipe change is not showing up, try turning it off and saving. Turn it back on after you finish testing.', 'uncanny-automator' ); ?>
 			</div>
 
 		</div>

@@ -449,6 +449,10 @@ KEY recipe_log_id (`recipe_log_id`)
 	 * @since    1.0.0
 	 * @version  2.5
 	 * @author   Saad
+	 *
+	 * @return bool Whether this request brought the tables to this version's schema. False when
+	 *              they were current already, when another request upgraded them while this one
+	 *              waited, and when another request is still upgrading them after the wait.
 	 */
 	public static function activation() {
 
@@ -462,14 +466,16 @@ KEY recipe_log_id (`recipe_log_id`)
 
 		if ( null !== $db_version && (string) AUTOMATOR_DATABASE_VERSION === (string) $db_version ) {
 			// bail. No db upgrade needed!
-			return;
+			return false;
 		}
 
 		if ( ! self::upgrade_schema() ) {
-			return;
+			return false;
 		}
 
 		do_action( 'automator_activation_after' );
+
+		return true;
 	}
 
 	/**

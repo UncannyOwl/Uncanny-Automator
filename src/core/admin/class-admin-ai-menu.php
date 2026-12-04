@@ -137,12 +137,26 @@ class Admin_Ai_Menu {
 
 	/**
 	 * Where the "Connect your AI" state goes: the hosted app for this site, as
-	 * on the MCP settings tab.
+	 * on the MCP settings tab. It is also the entry's registered slug, so it
+	 * carries no label: menu editors save their settings by slug.
 	 *
 	 * @return string
 	 */
 	public function get_connect_url() {
 		return Hosted_App::connect_url();
+	}
+
+	/**
+	 * The address the entry opens: the hosted app, labelled `menu` so it can
+	 * report which place in the plugin sent the person. The new-tab script
+	 * puts it on the link.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return string
+	 */
+	public function get_connect_destination() {
+		return Hosted_App::connect_url( 'menu' );
 	}
 
 	/**
@@ -366,7 +380,8 @@ class Admin_Ai_Menu {
 	}
 
 	/**
-	 * Opens the connect link in a new tab. WordPress menus cannot carry a target.
+	 * Opens the connect link in a new tab, at its labelled address. WordPress
+	 * menus cannot carry a target, and the slug stays unlabelled.
 	 *
 	 * @return void
 	 */
@@ -379,10 +394,19 @@ class Admin_Ai_Menu {
 		?>
 		<script>
 			( function () {
+				var registeredUrl = <?php echo wp_json_encode( $this->registered_slug ); ?>;
+				var destination = <?php echo wp_json_encode( $this->get_connect_destination() ); ?>;
+				var links = document.querySelectorAll( '#adminmenu .wp-submenu a[href]' );
 				var icons = document.querySelectorAll( '#adminmenu .<?php echo esc_js( self::ICON_CLASS ); ?>' );
 
-				for ( var i = 0; i < icons.length; i++ ) {
-					var link = icons[ i ].closest ? icons[ i ].closest( 'a' ) : null;
+				for ( var i = 0; i < links.length; i++ ) {
+					if ( links[ i ].getAttribute( 'href' ) === registeredUrl ) {
+						links[ i ].href = destination;
+					}
+				}
+
+				for ( var j = 0; j < icons.length; j++ ) {
+					var link = icons[ j ].closest ? icons[ j ].closest( 'a' ) : null;
 
 					if ( link ) {
 						link.target = '_blank';

@@ -49,12 +49,13 @@ require Utilities::automator_get_view( 'admin-settings/tab/model-context-protoco
 					printf(
 						/* translators: %1$s opens the Uncanny Automator website link and %2$s closes it. */
 						esc_html_x( 'Choose which site tools connected AI apps can use through %1$sUncanny Automator%2$s.', 'MCP tools introduction', 'uncanny-automator' ),
-						'<a href="' . esc_url( Hosted_App::connect_url() ) . '">',
+						'<a href="' . esc_url( Hosted_App::connect_url( 'settings_tools' ) ) . '">',
 						'</a>'
 					);
 					?>
 				</p>
 				<p><strong><?php echo esc_html_x( 'Applies to:', 'MCP settings label', 'uncanny-automator' ); ?></strong> <?php echo is_multisite() && ! is_main_site() ? esc_html_x( 'Connected AI apps. Site management, database table limits and this subsite’s database access also affect Uncanny Agent.', 'MCP subsite settings help', 'uncanny-automator' ) : esc_html_x( 'Connected AI apps. Site management and database table limits also affect Uncanny Agent.', 'MCP settings help', 'uncanny-automator' ); ?></p>
+			<?php require Utilities::automator_get_view( 'admin-settings/tab/model-context-protocol/shared-settings-notice.php' ); ?>
 
 
 				<p>

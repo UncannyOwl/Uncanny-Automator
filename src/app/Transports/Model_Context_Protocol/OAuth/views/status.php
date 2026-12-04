@@ -19,7 +19,12 @@ require __DIR__ . '/page-start.php';
 				<h1><?php echo esc_html( $dialog_title ); ?></h1>
 				<p class="site"><?php echo esc_html( $site_url ); ?></p>
 				<?php if ( '' !== $user_display_name ) : ?>
-					<p class="signed-in"><?php esc_html_e( 'Your WordPress account', 'uncanny-automator' ); ?> <span class="chip"><?php echo esc_html( $user_display_name ); ?></span></p>
+				<dl class="facts">
+					<div>
+						<dt><?php esc_html_e( 'WordPress user', 'uncanny-automator' ); ?></dt>
+						<dd><?php echo esc_html( $user_display_name ); ?></dd>
+					</div>
+				</dl>
 				<?php endif; ?>
 			</div>
 			<?php echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Controller escapes every value while composing this trusted markup. ?>

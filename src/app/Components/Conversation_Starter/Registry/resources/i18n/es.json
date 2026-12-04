@@ -137,24 +137,24 @@
             "Prompt": "Ayúdame a crear un plan de categorías para recetas. Pregúntame qué tipo de recetas suelo crear y recomiéndame nombres de categorías."
         },
         "Automator.Dashboard.1": {
-            "Starter": "Dame una mejora rápida",
-            "Prompt": "Sugiéreme una pequeña mejora de Automator que pueda aplicar hoy y que probablemente me ahorre tiempo o reduzca el trabajo manual en mi sitio."
+            "Starter": "¿Cómo puedo automatizar mi sitio?",
+            "Prompt": "Sugiéreme una receta según el tipo de sitio que parezco tener. Que sea práctica, no genérica."
         },
         "Automator.Dashboard.2": {
-            "Starter": "Inspírame",
-            "Prompt": "Sugiéreme una idea de automatización útil según el tipo de sitio que parezco tener. Que sea práctica, no genérica."
+            "Starter": "Revisar la salud de mi sitio",
+            "Prompt": "Revisa la salud de mi sitio y enumera lo que necesite atención, como actualizaciones pendientes de WordPress, plugins y temas, las versiones de PHP y de la base de datos, tareas programadas atrasadas y errores recientes de recetas. Pon primero los problemas más urgentes y explica cómo solucionar cada uno."
         },
         "Automator.Dashboard.3": {
-            "Starter": "Revisar lo esencial",
-            "Prompt": "Verifica si hay algo importante que requiera mi atención, como ejecuciones fallidas, aplicaciones desconectadas, créditos bajos o ajustes que puedan afectar la fiabilidad."
+            "Starter": "Revisar la seguridad de mi sitio",
+            "Prompt": "Revisa la seguridad de mi sitio. Busca actualizaciones pendientes de WordPress, plugins y temas, verifica los archivos principales de WordPress con las sumas de comprobación oficiales, comprueba si hay plugins de seguridad y de autenticación de dos factores, y enumera las cuentas de administrador. Pon primero los riesgos más urgentes y explica cómo solucionar cada uno."
         },
         "Automator.Dashboard.4": {
-            "Starter": "Enséñame un truco útil",
-            "Prompt": "Muéstrame una función o flujo de trabajo de Automator que quizá aún no esté usando y explícame cuándo vale la pena probarlo."
+            "Starter": "Revisar el SEO de mi sitio",
+            "Prompt": "Revisa el SEO de mi sitio. Comprueba si los motores de búsqueda pueden indexar el sitio y qué plugin de SEO está instalado; luego busca entradas y páginas publicadas sin título SEO o meta descripción, sin imagen destacada o con muy poco contenido. Pon primero los problemas más importantes y sugiere soluciones."
         },
         "Automator.Dashboard.5": {
-            "Starter": "Sorpréndeme con una automatización",
-            "Prompt": "Dame una idea de receta creativa pero realista para mi sitio y explícame qué problema resolvería."
+            "Starter": "Redactar una nueva entrada de blog",
+            "Prompt": "Revisa el contenido de mi sitio y sugiéreme algunas ideas de entradas de blog que puedan cubrir vacíos de contenido."
         },
         "Automator.Logs.1": {
             "Starter": "Encontrar errores recientes",

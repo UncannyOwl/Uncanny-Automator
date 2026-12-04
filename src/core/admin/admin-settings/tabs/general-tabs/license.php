@@ -41,6 +41,7 @@ class Admin_Settings_General_License {
 		$this->create_tab();
 
 		// Add content
+		$this->add_licensing_failure_notice();
 		$this->add_automator_free_content();
 	}
 
@@ -73,6 +74,40 @@ class Admin_Settings_General_License {
 	public function tab_output() {
 		// Load the view
 		include Utilities::automator_get_view( 'admin-settings/tab/general/license.php' );
+	}
+
+	/**
+	 * Adds the notice for a failed licensing request, with or without Pro:
+	 * Pro sends its license requests through Free's Admin_Menu::licensing_call().
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return void
+	 */
+	private function add_licensing_failure_notice() {
+		add_action(
+			'automator_settings_general_license_content',
+			array( $this, 'licensing_failure_notice' ),
+			5
+		);
+	}
+
+	/**
+	 * Outputs the notice when the address names a licensing failure.
+	 *
+	 * @since 8.1.2
+	 *
+	 * @return void
+	 */
+	public function licensing_failure_notice() {
+
+		$notice = Licensing_Failure::notice_for( automator_filter_input( 'licensing_error', INPUT_GET ) );
+
+		if ( '' === $notice ) {
+			return;
+		}
+
+		include Utilities::automator_get_view( 'admin-settings/tab/general/license/licensing-failure.php' );
 	}
 
 	/**

@@ -91,7 +91,9 @@ final class Hosted_Read_Schema {
 	/**
 	 * The account's AI tool use allowance.
 	 *
-	 * @return array{plan:string,used:int,limit:?int,resets_at:?string}|null
+	 * `license_ended` is optional: an older hosted service leaves it out.
+	 *
+	 * @return array{plan:string,used:int,limit:?int,resets_at:?string,license_ended:bool}|null
 	 */
 	public function usage( array $reply ): ?array {
 		$plan      = $reply['plan'] ?? null;
@@ -103,6 +105,7 @@ final class Hosted_Read_Schema {
 			|| ! is_int( $used ) || $used < 0
 			|| ! ( null === $limit || ( is_int( $limit ) && $limit >= 0 ) )
 			|| ! array_key_exists( 'resets_at', $reply )
+			|| ! is_bool( $reply['license_ended'] ?? false )
 		) {
 			return null;
 		}
@@ -113,10 +116,11 @@ final class Hosted_Read_Schema {
 		}
 
 		return array(
-			'plan'      => $plan,
-			'used'      => $used,
-			'limit'     => $limit,
-			'resets_at' => $resets,
+			'plan'          => $plan,
+			'used'          => $used,
+			'limit'         => $limit,
+			'resets_at'     => $resets,
+			'license_ended' => (bool) ( $reply['license_ended'] ?? false ),
 		);
 	}
 

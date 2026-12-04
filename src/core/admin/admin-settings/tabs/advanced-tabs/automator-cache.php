@@ -36,7 +36,7 @@ class Admin_Settings_Advanced_Automator_Cache {
 
 		// Background actions.
 		$tabs['automator_cache'] = (object) array(
-			'name'     => esc_html__( 'Automator cache', 'uncanny-automator' ),
+			'name'     => esc_html__( 'Cache and saved checks', 'uncanny-automator' ),
 			'function' => array( $this, 'tab_output' ),
 			'preload'  => false, // Determines if the content should be loaded even if the tab is not selected
 		);

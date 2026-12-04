@@ -27,6 +27,9 @@ class Bitly_Api_Caller extends Api_Caller {
 	 */
 	public function check_for_errors( $response, $args = array() ) {
 		if ( 201 !== $response['statusCode'] && 200 !== $response['statusCode'] ) {
+			// Bitly's own message when the platform forwarded it, else the platform's description.
+			$this->throw_platform_description( $response );
+
 			$message = isset( $response['data']['message'] )
 				? $response['data']['message']
 				: esc_html_x( 'Bitly API Error', 'Bitly', 'uncanny-automator' );

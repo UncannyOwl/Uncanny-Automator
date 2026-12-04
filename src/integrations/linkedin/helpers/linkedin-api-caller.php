@@ -77,6 +77,9 @@ class Linkedin_Api_Caller extends Api_Caller {
 			return;
 		}
 
+		// The platform's description says what went wrong; the raw data is the fallback.
+		$this->throw_platform_description( $response );
+
 		$error_message = 'API Error: ' . wp_json_encode( $response['data'] ?? array() );
 
 		throw new Exception( esc_html( $error_message ), absint( $status_code ) );
