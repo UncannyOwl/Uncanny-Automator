@@ -144,10 +144,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 					'invalid_target'                => esc_html_x( 'The app omitted this site’s MCP endpoint or requested a token for a different endpoint. Reconnect the site from Uncanny Automator.', 'MCP auth log explanation', 'uncanny-automator' ),
 				);
 				// A few refs carry a more specific meaning than their outcome class.
+				$renewal_keys_missing   = esc_html_x( 'This site’s wp-config.php file has no unique security keys, so AI apps cannot stay connected. Ask your web host or developer to add a strong AUTOMATOR_MCP_INTERNAL_TOKEN_KEY to wp-config.php, or to replace its placeholder security keys, then connect again.', 'MCP auth log explanation', 'uncanny-automator' );
 				$ref_explanations       = array(
 					'UA-MCP-320' => $explanations['administrator_required'],
+					'UA-MCP-322' => $renewal_keys_missing,
 					'UA-MCP-509' => $explanations['invalid_target'],
 					'UA-MCP-525' => $explanations['invalid_target'],
+					'UA-MCP-538' => $renewal_keys_missing,
 					'UA-MCP-526' => esc_html_x( 'Another request was renewing this connection’s token. This request was refused without consuming its token. If the app does not recover, share the log with support.', 'MCP auth log explanation', 'uncanny-automator' ),
 					'UA-MCP-611' => esc_html_x( 'The app tried to register too many or too long return addresses. Reconnect the WordPress site from Uncanny Automator. If it keeps happening, download this log and share it with support.', 'MCP auth log explanation', 'uncanny-automator' ),
 				);

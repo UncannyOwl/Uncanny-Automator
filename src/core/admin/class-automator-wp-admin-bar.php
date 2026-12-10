@@ -140,6 +140,24 @@ class Automator_WP_Admin_Bar {
 				'href'   => admin_url( 'edit.php?post_type=uo-recipe&page=uncanny-automator-config' ),
 			)
 		);
+
+		if ( ! Community_Support::is_offered() ) {
+			return;
+		}
+
+		$wp_admin_bar->add_node(
+			array(
+				'id'     => 'automator-support',
+				'parent' => self::PARENT_ID,
+				'title'  => esc_html__( 'Get support', 'uncanny-automator' ),
+				'group'  => false,
+				'href'   => Community_Support::FORUM_URL,
+				'meta'   => array(
+					'target' => '_blank',
+					'rel'    => 'noopener noreferrer',
+				),
+			)
+		);
 	}
 
 	/**

@@ -5,6 +5,7 @@ namespace Uncanny_Automator\App\Recipe_Builder\Field\Services;
 
 use Uncanny_Automator\App\Recipe_Builder\Field\Field;
 use Uncanny_Automator\App\Recipe_Builder\Field\Enums\Field_Types;
+use Uncanny_Automator\App\Recipe_Builder\Field\Services\Utilities\Text_Value_Sanitizer;
 use Uncanny_Automator\App\Events\Dispatcher;
 
 /**
@@ -223,7 +224,8 @@ class Field_Sanitizer {
 	 * - Types where sanitizer would DESTROY tokens (email, url, int, float, checkbox/radio):
 	 *   Apply safe sanitization that strips HTML but preserves tokens.
 	 * - Types where sanitizer is SAFE with tokens (text, textarea):
-	 *   Always sanitize - sanitize_text_field() preserves {{token}} patterns.
+	 *   Always sanitize - Text_Value_Sanitizer preserves {{token}} patterns
+	 *   and percent escapes, and strips everything sanitize_text_field() does.
 	 * - Types that return as-is (html, markdown, select, repeater arrays):
 	 *   No sanitization applied.
 	 *
@@ -261,13 +263,13 @@ class Field_Sanitizer {
 
 			// Types where sanitizer is SAFE with tokens - always sanitize.
 			case Field_Types::TEXTAREA:
-				return is_string( $value ) ? sanitize_textarea_field( $value ) : $value;
+				return is_string( $value ) ? $this->text()->multi_line( $value ) : $value;
 
 			case Field_Types::REPEATER:
 				// Repeater arrays are returned as-is.
 				// String values get safe sanitization if tokens present.
 				if ( is_string( $value ) ) {
-					return $has_tokens ? $this->sanitize_with_tokens( $value ) : sanitize_text_field( $value );
+					return $has_tokens ? $this->sanitize_with_tokens( $value ) : $this->text()->single_line( $value );
 				}
 				return $value;
 
@@ -276,7 +278,7 @@ class Field_Sanitizer {
 			case Field_Types::TIME:
 			case Field_Types::FILE:
 			default:
-				return is_string( $value ) ? sanitize_text_field( $value ) : $value;
+				return is_string( $value ) ? $this->text()->single_line( $value ) : $value;
 		}
 	}
 
@@ -285,7 +287,7 @@ class Field_Sanitizer {
 	 *
 	 * Follows the legacy mixed-type fallback logic:
 	 * - Strip HTML tags (prevents XSS)
-	 * - Apply sanitize_text_field if no tags were present
+	 * - Apply text sanitization (percent escapes kept) if no tags were present
 	 *
 	 * This preserves {{token}} patterns while removing dangerous content.
 	 *
@@ -303,9 +305,29 @@ class Field_Sanitizer {
 		// If stripping tags resulted in same string, apply text sanitization.
 		// This matches the legacy mixed-type fallback behavior.
 		if ( $stripped === $value ) {
-			return sanitize_text_field( $value );
+			return $this->text()->single_line( $value );
 		}
 
 		return $stripped;
+	}
+
+	/**
+	 * Cleans text values; created on first use.
+	 *
+	 * @var Text_Value_Sanitizer|null
+	 */
+	private ?Text_Value_Sanitizer $text_sanitizer = null;
+
+	/**
+	 * The text cleaner that keeps percent escapes.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @return Text_Value_Sanitizer
+	 */
+	private function text(): Text_Value_Sanitizer {
+		$this->text_sanitizer = $this->text_sanitizer ?? new Text_Value_Sanitizer();
+
+		return $this->text_sanitizer;
 	}
 }

@@ -200,9 +200,9 @@ if ( ! class_exists( 'Automator_Deactivation_Survey' ) ) {
 						// Survey radio option selected.
 						$form.on('change', 'input[type=radio]', function (event) {
 							event.preventDefault();
-							$form.find('input[type=text], .error').hide();
+							$form.find('input[type=text], .error, .ua-deactivate-survey-option-help').hide();
 							$form.find('.ua-deactivate-survey-option').removeClass('selected');
-							$(this).closest('.ua-deactivate-survey-option').addClass('selected').find('input[type=text]').show();
+							$(this).closest('.ua-deactivate-survey-option').addClass('selected').find('input[type=text], .ua-deactivate-survey-option-help').show();
 						});
 						// Survey Skip & Deactivate.
 						$form.on('click', '.ua-deactivate-survey-deactivate', function (event) {
@@ -328,6 +328,11 @@ if ( ! class_exists( 'Automator_Deactivation_Survey' ) ) {
 					margin: 10px 0 0 30px;
 				}
 
+				.ua-deactivate-survey-option-help {
+					display: none;
+					margin: 10px 0 0 30px;
+				}
+
 				.ua-deactivate-survey-footer {
 					margin-top: 18px;
 				}
@@ -411,6 +416,18 @@ if ( ! class_exists( 'Automator_Deactivation_Survey' ) ) {
 					'details' => esc_html__( 'Provide details', 'uncanny-automator' ),
 				),
 			);
+
+			// The two reasons a question in the forum can still solve.
+			if ( \Uncanny_Automator\Community_Support::is_offered() ) {
+				$help = sprintf(
+					/* translators: %s: Link to the support forum */
+					esc_html_x( 'We can help with that. %s before you go.', 'Deactivation survey', 'uncanny-automator' ),
+					\Uncanny_Automator\Community_Support::link( esc_html_x( 'Ask in the support forum', 'Deactivation survey', 'uncanny-automator' ) )
+				);
+
+				$options[6]['help'] = $help;
+				$options[4]['help'] = $help;
+			}
 			?>
 			<div class="ua-deactivate-survey-modal" id="ua-deactivate-survey-<?php echo $this->plugin; // phpcs:ignore ?>">
 				<div class="ua-deactivate-survey-wrap">
@@ -435,6 +452,9 @@ if ( ! class_exists( 'Automator_Deactivation_Survey' ) ) {
 									<?php if ( ! empty( $option['details'] ) ) : ?>
 										<input class="ua-deactivate-survey-option-details" type="text"
 											   placeholder="<?php echo $option['details']; // phpcs:ignore ?>"/>
+									<?php endif; ?>
+									<?php if ( ! empty( $option['help'] ) ) : ?>
+										<p class="ua-deactivate-survey-option-help"><?php echo wp_kses_post( $option['help'] ); ?></p>
 									<?php endif; ?>
 								</div>
 							<?php endforeach; ?>

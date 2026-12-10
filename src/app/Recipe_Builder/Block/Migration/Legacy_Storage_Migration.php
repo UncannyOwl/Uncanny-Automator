@@ -15,7 +15,9 @@ use Uncanny_Automator\Utilities;
  * vintage is bumped only after both migrators complete, so a failed pass retries next time.
  * Each pass first deletes the blocks an interrupted one left unfinished, so a request that ended
  * in the middle of a create leaves no block the tree cannot read.
- * Loops are the init-time bulk fold's job and are not touched here.
+ * The recipe's 7.x loops are folded first, vintage or not, while the site-wide loop fold has not completed:
+ * that pass runs on `init`, and a read in another request can come before it reaches the recipe. A loop
+ * that cannot be folded does not fail the pass here: the recipe reads without it until the site-wide fold folds it.
  */
 class Legacy_Storage_Migration {
 
@@ -69,6 +71,13 @@ class Legacy_Storage_Migration {
 	private Block_Store $block_store;
 
 	/**
+	 * Folds the recipe's 7.x loops while the site-wide loop fold has not completed.
+	 *
+	 * @var Loop_Fold_Bulk_Migration
+	 */
+	private Loop_Fold_Bulk_Migration $loop_fold;
+
+	/**
 	 * Wire the migration to its stores and migrators.
 	 *
 	 * @param Recipe_Store|null                    $recipe_store        Recipe store; defaults to the shared one.
@@ -76,19 +85,22 @@ class Legacy_Storage_Migration {
 	 * @param Action_Conditions_Meta_Migrator|null $conditions_migrator Conditions migrator; defaults to a fresh one.
 	 * @param Delay_Schedule_Meta_Migrator|null    $delay_migrator      Delay migrator; defaults to a fresh one.
 	 * @param Block_Store|null                     $block_store         Block store; defaults to the shared one.
+	 * @param Loop_Fold_Bulk_Migration|null        $loop_fold           Loop fold; defaults to a fresh one.
 	 */
 	public function __construct(
 		?Recipe_Store $recipe_store = null,
 		?Execution_Log_Store $log_store = null,
 		?Action_Conditions_Meta_Migrator $conditions_migrator = null,
 		?Delay_Schedule_Meta_Migrator $delay_migrator = null,
-		?Block_Store $block_store = null
+		?Block_Store $block_store = null,
+		?Loop_Fold_Bulk_Migration $loop_fold = null
 	) {
 		$this->recipe_store        = $recipe_store ?? Database::get_recipe_store();
 		$this->log_store           = $log_store ?? Database::get_execution_log_store();
 		$this->conditions_migrator = $conditions_migrator ?? new Action_Conditions_Meta_Migrator( Database::get_block_store(), Database::get_block_modifier_store() );
 		$this->delay_migrator      = $delay_migrator ?? new Delay_Schedule_Meta_Migrator( Database::get_block_store() );
 		$this->block_store         = $block_store ?? Database::get_block_store();
+		$this->loop_fold           = $loop_fold ?? new Loop_Fold_Bulk_Migration();
 	}
 
 	/**
@@ -103,6 +115,9 @@ class Legacy_Storage_Migration {
 		if ( $recipe_id <= 0 || null === $this->recipe_store->get_wp_post( $recipe_id ) ) {
 			return;
 		}
+
+		// Not gated on the vintage: a recipe stamped 8.x can still hold 7.x loops when it is read before the site-wide fold reached it.
+		$this->loop_fold->fold_recipe( $recipe_id );
 
 		if ( $this->at_block_vintage( $this->recipe_store->get_version( $recipe_id ) ) ) {
 			return;

@@ -46,6 +46,9 @@ class UNCANNYCEUS_EARNS_NUMBERS_MORE_THAN extends Trigger {
 		$this->set_readable_sentence( sprintf( esc_html_x( 'A user earns {{a number of}} or more %1$s', 'Uncanny CEUs', 'uncanny-automator' ), $credit_designation_label_plural ) );
 
 		$this->set_plugin_details( self::award_hook_plugin_details() );
+
+		// Uncanny CEUs 5.3 registers its own triggers, for every credit type.
+		$this->set_is_deprecated( true );
 	}
 
 	/**
@@ -80,10 +83,18 @@ class UNCANNYCEUS_EARNS_NUMBERS_MORE_THAN extends Trigger {
 			return false;
 		}
 
+		$user_id         = $this->item_helpers->get_award_user_id( $hook_args[0] ?? null );
 		$numbers_entered = (float) $trigger['meta'][ $this->get_trigger_meta() ];
 		$ceu_value       = (float) ( $hook_args[6] ?? 0 );
 
-		return $ceu_value >= $numbers_entered;
+		if ( 0 === $user_id || $ceu_value < $numbers_entered ) {
+			return false;
+		}
+
+		// The run belongs to the user who earned the credits, not to whoever recorded them.
+		$this->set_user_id( $user_id );
+
+		return true;
 	}
 
 	/**

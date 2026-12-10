@@ -212,6 +212,40 @@ return array (
       ),
     ),
   ),
+  'BACKWPUP_JOB_COMPLETED' => 
+  array (
+    'code' => 'BACKWPUP_JOB_COMPLETED',
+    'class' => 'Uncanny_Automator\\Integrations\\Backwpup\\Backwpup_Job_Completed',
+    'integration' => 'BACKWPUP',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'BACKWPUP_JOB',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_backwpup_job_ended',
+        1 => 10,
+        2 => 3,
+      ),
+    ),
+  ),
+  'BACKWPUP_JOB_FAILED' => 
+  array (
+    'code' => 'BACKWPUP_JOB_FAILED',
+    'class' => 'Uncanny_Automator\\Integrations\\Backwpup\\Backwpup_Job_Failed',
+    'integration' => 'BACKWPUP',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'BACKWPUP_JOB',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_backwpup_job_ended',
+        1 => 10,
+        2 => 3,
+      ),
+    ),
+  ),
   'BB_CONTACT_FORM_SUBMITTED' => 
   array (
     'code' => 'BB_CONTACT_FORM_SUBMITTED',
@@ -243,6 +277,108 @@ return array (
         0 => 'fl_builder_subscribe_form_submission_complete',
         1 => 10,
         2 => 6,
+      ),
+    ),
+  ),
+  'BIT_FORM_FORM_SUBMITTED' => 
+  array (
+    'code' => 'BIT_FORM_FORM_SUBMITTED',
+    'class' => 'Uncanny_Automator\\Integrations\\Bit_Form\\Bit_Form_Form_Submitted',
+    'integration' => 'BIT_FORM',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'BIT_FORM_FORM',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_bit_form_entry_created',
+        1 => 10,
+        2 => 4,
+      ),
+    ),
+  ),
+  'BIT_FORM_USER_SUBMITS_FORM' => 
+  array (
+    'code' => 'BIT_FORM_USER_SUBMITS_FORM',
+    'class' => 'Uncanny_Automator\\Integrations\\Bit_Form\\Bit_Form_User_Submits_Form',
+    'integration' => 'BIT_FORM',
+    'trigger_type' => 'user',
+    'trigger_meta' => 'BIT_FORM_USER_FORM',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_bit_form_entry_created',
+        1 => 10,
+        2 => 4,
+      ),
+    ),
+  ),
+  'BUSINESS_DIRECTORY_LISTING_EDITED' => 
+  array (
+    'code' => 'BUSINESS_DIRECTORY_LISTING_EDITED',
+    'class' => 'Uncanny_Automator\\Integrations\\Business_Directory_Plugin\\Business_Directory_Listing_Edited',
+    'integration' => 'BUSINESS_DIRECTORY',
+    'trigger_type' => 'user',
+    'trigger_meta' => 'BD_LISTING',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpbdp_edit_listing',
+        1 => 10,
+        2 => 1,
+      ),
+    ),
+  ),
+  'BUSINESS_DIRECTORY_LISTING_STATUS_CHANGED' => 
+  array (
+    'code' => 'BUSINESS_DIRECTORY_LISTING_STATUS_CHANGED',
+    'class' => 'Uncanny_Automator\\Integrations\\Business_Directory_Plugin\\Business_Directory_Listing_Status_Changed',
+    'integration' => 'BUSINESS_DIRECTORY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'BD_LISTING_STATUS',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpbdp_listing_status_change',
+        1 => 10,
+        2 => 3,
+      ),
+    ),
+  ),
+  'BUSINESS_DIRECTORY_LISTING_SUBMITTED' => 
+  array (
+    'code' => 'BUSINESS_DIRECTORY_LISTING_SUBMITTED',
+    'class' => 'Uncanny_Automator\\Integrations\\Business_Directory_Plugin\\Business_Directory_Listing_Submitted',
+    'integration' => 'BUSINESS_DIRECTORY',
+    'trigger_type' => 'user',
+    'trigger_meta' => 'BD_CATEGORY',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpbdp_add_listing',
+        1 => 10,
+        2 => 1,
+      ),
+    ),
+  ),
+  'BUSINESS_DIRECTORY_PAYMENT_COMPLETED' => 
+  array (
+    'code' => 'BUSINESS_DIRECTORY_PAYMENT_COMPLETED',
+    'class' => 'Uncanny_Automator\\Integrations\\Business_Directory_Plugin\\Business_Directory_Payment_Completed',
+    'integration' => 'BUSINESS_DIRECTORY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'BD_PAYMENT',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpbdp_payment_completed',
+        1 => 10,
+        2 => 1,
       ),
     ),
   ),
@@ -1012,6 +1148,24 @@ return array (
       ),
     ),
   ),
+  'FLUENT_SMTP_EMAIL_FAILED' => 
+  array (
+    'code' => 'FLUENT_SMTP_EMAIL_FAILED',
+    'class' => 'Uncanny_Automator\\Integrations\\Fluent_Smtp\\Fluent_Smtp_Email_Failed',
+    'integration' => 'FLUENT_SMTP',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'FLUENT_SMTP_EMAIL',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_fluent_smtp_email_failed',
+        1 => 10,
+        2 => 7,
+      ),
+    ),
+    'dispatcher' => 'Uncanny_Automator\\Integrations\\Fluent_Smtp\\Fluent_Smtp_Email_Failed_Dispatcher',
+  ),
   'ANONFISUBMITFORM' => 
   array (
     'code' => 'ANONFISUBMITFORM',
@@ -1043,6 +1197,57 @@ return array (
         0 => 'frm_after_create_entry',
         1 => 10,
         2 => 2,
+      ),
+    ),
+  ),
+  'GEODIRECTORY_REVIEW_SUBMITTED' => 
+  array (
+    'code' => 'GEODIRECTORY_REVIEW_SUBMITTED',
+    'class' => 'Uncanny_Automator\\Integrations\\Geodirectory\\Geodirectory_Review_Submitted',
+    'integration' => 'GEODIRECTORY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'GD_LISTING',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_geodirectory_review_submitted',
+        1 => 10,
+        2 => 4,
+      ),
+    ),
+  ),
+  'GEODIRECTORY_USER_PUBLISHES_LISTING' => 
+  array (
+    'code' => 'GEODIRECTORY_USER_PUBLISHES_LISTING',
+    'class' => 'Uncanny_Automator\\Integrations\\Geodirectory\\Geodirectory_User_Publishes_Listing',
+    'integration' => 'GEODIRECTORY',
+    'trigger_type' => 'user',
+    'trigger_meta' => 'GD_LISTING',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'geodir_post_published',
+        1 => 10,
+        2 => 2,
+      ),
+    ),
+  ),
+  'GEODIRECTORY_USER_SUBMITS_REVIEW' => 
+  array (
+    'code' => 'GEODIRECTORY_USER_SUBMITS_REVIEW',
+    'class' => 'Uncanny_Automator\\Integrations\\Geodirectory\\Geodirectory_User_Submits_Review',
+    'integration' => 'GEODIRECTORY',
+    'trigger_type' => 'user',
+    'trigger_meta' => 'GD_LISTING',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_geodirectory_review_submitted',
+        1 => 10,
+        2 => 4,
       ),
     ),
   ),
@@ -1681,6 +1886,40 @@ return array (
         0 => 'masteriyo_create_quiz_attempt',
         1 => 10,
         2 => 2,
+      ),
+    ),
+  ),
+  'METFORM_FORM_SUBMITTED' => 
+  array (
+    'code' => 'METFORM_FORM_SUBMITTED',
+    'class' => 'Uncanny_Automator\\Integrations\\Metform\\Metform_Form_Submitted',
+    'integration' => 'METFORM',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'METFORM_FORM',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'metform_after_store_form_data',
+        1 => 10,
+        2 => 4,
+      ),
+    ),
+  ),
+  'METFORM_USER_SUBMITS_FORM' => 
+  array (
+    'code' => 'METFORM_USER_SUBMITS_FORM',
+    'class' => 'Uncanny_Automator\\Integrations\\Metform\\Metform_User_Submits_Form',
+    'integration' => 'METFORM',
+    'trigger_type' => 'user',
+    'trigger_meta' => 'METFORM_FORM',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'metform_after_store_form_data',
+        1 => 10,
+        2 => 4,
       ),
     ),
   ),
@@ -2363,6 +2602,144 @@ return array (
         2 => 3,
       ),
     ),
+  ),
+  'SUPPORTCANDY_REPLY_POSTED' => 
+  array (
+    'code' => 'SUPPORTCANDY_REPLY_POSTED',
+    'class' => 'Uncanny_Automator\\Integrations\\Supportcandy\\Supportcandy_Reply_Posted',
+    'integration' => 'SUPPORTCANDY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'WPSC_REPLY',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpsc_post_reply',
+        1 => 10,
+        2 => 1,
+      ),
+    ),
+  ),
+  'SUPPORTCANDY_TICKET_ASSIGNED' => 
+  array (
+    'code' => 'SUPPORTCANDY_TICKET_ASSIGNED',
+    'class' => 'Uncanny_Automator\\Integrations\\Supportcandy\\Supportcandy_Ticket_Assigned',
+    'integration' => 'SUPPORTCANDY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'WPSC_AGENT',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpsc_change_assignee',
+        1 => 10,
+        2 => 4,
+      ),
+    ),
+  ),
+  'SUPPORTCANDY_TICKET_CREATED' => 
+  array (
+    'code' => 'SUPPORTCANDY_TICKET_CREATED',
+    'class' => 'Uncanny_Automator\\Integrations\\Supportcandy\\Supportcandy_Ticket_Created',
+    'integration' => 'SUPPORTCANDY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'WPSC_TICKET_CREATED',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpsc_create_new_ticket',
+        1 => 10,
+        2 => 1,
+      ),
+    ),
+  ),
+  'SUPPORTCANDY_TICKET_PRIORITY_CHANGED' => 
+  array (
+    'code' => 'SUPPORTCANDY_TICKET_PRIORITY_CHANGED',
+    'class' => 'Uncanny_Automator\\Integrations\\Supportcandy\\Supportcandy_Ticket_Priority_Changed',
+    'integration' => 'SUPPORTCANDY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'WPSC_PRIORITY',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpsc_change_ticket_priority',
+        1 => 10,
+        2 => 4,
+      ),
+    ),
+  ),
+  'SUPPORTCANDY_TICKET_STATUS_CHANGED' => 
+  array (
+    'code' => 'SUPPORTCANDY_TICKET_STATUS_CHANGED',
+    'class' => 'Uncanny_Automator\\Integrations\\Supportcandy\\Supportcandy_Ticket_Status_Changed',
+    'integration' => 'SUPPORTCANDY',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'WPSC_STATUS',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'wpsc_change_ticket_status',
+        1 => 10,
+        2 => 4,
+      ),
+    ),
+  ),
+  'SUREMAIL_EMAIL_BLOCKED' => 
+  array (
+    'code' => 'SUREMAIL_EMAIL_BLOCKED',
+    'class' => 'Uncanny_Automator\\Integrations\\Suremail\\Suremail_Email_Blocked',
+    'integration' => 'SUREMAIL',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'SUREMAIL_EMAIL',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'suremails_mail_blocked',
+        1 => 10,
+        2 => 1,
+      ),
+    ),
+  ),
+  'SUREMAIL_EMAIL_FAILED' => 
+  array (
+    'code' => 'SUREMAIL_EMAIL_FAILED',
+    'class' => 'Uncanny_Automator\\Integrations\\Suremail\\Suremail_Email_Failed',
+    'integration' => 'SUREMAIL',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'SUREMAIL_EMAIL',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_suremail_email_failed',
+        1 => 10,
+        2 => 3,
+      ),
+    ),
+    'dispatcher' => 'Uncanny_Automator\\Integrations\\Suremail\\Suremail_Email_Dispatcher',
+  ),
+  'SUREMAIL_EMAIL_SENT' => 
+  array (
+    'code' => 'SUREMAIL_EMAIL_SENT',
+    'class' => 'Uncanny_Automator\\Integrations\\Suremail\\Suremail_Email_Sent',
+    'integration' => 'SUREMAIL',
+    'trigger_type' => 'anonymous',
+    'trigger_meta' => 'SUREMAIL_EMAIL',
+    'hooks' => 
+    array (
+      0 => 
+      array (
+        0 => 'automator_suremail_email_sent',
+        1 => 10,
+        2 => 2,
+      ),
+    ),
+    'dispatcher' => 'Uncanny_Automator\\Integrations\\Suremail\\Suremail_Email_Dispatcher',
   ),
   'ET_ATTENDEE_CHECKED_IN' => 
   array (

@@ -366,42 +366,6 @@ class Facebook_Lead_Ads_Api_Caller extends Api_Caller {
 		}
 	}
 
-	/**
-	 * Verify the webhook connection with the API server.
-	 *
-	 * @param string $url The URL to verify.
-	 *
-	 * @return array|WP_Error
-	 */
-	public function verify_connection( $url ) {
-		if ( empty( $url ) || ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
-			return new WP_Error(
-				'invalid_url',
-				esc_html_x( 'The provided URL is invalid.', 'Facebook Lead Ads', 'uncanny-automator' )
-			);
-		}
-
-		$body = array(
-			'site_url' => $url,
-			'action'   => 'verify_connection',
-			'nonce'    => wp_create_nonce( 'wp_rest' ),
-		);
-
-		// Add basic auth if configured.
-		$basic_auth = $this->get_basic_auth_credentials();
-		if ( $basic_auth ) {
-			$body = array_merge( $body, $basic_auth );
-		}
-
-		try {
-			$result = $this->send_request( $body );
-		} catch ( Exception $e ) {
-			return new WP_Error( 'connection_error', $e->getMessage() );
-		}
-
-		return $result;
-	}
-
 	////////////////////////////////////////////////////////////
 	// Credential helpers
 	////////////////////////////////////////////////////////////

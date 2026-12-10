@@ -7,6 +7,7 @@
  * @package Uncanny_Automator
  */
 
+use Uncanny_Automator\Community_Support;
 use Uncanny_Automator\Setup_Wizard;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -88,4 +89,7 @@ $hosted_address = $this->get_hosted_app_address();
 	</a>
 	<a href="<?php echo esc_url( $this->get_screen_uri( Setup_Wizard::SCREEN_CHOOSE ) ); ?>"><?php echo esc_html_x( 'Choose a different AI', 'Setup wizard waiting link', 'uncanny-automator' ); ?></a>
 	<a href="<?php echo esc_url( Setup_Wizard::KNOWLEDGE_BASE_URL ); ?>" target="_blank" rel="noopener"><?php echo esc_html_x( 'Having trouble connecting?', 'Setup wizard waiting link', 'uncanny-automator' ); ?></a>
+	<?php if ( Community_Support::is_offered() ) : ?>
+		<?php echo wp_kses_post( Community_Support::link( esc_html_x( 'Ask in the support forum', 'Setup wizard waiting link', 'uncanny-automator' ) ) ); ?>
+	<?php endif; ?>
 </div>

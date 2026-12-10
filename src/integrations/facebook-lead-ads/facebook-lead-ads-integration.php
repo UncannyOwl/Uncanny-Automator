@@ -109,10 +109,11 @@ class Facebook_Lead_Ads_Integration extends App_Integration {
 		// Moves each connected page to signed lead delivery, owed until done.
 		$this->dependencies->page_adoption->register();
 
-		// Turns each signed lead the platform delivers into the trigger's hook.
-		// Attached whether or not the integration is connected, as the inbox
-		// may drain a lead delivered before a disconnect.
-		( new Facebook_Lead_Ads_Event_Fanout( $this->dependencies->lead_dedup, $this->dependencies->page_adoption ) )->register();
+		// Turns each signed lead the platform delivers into the trigger's hook,
+		// when it was made for the connection this site holds for the page.
+		// Attached whether or not the integration is connected, so the inbox
+		// finds its listener on any request.
+		( new Facebook_Lead_Ads_Event_Fanout( $this->dependencies->lead_dedup, $this->dependencies->page_adoption, $this->dependencies->page_connections ) )->register();
 
 		// Removes expired lead claims daily.
 		$this->dependencies->lead_dedup->register();
@@ -127,13 +128,5 @@ class Facebook_Lead_Ads_Integration extends App_Integration {
 		add_action( 'automator_event_trigger_created', array( $this->helpers, 'cache_form_fields' ) );
 		add_action( 'automator_event_trigger_fields_changed', array( $this->helpers, 'cache_form_fields' ) );
 		add_action( 'automator_event_trigger_status_changed', array( $this->helpers, 'cache_form_fields' ) );
-
-		// Register legacy endpoints.
-		add_action(
-			'rest_api_init',
-			array( $this->dependencies->webhooks, 'register_legacy_endpoints' ),
-			10,
-			0
-		);
 	}
 }

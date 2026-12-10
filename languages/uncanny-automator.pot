@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: Uncanny Automator 8.1.2\n"
+"Project-Id-Version: Uncanny Automator 8.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/uncanny-automator\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-04T05:22:02+00:00\n"
+"POT-Creation-Date: 2026-12-10T21:21:06+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: uncanny-automator\n"
@@ -150,8 +150,8 @@ msgid "Date"
 msgstr ""
 
 #: src/assets/build/main.js:1
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:164
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:189
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:167
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:192
 msgid "Time"
 msgstr ""
 
@@ -174,6 +174,26 @@ msgstr ""
 #: src/core/lib/helpers/class-automator-recipe-helpers-field.php:187
 #: src/core/lib/webhooks/class-automator-send-webhook-fields.php:256
 msgid "Text"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Ask in the support forum (opens in a new tab)"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Ask in the support forum"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Need help?"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Ask your question in the Uncanny Automator support forum on WordPress.org and our team will answer it there."
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Open the support forum"
 msgstr ""
 
 #: src/assets/build/main.js:1
@@ -381,6 +401,10 @@ msgstr ""
 
 #: src/assets/build/main.js:1
 msgid "Hmm, we couldn't find anything"
+msgstr ""
+
+#: src/assets/build/main.js:1
+msgid "Have a question?"
 msgstr ""
 
 #: src/assets/build/main.js:1
@@ -836,6 +860,10 @@ msgid "Manage and automate this site with ChatGPT, Claude, Gemini or any AI. Unc
 msgstr ""
 
 #: src/assets/build/main.js:1
+msgid "Need help? Ask in the support forum (opens in a new tab)"
+msgstr ""
+
+#: src/assets/build/main.js:1
 msgid "Connected AI"
 msgstr ""
 
@@ -1143,8 +1171,8 @@ msgid "AI"
 msgstr ""
 
 #: src/assets/build/main.js:1
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:166
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:200
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:169
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:203
 msgid "Result"
 msgstr ""
 
@@ -1191,8 +1219,8 @@ msgid "Your app events couldn't be loaded."
 msgstr ""
 
 #: src/assets/build/main.js:1
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:165
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:197
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:168
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:200
 #: src/integrations/fluent-booking/actions/fluent-booking-new-booking.php:47
 #: src/integrations/modern-events-calendar/helpers/mec-helpers.php:190
 #: src/integrations/the-events-calendar/helpers/the-events-calendar-helpers.php:149
@@ -1565,8 +1593,8 @@ msgstr ""
 #: src/core/admin/admin-logs/wp-list-table/class-logs-list-table.php:543
 #: src/core/admin/admin-logs/wp-list-table/class-logs-list-table.php:675
 #: src/core/admin/admin-logs/wp-list-table/class-logs-list-table.php:862
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:168
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:206
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:171
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:209
 msgid "Details"
 msgstr ""
 
@@ -4349,6 +4377,10 @@ msgid "Returned values"
 msgstr ""
 
 #: src/assets/build/main.js:1
+msgid "Need help with this step?"
+msgstr ""
+
+#: src/assets/build/main.js:1
 msgid "Summary"
 msgstr ""
 
@@ -4835,27 +4867,27 @@ msgctxt "Condition validation error"
 msgid "Condition code is required"
 msgstr ""
 
-#: src/app/functions/loop.php:44
+#: src/app/functions/loop.php:45
 msgctxt "Loop helper error"
 msgid "Valid recipe ID is required."
 msgstr ""
 
-#: src/app/functions/loop.php:51
+#: src/app/functions/loop.php:52
 msgctxt "Loop helper error"
 msgid "Loop iteration type is required."
 msgstr ""
 
-#: src/app/functions/loop.php:60
+#: src/app/functions/loop.php:61
 msgctxt "Loop helper error"
 msgid "Failed to create loop."
 msgstr ""
 
-#: src/app/functions/loop.php:84
+#: src/app/functions/loop.php:85
 msgctxt "Loop helper error"
 msgid "Valid loop ID is required."
 msgstr ""
 
-#: src/app/functions/loop.php:93
+#: src/app/functions/loop.php:94
 msgctxt "Loop helper error"
 msgid "Failed to retrieve loop filters."
 msgstr ""
@@ -5914,23 +5946,23 @@ msgctxt "RAG service error"
 msgid "Unable to authenticate the RAG request."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:450
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:498
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:542
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:590
 msgctxt "Template library"
 msgid "The template library feed could not be fetched."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:467
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:559
 msgctxt "Template library"
 msgid "The template library feed returned invalid data."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:492
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:584
 msgctxt "Template library"
 msgid "Template not found."
 msgstr ""
 
-#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:506
+#: src/app/Infrastructure/Template_Library/Template_Library_Client.php:598
 #: src/app/Recipe_Builder/Recipe/Template_Library/Template_Preview_Service.php:179
 msgctxt "Template library"
 msgid "The template export returned invalid data."
@@ -7027,25 +7059,41 @@ msgctxt "App connections"
 msgid "%s account"
 msgstr ""
 
-#: src/app/Presentation/Admin/Load_Errors_Notice.php:100
+#: src/app/Presentation/Admin/Load_Errors_Notice.php:103
+msgid "Show public error summary"
+msgstr ""
+
+#: src/app/Presentation/Admin/Load_Errors_Notice.php:104
+msgid "Show error details"
+msgstr ""
+
+#: src/app/Presentation/Admin/Load_Errors_Notice.php:109
 msgctxt "Admin notice"
 msgid "Some integration components failed to load"
 msgstr ""
 
 #. translators: %d: Number of integration errors
-#: src/app/Presentation/Admin/Load_Errors_Notice.php:104
+#: src/app/Presentation/Admin/Load_Errors_Notice.php:113
 #, php-format
 msgid "%d integration component failed to load and was skipped. The rest of the site keeps working."
 msgid_plural "%d integration components failed to load and were skipped. The rest of the site keeps working."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/app/Presentation/Admin/Load_Errors_Notice.php:108
+#: src/app/Presentation/Admin/Load_Errors_Notice.php:130
 msgid "If this issue persists, copy the error report below and send it to Automator support."
 msgstr ""
 
-#: src/app/Presentation/Admin/Load_Errors_Notice.php:109
-msgid "Show error details"
+#. translators: %s: Link to the support forum
+#: src/app/Presentation/Admin/Load_Errors_Notice.php:135
+#, php-format
+msgctxt "Admin notice"
+msgid "If this issue persists, copy the public error summary below and post it in the %s."
+msgstr ""
+
+#: src/app/Presentation/Admin/Load_Errors_Notice.php:136
+msgctxt "Admin notice"
+msgid "support forum"
 msgstr ""
 
 #: src/app/Presentation/Admin/Log_Size_Notice.php:95
@@ -9379,7 +9427,7 @@ msgctxt "Recipe throttle setting label"
 msgid "Throttle scope"
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Template_Library/Template_Feed_Service.php:136
+#: src/app/Recipe_Builder/Recipe/Template_Library/Template_Feed_Service.php:178
 msgctxt "Template library"
 msgid "All templates"
 msgstr ""
@@ -9502,29 +9550,29 @@ msgctxt "Recipe node kind"
 msgid "item"
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:146
+#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:169
 msgctxt "Token"
 msgid "May be empty"
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:342
+#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:365
 msgctxt "Token"
 msgid "Field value"
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:395
+#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:418
 #: src/core/services/recipe/structure/triggers/trigger/tokens.php:200
 msgctxt "Trigger"
 msgid "Trigger ID"
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:396
+#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:419
 #: src/core/services/recipe/structure/triggers/trigger/tokens.php:205
 msgctxt "Trigger"
 msgid "Trigger title"
 msgstr ""
 
-#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:397
+#: src/app/Recipe_Builder/Recipe/Wire_Serializer/Recipe_Entity_Token_Resolver.php:420
 #: src/core/services/recipe/structure/triggers/trigger/tokens.php:210
 msgctxt "Trigger"
 msgid "Trigger completion date"
@@ -10359,215 +10407,225 @@ msgctxt "Site license plan"
 msgid "Pro"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:620
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:641
 msgctxt "MCP consent capability"
 msgid "Read site content, activity logs and Automator recipes."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:621
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:642
 msgctxt "MCP consent capability"
 msgid "Read code and files through the tools you allow."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:622
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:643
 msgctxt "MCP consent capability"
 msgid "Read database tables and records, including Uncanny Automator records and logs, which can contain personal data."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:623
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:644
 msgctxt "MCP consent capability"
 msgid "Find the tools, plugins and Automator actions available on this site."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:628
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:649
 msgctxt "MCP consent capability"
 msgid "Read information through supported WordPress REST API routes and enabled WordPress abilities provided by WordPress and other plugins."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:632
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:653
 msgctxt "MCP consent capability"
 msgid "Create, change and delete Automator recipes, and run actions such as publishing posts or sending emails."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:633
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:654
 msgctxt "MCP consent capability"
 msgid "Use WordPress management tools to install and update plugins and themes, activate or deactivate plugins, switch themes, moderate comments and handle settings, translations, maintenance and routine upkeep."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:634
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:655
 msgctxt "MCP consent capability"
 msgid "Make changes through supported WordPress REST API routes and enabled WordPress abilities, within your WordPress permissions."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:638
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:659
 msgctxt "MCP consent capability"
 msgid "Read and change posts, pages, media and Page Builder designs with your WordPress account permissions."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:639
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:660
 msgctxt "MCP consent capability"
 msgid "Read this site's shared conversations and files from Uncanny Agent, and save private copies in your Uncanny Automator account. The copies stay in your account after you disconnect this site."
 msgstr ""
 
 #. translators: %d: Number of days this connection can renew access.
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:645
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:666
 #, php-format
 msgctxt "MCP consent capability"
 msgid "Renew access for up to %d days without signing in again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:670
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:704
 msgid "You did not give this app access. You can close this page or return to the app to try again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:671
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:705
 msgctxt "MCP OAuth dialog"
 msgid "App not connected"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:685
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:719
 msgid "WordPress could not find an Automator license for this site. Connect to automatorplugin.com to set up its free license."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:686
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:720
 msgid "Once that’s done, you’ll return here to review and approve the connection."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:689
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:723
 msgid "After setup, return to the Uncanny Automator web app where you started this connection and connect this site again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:692
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:726
 msgctxt "MCP OAuth dialog"
 msgid "Set up this site’s Automator license"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:696
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:730
 msgctxt "MCP OAuth dialog"
 msgid "Connect to automatorplugin.com"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:696
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:730
 msgctxt "MCP OAuth dialog"
 msgid "Open License settings"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:697
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:731
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:49
 msgctxt "MCP OAuth dialog"
 msgid "Connecting Uncanny Automator MCP to WordPress"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:716
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:750
 msgctxt "MCP OAuth access denied explanation"
 msgid "This WordPress account cannot approve app connections. Sign in with an administrator account to continue."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:718
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:752
 msgctxt "MCP OAuth access denied heading"
 msgid "An administrator must approve this connection"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:722
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:756
 msgctxt "MCP OAuth access denied link"
 msgid "Sign in as a WordPress administrator"
 msgstr ""
 
 #. translators: %s Support reference, for example UA-MCP-313.
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:746
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:780
 #, php-format
 msgctxt "MCP OAuth error page reference"
 msgid "Reference: %s"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:748
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:782
 msgctxt "MCP OAuth error page title"
 msgid "The app could not connect"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:775
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:809
 #: src/app/Transports/Model_Context_Protocol/OAuth/views/consent.php:50
 msgctxt "MCP OAuth dialog"
 msgid "Connecting an app to WordPress"
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:811
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:845
 msgctxt "MCP OAuth error page next step"
 msgid "Go back to the app and select Connect again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:816
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:850
 msgctxt "MCP OAuth error page"
 msgid "Apps cannot connect to this site right now."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:818
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:852
 msgctxt "MCP OAuth error page next step"
 msgid "After a site administrator fixes this, go back to the app and select Connect again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:823
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:857
 msgctxt "MCP OAuth error page"
 msgid "This site received too many connection attempts in the last minute."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:825
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:859
 msgctxt "MCP OAuth error page next step"
 msgid "Wait a minute, then go back to the app and select Connect again."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:829
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:863
 msgctxt "MCP OAuth error page"
 msgid "This site could not save a security check."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:831
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:865
 msgctxt "MCP OAuth error page next step"
 msgid "Try again. If the problem continues, ask your web host to check WordPress database and object-cache storage."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:834
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:869
+msgctxt "MCP OAuth error page"
+msgid "This site cannot keep AI apps connected yet."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:871
+msgctxt "MCP OAuth error page next step"
+msgid "Ask your web host or developer to add a strong AUTOMATOR_MCP_INTERNAL_TOKEN_KEY to wp-config.php, or to replace its placeholder security keys with unique ones. Then go back to the app and select Connect again."
+msgstr ""
+
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:874
 msgctxt "MCP OAuth error page"
 msgid "This approval page expired or was opened by a different account. Approval pages work for 10 minutes."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:836
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:876
 msgctxt "MCP OAuth error page"
 msgid "This approval was already submitted."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:839
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:879
 msgctxt "MCP OAuth error page"
 msgid "This site does not recognize the app that sent you here."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:842
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:882
 msgctxt "MCP OAuth error page"
 msgid "The app’s return address does not match its registration on this site."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:844
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:861
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:884
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:901
 msgctxt "MCP OAuth error page"
 msgid "This app’s registration was disconnected on this site."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:846
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:886
 msgctxt "MCP OAuth error page"
 msgid "This app’s registration expired before the approval was saved."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:849
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:889
 msgctxt "MCP OAuth error page"
 msgid "This site was busy with another request for this app."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:864
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:904
 msgctxt "MCP OAuth error page"
 msgid "This app’s registration is not on this site."
 msgstr ""
 
-#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:867
+#: src/app/Transports/Model_Context_Protocol/OAuth/Server/OAuth_Authorization_Controller.php:907
 msgctxt "MCP OAuth error page"
 msgid "This site could not download the app’s public description from the app’s address. Check that this site can make outbound HTTPS requests."
 msgstr ""
@@ -11392,57 +11450,62 @@ msgstr ""
 msgid "Improve Automator"
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:58
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:61
+msgctxt "License tab link to the support forum"
+msgid "Ask in the support forum"
+msgstr ""
+
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:76
 #: src/core/views/admin-settings/tab/general/license.php:25
 msgid "License"
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:234
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:252
 msgctxt "license activation error"
 msgid "The license key could not be activated. Please check that your license key is valid and try again."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:235
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:253
 msgctxt "download error"
 msgid "Unable to download the Pro plugin. Please try again or contact support if the issue persists."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:236
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:254
 msgctxt "installation error"
 msgid "The Pro plugin could not be installed. Please check your file permissions and try again."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:237
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:255
 msgctxt "activation error"
 msgid "The Pro plugin was installed but could not be activated. Please go to the Plugins page to activate it manually."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:238
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:256
 msgctxt "permissions error"
 msgid "You do not have permission to install plugins. Please contact your administrator."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:239
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:257
 msgctxt "invalid link error"
 msgid "The download link is invalid. Please try again or contact support."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:240
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:258
 msgctxt "license key required error"
 msgid "Please enter a valid license key."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:241
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:259
 msgctxt "invalid request error"
 msgid "Invalid request. Please refresh the page and try again."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:246
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:264
 msgctxt "generic error"
 msgid "An unexpected error occurred. Please try again or contact support."
 msgstr ""
 
-#: src/core/admin/admin-settings/tabs/general-tabs/license.php:262
+#: src/core/admin/admin-settings/tabs/general-tabs/license.php:280
 msgctxt "installation success"
 msgid "Automator Pro has been successfully installed and activated!"
 msgstr ""
@@ -12344,6 +12407,27 @@ msgstr ""
 msgid "Add new recipe"
 msgstr ""
 
+#: src/core/admin/class-automator-wp-admin-bar.php:152
+msgid "Get support"
+msgstr ""
+
+#: src/core/admin/class-community-support.php:95
+msgctxt "Plugins page link to the support forum"
+msgid "Support"
+msgstr ""
+
+#. translators: %s: Link to the support forum
+#: src/core/admin/class-community-support.php:117
+#, php-format
+msgctxt "Admin footer"
+msgid "Questions about Uncanny Automator? %s"
+msgstr ""
+
+#: src/core/admin/class-community-support.php:118
+msgctxt "Admin footer"
+msgid "Ask in the support forum"
+msgstr ""
+
 #: src/core/admin/class-copy-recipe-parts.php:90
 msgid "Copy creation failed, could not find original recipe:"
 msgstr ""
@@ -12605,71 +12689,83 @@ msgstr ""
 msgid "Please select an option"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:389
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:394
 msgid "It's a temporary deactivation"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:392
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:397
 msgid "I couldn't connect my AI"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:395
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:400
 msgid "My AI couldn't do what I asked"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:396
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:401
 msgid "What did you ask it to do?"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:399
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:404
 msgid "It can't do something I need"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:400
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:405
 msgid "What feature(s) do you need?"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:403
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:408
 msgid "I found a plugin that works better for me"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:404
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:409
 msgid "Which plugin worked better for you?"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:407
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:412
 msgid "It's too difficult to use"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:410
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:415
 msgid "Other"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:411
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:416
 msgid "Provide details"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:419
+#. translators: %s: Link to the support forum
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:424
+#, php-format
+msgctxt "Deactivation survey"
+msgid "We can help with that. %s before you go."
+msgstr ""
+
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:425
+msgctxt "Deactivation survey"
+msgid "Ask in the support forum"
+msgstr ""
+
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:436
 msgid "Quick Feedback"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:421
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:438
 #, php-format
 msgid "If you have a moment, please share why you are deactivating %s:"
 msgstr ""
 
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:445
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:465
 msgid "Additional feedback"
 msgstr ""
 
 #. translators: %s: Ampersand character (&)
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:458
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:478
 #, php-format
 msgid "Submit %s Deactivate"
 msgstr ""
 
 #. translators: %s: Ampersand character (&)
-#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:471
+#: src/core/admin/deactivation-survey/class-automator-deactivation-survey.php:491
 #, php-format
 msgid "Skip %s Deactivate"
 msgstr ""
@@ -13331,68 +13427,73 @@ msgid "Connect another AI app"
 msgstr ""
 
 #. translators: %s: Name of the AI app.
-#: src/core/admin/setup-wizard/src/views/waiting.php:31
+#: src/core/admin/setup-wizard/src/views/waiting.php:32
 #, php-format
 msgctxt "Setup wizard waiting pill"
 msgid "Waiting for %s to connect…"
 msgstr ""
 
 #. translators: 1: Name of the AI app. 2: Address of the hosted app.
-#: src/core/admin/setup-wizard/src/views/waiting.php:41
+#: src/core/admin/setup-wizard/src/views/waiting.php:42
 #, php-format
 msgctxt "Setup wizard waiting heading"
 msgid "Connect %1$s on %2$s"
 msgstr ""
 
 #. translators: %s: Name of the AI app.
-#: src/core/admin/setup-wizard/src/views/waiting.php:54
+#: src/core/admin/setup-wizard/src/views/waiting.php:55
 #, php-format
 msgctxt "Setup wizard waiting step"
 msgid "In the new tab, follow the steps to add Uncanny Automator to %s."
 msgstr ""
 
-#: src/core/admin/setup-wizard/src/views/waiting.php:59
+#: src/core/admin/setup-wizard/src/views/waiting.php:60
 msgctxt "Setup wizard waiting step"
 msgid "Approve the connection to this site."
 msgstr ""
 
-#: src/core/admin/setup-wizard/src/views/waiting.php:60
+#: src/core/admin/setup-wizard/src/views/waiting.php:61
 msgctxt "Setup wizard waiting step"
 msgid "Come back to this tab when you're done."
 msgstr ""
 
 #. translators: %s: Name of the AI app.
-#: src/core/admin/setup-wizard/src/views/waiting.php:67
+#: src/core/admin/setup-wizard/src/views/waiting.php:68
 #, php-format
 msgctxt "Setup wizard waiting note"
 msgid "This page moves on to the next step by itself as soon as %s is connected."
 msgstr ""
 
-#: src/core/admin/setup-wizard/src/views/waiting.php:75
+#: src/core/admin/setup-wizard/src/views/waiting.php:76
 msgctxt "Setup wizard connection action"
 msgid "Try again"
 msgstr ""
 
-#: src/core/admin/setup-wizard/src/views/waiting.php:76
+#: src/core/admin/setup-wizard/src/views/waiting.php:77
 msgctxt "Setup wizard connection action"
 msgid "Reload this page"
 msgstr ""
 
 #. translators: %s: Address of the hosted app.
-#: src/core/admin/setup-wizard/src/views/waiting.php:84
+#: src/core/admin/setup-wizard/src/views/waiting.php:85
 #, php-format
 msgctxt "Setup wizard waiting link"
 msgid "Reopen %s"
 msgstr ""
 
-#: src/core/admin/setup-wizard/src/views/waiting.php:89
+#: src/core/admin/setup-wizard/src/views/waiting.php:90
 msgctxt "Setup wizard waiting link"
 msgid "Choose a different AI"
 msgstr ""
 
-#: src/core/admin/setup-wizard/src/views/waiting.php:90
+#: src/core/admin/setup-wizard/src/views/waiting.php:91
 msgctxt "Setup wizard waiting link"
 msgid "Having trouble connecting?"
+msgstr ""
+
+#: src/core/admin/setup-wizard/src/views/waiting.php:93
+msgctxt "Setup wizard waiting link"
+msgid "Ask in the support forum"
 msgstr ""
 
 #: src/core/admin/setup-wizard/src/views/welcome.php:29
@@ -15194,7 +15295,7 @@ msgstr ""
 #. translators: %s is a human-readable time difference, e.g. "17 minutes"
 #. translators: %s Human readable time difference.
 #: src/core/services/rest/endpoint/log-endpoint/utils/formatters-utils.php:147
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:192
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:195
 #, php-format
 msgid "%s ago"
 msgstr ""
@@ -15797,78 +15898,83 @@ msgctxt "MCP auth log explanation"
 msgid "The app omitted this site’s MCP endpoint or requested a token for a different endpoint. Reconnect the site from Uncanny Automator."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:151
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:147
 msgctxt "MCP auth log explanation"
-msgid "Another request was renewing this connection’s token. This request was refused without consuming its token. If the app does not recover, share the log with support."
-msgstr ""
-
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:152
-msgctxt "MCP auth log explanation"
-msgid "The app tried to register too many or too long return addresses. Reconnect the WordPress site from Uncanny Automator. If it keeps happening, download this log and share it with support."
+msgid "This site’s wp-config.php file has no unique security keys, so AI apps cannot stay connected. Ask your web host or developer to add a strong AUTOMATOR_MCP_INTERNAL_TOKEN_KEY to wp-config.php, or to replace its placeholder security keys, then connect again."
 msgstr ""
 
 #: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:154
 msgctxt "MCP auth log explanation"
-msgid "This site could not download the app's public description from the app's own address, so the sign-in was refused. Check that the site can make outbound HTTPS requests (hosting firewall, WP_HTTP_BLOCK_EXTERNAL) and try again."
+msgid "Another request was renewing this connection’s token. This request was refused without consuming its token. If the app does not recover, share the log with support."
 msgstr ""
 
 #: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:155
 msgctxt "MCP auth log explanation"
+msgid "The app tried to register too many or too long return addresses. Reconnect the WordPress site from Uncanny Automator. If it keeps happening, download this log and share it with support."
+msgstr ""
+
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:157
+msgctxt "MCP auth log explanation"
+msgid "This site could not download the app's public description from the app's own address, so the sign-in was refused. Check that the site can make outbound HTTPS requests (hosting firewall, WP_HTTP_BLOCK_EXTERNAL) and try again."
+msgstr ""
+
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:158
+msgctxt "MCP auth log explanation"
 msgid "Check the result code and details. If the connection keeps failing, download the log and share it with support."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:160
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:163
 msgctxt "MCP auth log table caption"
 msgid "Recent MCP authentication events on this site"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:167
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:203
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:170
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:206
 msgid "App / software"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:185
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:188
 msgctxt "MCP auth log explanation"
 msgid "This app was disconnected and no longer has access to this site. To connect it again, start a new connection from Uncanny Automator."
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:194
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:197
 msgid "Time unavailable"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:201
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:204
 msgctxt "MCP auth log result"
 msgid "Success"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:201
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:204
 msgctxt "MCP auth log result"
 msgid "Failed"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:208
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:211
 msgctxt "MCP log entry details"
 msgid "View details"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:210
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:213
 msgctxt "MCP log explanation"
 msgid "Explanation"
 msgstr ""
 
 #. translators: %s Request ID sent by Uncanny Automator.
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:219
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:222
 #, php-format
 msgctxt "MCP auth log request ID"
 msgid "Request ID: %s"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:232
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:235
 msgctxt "MCP log help"
 msgid "About this log"
 msgstr ""
 
-#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:233
+#: src/core/views/admin-settings/tab/model-context-protocol/authentication-log.php:236
 msgctxt "MCP log retention"
 msgid "This page shows up to 100 recent entries. Downloads include all stored entries, up to 200. New entries replace the oldest ones. Some unauthenticated failures are sampled, so not every failed attempt appears."
 msgstr ""
@@ -21818,6 +21924,218 @@ msgctxt "AWeber"
 msgid "Uncanny Automator helps you link many AWeber accounts at once. You can pick a different account for each action that needs account details. This gives you more choices and control."
 msgstr ""
 
+#. translators: 1: Backup job
+#: src/integrations/backwpup/actions/backwpup-run-job.php:40
+#, php-format
+msgctxt "BackWPup"
+msgid "Run {{a backup job:%1$s}}"
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:45
+msgctxt "BackWPup"
+msgid "Run {{a backup job}}"
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:66
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:36
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:124
+msgctxt "BackWPup"
+msgid "Job ID"
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:70
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:37
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:125
+msgctxt "BackWPup"
+msgid "Job name"
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:91
+msgctxt "BackWPup"
+msgid "BackWPup is not active."
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:97
+msgctxt "BackWPup"
+msgid "Select a backup job, or enter a backup job ID."
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:103
+msgctxt "BackWPup"
+msgid "A backup job is already running. Please wait for it to complete before starting another."
+msgstr ""
+
+#. translators: %d: Backup job ID
+#: src/integrations/backwpup/actions/backwpup-run-job.php:110
+#, php-format
+msgctxt "BackWPup"
+msgid "Backup job %d does not exist."
+msgstr ""
+
+#. translators: %s: Backup job name
+#: src/integrations/backwpup/actions/backwpup-run-job.php:122
+#, php-format
+msgctxt "BackWPup"
+msgid "No backup destination of %s is available or properly configured."
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:129
+msgctxt "BackWPup"
+msgid "The backup was not started: the start marker an earlier start left in the BackWPup temp folder could not be deleted, so this start could not be confirmed."
+msgstr ""
+
+#. translators: %s: Error message
+#: src/integrations/backwpup/actions/backwpup-run-job.php:138
+#, php-format
+msgctxt "BackWPup"
+msgid "The request to start the backup failed: %s"
+msgstr ""
+
+#: src/integrations/backwpup/actions/backwpup-run-job.php:147
+msgctxt "BackWPup"
+msgid "The backup process could not be started. Please try again."
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:58
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:78
+msgctxt "BackWPup"
+msgid "Backup job"
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:101
+msgctxt "BackWPup"
+msgid "Any backup job"
+msgstr ""
+
+#. translators: %d: Backup job ID
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:189
+#, php-format
+msgctxt "BackWPup"
+msgid "Job %d"
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:529
+msgctxt "BackWPup"
+msgid "First backup"
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:530
+msgctxt "BackWPup"
+msgid "WP-CLI"
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:531
+msgctxt "BackWPup"
+msgid "Scheduled"
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:532
+msgctxt "BackWPup"
+msgid "External link"
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:533
+msgctxt "BackWPup"
+msgid "Run now"
+msgstr ""
+
+#: src/integrations/backwpup/helpers/backwpup-helpers.php:534
+msgctxt "BackWPup"
+msgid "Backup now"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:38
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:126
+msgctxt "BackWPup"
+msgid "Run type"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:39
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:128
+msgctxt "BackWPup"
+msgid "Destinations"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:40
+msgctxt "BackWPup"
+msgid "Archive file name"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:41
+msgctxt "BackWPup"
+msgid "Archive size (bytes)"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:42
+msgctxt "BackWPup"
+msgid "Runtime (seconds)"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:43
+msgctxt "BackWPup"
+msgid "Warning count"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:44
+msgctxt "BackWPup"
+msgid "Error count"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:45
+msgctxt "BackWPup"
+msgid "Log file"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:46
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:129
+msgctxt "BackWPup"
+msgid "Job types"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:85
+msgctxt "BackWPup"
+msgid "Failed destinations"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:86
+msgctxt "BackWPup"
+msgid "Error code"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:87
+msgctxt "BackWPup"
+msgid "Error message"
+msgstr ""
+
+#: src/integrations/backwpup/tokens/backwpup-tokens.php:127
+msgctxt "BackWPup"
+msgid "Planned archive file name"
+msgstr ""
+
+#. translators: 1: Backup job
+#: src/integrations/backwpup/triggers/backwpup-job-completed.php:43
+#, php-format
+msgctxt "BackWPup"
+msgid "{{A backup job:%1$s}} is completed"
+msgstr ""
+
+#: src/integrations/backwpup/triggers/backwpup-job-completed.php:48
+msgctxt "BackWPup"
+msgid "{{A backup job}} is completed"
+msgstr ""
+
+#. translators: 1: Backup job
+#: src/integrations/backwpup/triggers/backwpup-job-failed.php:42
+#, php-format
+msgctxt "BackWPup"
+msgid "{{A backup job:%1$s}} fails"
+msgstr ""
+
+#: src/integrations/backwpup/triggers/backwpup-job-failed.php:47
+msgctxt "BackWPup"
+msgid "{{A backup job}} fails"
+msgstr ""
+
 #. translators: Action - BadgeOS
 #. translators: Action - GamiPress
 #: src/integrations/badgeos/actions/bo-awardachievement-a.php:43
@@ -22220,6 +22538,160 @@ msgstr ""
 #: src/integrations/beaver-builder/triggers/bb-subscribe-form-submitted.php:53
 msgctxt "Beaver Builder"
 msgid "A user submits {{a subscribe form}}"
+msgstr ""
+
+#. translators: %1$s: The entry
+#: src/integrations/bit-form/actions/bit-form-add-note.php:44
+#, php-format
+msgctxt "Bit Form"
+msgid "Add a note to {{a form entry:%1$s}}"
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:49
+msgctxt "Bit Form"
+msgid "Add a note to {{a form entry}}"
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:69
+#: src/integrations/bit-form/triggers/bit-form-form-submitted.php:55
+#: src/integrations/bit-form/triggers/bit-form-user-submits-form.php:54
+msgctxt "Bit Form"
+msgid "Form"
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:78
+#: src/integrations/bit-form/actions/bit-form-add-note.php:108
+#: src/integrations/bit-form/tokens/bit-form-tokens.php:104
+msgctxt "Bit Form"
+msgid "Entry ID"
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:82
+msgctxt "Bit Form"
+msgid "Usually the Entry ID token from a Bit Form trigger."
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:86
+msgctxt "Bit Form"
+msgid "Title"
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:93
+#: src/integrations/bit-form/actions/bit-form-add-note.php:116
+msgctxt "Bit Form"
+msgid "Note"
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:97
+msgctxt "Bit Form"
+msgid "Saved as plain text, as Bit Form Pro saves a note: line breaks and HTML are removed."
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:112
+msgctxt "Bit Form"
+msgid "Note title"
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:135
+msgctxt "Bit Form"
+msgid "Bit Form and Bit Form Pro must both be active to add a note."
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:144
+msgctxt "Bit Form"
+msgid "A form ID is required."
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:148
+msgctxt "Bit Form"
+msgid "An entry ID is required."
+msgstr ""
+
+#: src/integrations/bit-form/actions/bit-form-add-note.php:152
+msgctxt "Bit Form"
+msgid "A note is required."
+msgstr ""
+
+#. translators: %d: The entry ID
+#: src/integrations/bit-form/actions/bit-form-add-note.php:161
+#, php-format
+msgctxt "Bit Form"
+msgid "Entry %d was not found."
+msgstr ""
+
+#. translators: 1: The entry ID, 2: The entry's form ID, 3: The selected form ID
+#: src/integrations/bit-form/actions/bit-form-add-note.php:171
+#, php-format
+msgctxt "Bit Form"
+msgid "Entry %1$d belongs to form %2$d, not to form %3$d."
+msgstr ""
+
+#. translators: %d: The entry ID
+#: src/integrations/bit-form/actions/bit-form-add-note.php:186
+#, php-format
+msgctxt "Bit Form"
+msgid "Bit Form Pro did not save the note on entry %d."
+msgstr ""
+
+#: src/integrations/bit-form/helpers/bit-form-helpers.php:126
+msgctxt "Bit Form"
+msgid "Any form"
+msgstr ""
+
+#: src/integrations/bit-form/tokens/bit-form-tokens.php:75
+msgctxt "Bit Form"
+msgid "Form ID"
+msgstr ""
+
+#: src/integrations/bit-form/tokens/bit-form-tokens.php:76
+msgctxt "Bit Form"
+msgid "Form name"
+msgstr ""
+
+#: src/integrations/bit-form/tokens/bit-form-tokens.php:105
+msgctxt "Bit Form"
+msgid "User ID"
+msgstr ""
+
+#: src/integrations/bit-form/tokens/bit-form-tokens.php:133
+msgctxt "Bit Form"
+msgid "Submission date"
+msgstr ""
+
+#: src/integrations/bit-form/tokens/bit-form-tokens.php:155
+msgctxt "Bit Form"
+msgid "Update date"
+msgstr ""
+
+#. translators: %s: The repeater field's label
+#: src/integrations/bit-form/tokens/bit-form-tokens.php:193
+#, php-format
+msgctxt "Bit Form"
+msgid "%s (empty when the form doesn’t store entries)"
+msgstr ""
+
+#. translators: %1$s: The selected form
+#: src/integrations/bit-form/triggers/bit-form-form-submitted.php:39
+#, php-format
+msgctxt "Bit Form"
+msgid "{{A form:%1$s}} is submitted"
+msgstr ""
+
+#: src/integrations/bit-form/triggers/bit-form-form-submitted.php:44
+msgctxt "Bit Form"
+msgid "{{A form}} is submitted"
+msgstr ""
+
+#. translators: %1$s: The selected form
+#: src/integrations/bit-form/triggers/bit-form-user-submits-form.php:38
+#, php-format
+msgctxt "Bit Form"
+msgid "A user submits {{a form:%1$s}}"
+msgstr ""
+
+#: src/integrations/bit-form/triggers/bit-form-user-submits-form.php:43
+msgctxt "Bit Form"
+msgid "A user submits {{a form}}"
 msgstr ""
 
 #. translators: 1: Long URL
@@ -23329,6 +23801,615 @@ msgstr ""
 #: src/integrations/buddypress/triggers/bp-usersendsfriendrequest.php:42
 #: src/integrations/buddypress/triggers/bp-usersendsfriendrequest.php:44
 msgid "A user sends a friendship request"
+msgstr ""
+
+#. translators: %1$s: The listing title
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:45
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Create {{a listing:%1$s}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:50
+msgctxt "Business Directory Plugin"
+msgid "Create {{a listing}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:62
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:84
+msgctxt "Business Directory Plugin"
+msgid "Title"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:68
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:92
+msgctxt "Business Directory Plugin"
+msgid "Description"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:74
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:99
+msgctxt "Business Directory Plugin"
+msgid "Short description"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:80
+msgctxt "Business Directory Plugin"
+msgid "Author"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:86
+msgctxt "Business Directory Plugin"
+msgid "Leave empty to use the user the recipe runs for. A recipe with no user uses the \"Owner of anonymous listings\" setting."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:91
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:106
+msgctxt "Business Directory Plugin"
+msgid "Categories"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:101
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:117
+msgctxt "Business Directory Plugin"
+msgid "Tags"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:105
+msgctxt "Business Directory Plugin"
+msgid "A comma-separated list of tags."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:109
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-submitted.php:77
+msgctxt "Business Directory Plugin"
+msgid "Fee plan"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:118
+msgctxt "Business Directory Plugin"
+msgid "Post status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:138
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:143
+msgctxt "Business Directory Plugin"
+msgid "Custom fields"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:139
+msgctxt "Business Directory Plugin"
+msgid "Values for the directory form fields. Leave a value empty to skip that field."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:142
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:147
+msgctxt "Business Directory Plugin"
+msgid "Add pair"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:143
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:148
+msgctxt "Business Directory Plugin"
+msgid "Remove pair"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:155
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:160
+msgctxt "Business Directory Plugin"
+msgid "Field ID"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:164
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:169
+msgctxt "Business Directory Plugin"
+msgid "Field"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:172
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:177
+msgctxt "Business Directory Plugin"
+msgid "Value"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:194
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:91
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:200
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:48
+msgctxt "Business Directory Plugin"
+msgid "Listing ID"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:198
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:204
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:49
+msgctxt "Business Directory Plugin"
+msgid "Listing title"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:202
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:208
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:50
+msgctxt "Business Directory Plugin"
+msgid "Listing URL"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:223
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:229
+msgctxt "Business Directory Plugin"
+msgid "Business Directory Plugin is not active."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:229
+msgctxt "Business Directory Plugin"
+msgid "A listing title is required."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:239
+msgctxt "Business Directory Plugin"
+msgid "At least one category is required."
+msgstr ""
+
+#. translators: %s: The post status value
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:246
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "The post status \"%s\" is not Published, Pending review or Draft."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:281
+msgctxt "Business Directory Plugin"
+msgid "The listing could not be created."
+msgstr ""
+
+#. translators: 1: Listing ID, 2: What went wrong with its tags
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:295
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %1$d was created, but %2$s."
+msgstr ""
+
+#. translators: %s: Comma-separated list of custom field names
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:311
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:338
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "These custom fields no longer exist and were skipped: %s"
+msgstr ""
+
+#. translators: %s: The Author value entered on the action
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:335
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "The author \"%s\" could not be matched to a WordPress user."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:348
+msgctxt "Business Directory Plugin"
+msgid "The listing has no owner: the Author field is empty, the recipe has no user, and the \"Owner of anonymous listings\" setting does not match a user."
+msgstr ""
+
+#. translators: %s: The fee plan value entered on the action
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:374
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "The fee plan \"%s\" does not exist."
+msgstr ""
+
+#. translators: 1: Listing ID, 2: User ID
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:404
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %1$d was created, but it is not owned by user %2$d."
+msgstr ""
+
+#. translators: %d: Listing ID
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:415
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %d was created, but its categories are not the ones set."
+msgstr ""
+
+#. translators: 1: Listing ID, 2: The fee plan name
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:426
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %1$d was created, but the fee plan \"%2$s\" could not be assigned."
+msgstr ""
+
+#. translators: 1: Listing ID, 2: The fee plan name
+#: src/integrations/business-directory-plugin/actions/business-directory-create-listing.php:431
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %1$d was created with the fee plan \"%2$s\", but it has no expiration date."
+msgstr ""
+
+#. translators: 1: The selected listing, 2: The selected listing status
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:41
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Set {{a listing's:%1$s}} status to {{a status:%2$s}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:48
+msgctxt "Business Directory Plugin"
+msgid "Set {{a listing's}} status to {{a status}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:61
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:73
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-edited.php:68
+msgctxt "Business Directory Plugin"
+msgid "Listing"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:67
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:79
+msgctxt "Business Directory Plugin"
+msgid "Select a listing or insert a listing ID token."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:72
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:125
+msgctxt "Business Directory Plugin"
+msgid "Status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:77
+msgctxt "Business Directory Plugin"
+msgid "Complete doesn't change the expiration date or publish the listing. A listing whose expiration date has passed can't be set to Complete; renew it instead."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:95
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-status-changed.php:90
+msgctxt "Business Directory Plugin"
+msgid "Previous status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:99
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-status-changed.php:66
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-status-changed.php:91
+msgctxt "Business Directory Plugin"
+msgid "New status"
+msgstr ""
+
+#. translators: %s: The listing value
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:127
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:238
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing \"%s\" was not found."
+msgstr ""
+
+#. translators: %s: The requested listing status
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:134
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "\"%s\" is not a valid listing status."
+msgstr ""
+
+#. translators: %1$d: Listing ID
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:169
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %1$d’s expiration date has passed. Renew the listing instead of setting it to Complete."
+msgstr ""
+
+#. translators: %d: Listing ID
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:180
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:374
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %d was marked expired by Business Directory without its expiry steps: the listing was not unpublished and no expiry notifications were sent."
+msgstr ""
+
+#. translators: 1: Listing ID, 2: The requested status, 3: The status the listing has
+#: src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php:190
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %1$d could not be set to \"%2$s\"; its status is \"%3$s\"."
+msgstr ""
+
+#. translators: %1$s: The selected directory listing
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:56
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Update {{a listing:%1$s}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:61
+msgctxt "Business Directory Plugin"
+msgid "Update {{a listing}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:88
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:95
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:102
+msgctxt "Business Directory Plugin"
+msgid "Leave empty to keep the current value."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:112
+msgctxt "Business Directory Plugin"
+msgid "Replaces the current categories. Leave empty to keep them."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:121
+msgctxt "Business Directory Plugin"
+msgid "A comma-separated list of tags. Replaces the current tags. Leave empty to keep them."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:133
+msgctxt "Business Directory Plugin"
+msgid "Keep the current status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:144
+msgctxt "Business Directory Plugin"
+msgid "Values for the directory form fields. Leave a value empty to keep the current one."
+msgstr ""
+
+#. translators: %s: The status value
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:251
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "The status \"%s\" is not Published, Pending review or Draft."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:309
+msgctxt "Business Directory Plugin"
+msgid "The listing could not be updated."
+msgstr ""
+
+#. translators: 1: Listing ID, 2: What went wrong with its tags
+#. translators: 1: Listing ID, 2: Comma-separated list of problems
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:317
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:407
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "Listing %1$d was saved, but %2$s."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:383
+msgctxt "Business Directory Plugin"
+msgid "its listing status changed"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:387
+msgctxt "Business Directory Plugin"
+msgid "its owner changed"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:391
+msgctxt "Business Directory Plugin"
+msgid "its status is not the one set"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:395
+msgctxt "Business Directory Plugin"
+msgid "its categories are not the ones set"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/actions/business-directory-update-listing.php:399
+msgctxt "Business Directory Plugin"
+msgid "its expiration date changed"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php:79
+msgctxt "Business Directory Plugin"
+msgid "Pending review"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php:83
+msgctxt "Business Directory Plugin"
+msgid "Published"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php:87
+msgctxt "Business Directory Plugin"
+msgid "Draft"
+msgstr ""
+
+#. translators: %s: The category value
+#: src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php:533
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "The category \"%s\" does not exist."
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php:543
+msgctxt "Business Directory Plugin"
+msgid "The category token or custom value gave no category."
+msgstr ""
+
+#. translators: %s: The error WordPress gave
+#: src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php:666
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "its tags could not be set (%s)"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php:672
+msgctxt "Business Directory Plugin"
+msgid "its tags are not the ones set"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/trait-business-directory-plugin-options.php:104
+msgctxt "Business Directory Plugin"
+msgid "The free plan"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/trait-business-directory-plugin-options.php:232
+msgctxt "Business Directory Plugin"
+msgid "Any category"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/trait-business-directory-plugin-options.php:301
+msgctxt "Business Directory Plugin"
+msgid "Any listing"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/trait-business-directory-plugin-options.php:343
+msgctxt "Business Directory Plugin"
+msgid "Any fee plan"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/helpers/trait-business-directory-plugin-options.php:387
+#: src/integrations/business-directory-plugin/helpers/trait-business-directory-plugin-options.php:415
+msgctxt "Business Directory Plugin"
+msgid "Any status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:51
+msgctxt "Business Directory Plugin"
+msgid "Listing description"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:52
+msgctxt "Business Directory Plugin"
+msgid "Listing short description"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:53
+msgctxt "Business Directory Plugin"
+msgid "Listing owner ID"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:54
+msgctxt "Business Directory Plugin"
+msgid "Listing owner email"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:55
+msgctxt "Business Directory Plugin"
+msgid "Listing categories"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:56
+msgctxt "Business Directory Plugin"
+msgid "Listing tags"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:57
+msgctxt "Business Directory Plugin"
+msgid "Listing status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:58
+msgctxt "Business Directory Plugin"
+msgid "Listing post status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:59
+msgctxt "Business Directory Plugin"
+msgid "Listing fee plan"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:60
+msgctxt "Business Directory Plugin"
+msgid "Listing expiration date"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:131
+msgctxt "Business Directory Plugin"
+msgid "Payment ID"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:132
+msgctxt "Business Directory Plugin"
+msgid "Payment amount"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:133
+msgctxt "Business Directory Plugin"
+msgid "Payment currency"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:134
+msgctxt "Business Directory Plugin"
+msgid "Payment type"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:135
+msgctxt "Business Directory Plugin"
+msgid "Payment status"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:136
+msgctxt "Business Directory Plugin"
+msgid "Payment gateway"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:137
+msgctxt "Business Directory Plugin"
+msgid "Gateway transaction ID"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:138
+msgctxt "Business Directory Plugin"
+msgid "Payer email"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:139
+msgctxt "Business Directory Plugin"
+msgid "Payer first name"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:140
+msgctxt "Business Directory Plugin"
+msgid "Payer last name"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php:141
+msgctxt "Business Directory Plugin"
+msgid "Payment date"
+msgstr ""
+
+#. translators: %1$s: The selected directory listing
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-edited.php:49
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "A user edits {{a listing:%1$s}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-edited.php:55
+msgctxt "Business Directory Plugin"
+msgid "A user edits {{a listing}}"
+msgstr ""
+
+#. translators: %1$s: The selected listing status
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-status-changed.php:47
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "A listing's status changes to {{a status:%1$s}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-status-changed.php:53
+msgctxt "Business Directory Plugin"
+msgid "A listing's status changes to {{a status}}"
+msgstr ""
+
+#. translators: %1$s: The selected listing category
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-submitted.php:49
+#, php-format
+msgctxt "Business Directory Plugin"
+msgid "A user submits a listing in {{a category:%1$s}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-submitted.php:55
+msgctxt "Business Directory Plugin"
+msgid "A user submits a listing in {{a category}}"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/triggers/business-directory-listing-submitted.php:68
+msgctxt "Business Directory Plugin"
+msgid "Category"
+msgstr ""
+
+#: src/integrations/business-directory-plugin/triggers/business-directory-payment-completed.php:45
+#: src/integrations/business-directory-plugin/triggers/business-directory-payment-completed.php:46
+msgctxt "Business Directory Plugin"
+msgid "A payment is completed"
 msgstr ""
 
 #. translators: HTTP request method
@@ -29478,7 +30559,7 @@ msgstr ""
 #: src/integrations/edd/triggers/edd-orderdone.php:40
 #, php-format
 msgctxt "Easy Digital Downloads"
-msgid "Order total is {{equals to:%1$s}} ${{0:%2$s}} and placed {{a number of:%3$s}} time(s)"
+msgid "Order total is {{equals to:%1$s}} {{0:%2$s}} and placed {{a number of:%3$s}} time(s)"
 msgstr ""
 
 #: src/integrations/edd/triggers/edd-orderdone.php:46
@@ -30566,11 +31647,6 @@ msgctxt "Facebook Lead Ads"
 msgid "Ready"
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-api-caller.php:380
-msgctxt "Facebook Lead Ads"
-msgid "The provided URL is invalid."
-msgstr ""
-
 #: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-app-helpers.php:144
 msgctxt "Facebook Lead Ads"
 msgid "The provided page ID is invalid."
@@ -30589,7 +31665,7 @@ msgid "An error has occurred while fetching the forms: %s"
 msgstr ""
 
 #. translators: %d: How many Facebook leads the delivery held.
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-event-fanout.php:138
+#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-event-fanout.php:167
 #, php-format
 msgctxt "App event summary"
 msgid "%d lead"
@@ -30598,40 +31674,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: A Facebook lead form's ID.
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-event-fanout.php:149
+#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-event-fanout.php:178
 #, php-format
 msgctxt "App event summary"
 msgid "Form %s"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-webhooks.php:145
-msgctxt "Facebook Lead Ads"
-msgid "Webhook received but not processed. Integration is not connected."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-webhooks.php:158
-msgctxt "Facebook Lead Ads"
-msgid "Webhook received but not processed. No data provided."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-webhooks.php:175
-msgctxt "Facebook Lead Ads"
-msgid "Webhook received but not processed. Malformed lead payload."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-webhooks.php:187
-msgctxt "Facebook Lead Ads"
-msgid "Webhook received but not processed. Leads from this page arrive through signed delivery."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-webhooks.php:198
-msgctxt "Facebook Lead Ads"
-msgid "Webhook received but not processed. This lead was already received."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/helpers/facebook-lead-ads-webhooks.php:318
-msgctxt "Facebook Lead Ads"
-msgid "Data processed successfully."
 msgstr ""
 
 #: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:132
@@ -30649,45 +31695,62 @@ msgctxt "Facebook Lead Ads"
 msgid "Connect Uncanny Automator with Facebook Lead Ads to automate workflows every time a new lead is created. Instantly trigger actions across your favorite apps, saving time and ensuring you never miss a chance to engage with your audience."
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:208
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:204
 msgctxt "Facebook Lead Ads"
 msgid "Connected pages"
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:236
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:228
 msgctxt "Facebook Lead Ads"
 msgid "The following pages were selected during the OAuth process. Disconnect and reconnect if there are any pages missing and make sure those pages are selected."
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:258
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:250
 msgctxt "Facebook Lead Ads"
 msgid "No pages found"
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:259
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:251
 msgctxt "Facebook Lead Ads"
 msgid "No Facebook pages are connected. Please disconnect and reconnect to select pages."
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:381
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:373
 msgctxt "Facebook Lead Ads"
 msgid "Reverify"
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:396
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:388
 #: src/integrations/facebook-lead-ads/triggers/lead-created.php:125
 msgctxt "Facebook Lead Ads"
 msgid "Page ID"
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:398
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:390
 msgctxt "Facebook Lead Ads"
 msgid "Lead delivery"
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:417
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:409
 msgctxt "Facebook Lead Ads"
 msgid "Signed delivery"
+msgstr ""
+
+#. translators: %s: Why Facebook must be connected again.
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:413
+#, php-format
+msgctxt "Facebook Lead Ads"
+msgid "Reconnect Facebook: %s"
+msgstr ""
+
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:415
+msgctxt "Facebook Lead Ads"
+msgid "allow access to leads (leads_retrieval) for this page"
+msgstr ""
+
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:416
+msgctxt "Facebook Lead Ads"
+msgid "this page’s access is no longer valid"
 msgstr ""
 
 #: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:419
@@ -30695,81 +31758,24 @@ msgctxt "Facebook Lead Ads"
 msgid "Setting up…"
 msgstr ""
 
-#. translators: %s: Why Facebook must be connected again.
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:423
-#, php-format
-msgctxt "Facebook Lead Ads"
-msgid "Reconnect Facebook: %s"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:425
-msgctxt "Facebook Lead Ads"
-msgid "allow access to leads (leads_retrieval) for this page"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:426
-msgctxt "Facebook Lead Ads"
-msgid "this page’s access is no longer valid"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:429
-msgctxt "Facebook Lead Ads"
-msgid "Legacy delivery"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:480
-msgctxt "Facebook Lead Ads"
-msgid "Test your webhook connection"
-msgstr ""
-
 #: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:485
-msgctxt "Facebook Lead Ads"
-msgid "Click the button below to test your website's accessibility and confirm API support for your WordPress site."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:494
-msgctxt "Facebook Lead Ads"
-msgid "Check webhook delivery"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:499
-msgctxt "Facebook Lead Ads"
-msgid "Sends a test payload from the Automator App Platform to your site to confirm it can receive webhooks for Facebook Lead Ads."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:532
-msgctxt "Facebook Lead Ads"
-msgid "Your website has received a webhook, confirming it supports external requests needed for Facebook Lead Ads."
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:537
-msgctxt "Facebook Lead Ads"
-msgid "Webhook test successful"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:544
-msgctxt "Facebook Lead Ads"
-msgid "Webhook test failed"
-msgstr ""
-
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:571
 msgctxt "Facebook Lead Ads"
 msgid "Page ID is required."
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:617
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:531
 msgctxt "Facebook Lead Ads"
 msgid "Page verification failed"
 msgstr ""
 
 #. translators: %s: Status message.
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:623
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:537
 #, php-format
 msgctxt "Facebook Lead Ads"
 msgid "Page status: %s"
 msgstr ""
 
-#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:626
+#: src/integrations/facebook-lead-ads/settings/facebook-lead-ads-settings.php:540
 msgctxt "Facebook Lead Ads"
 msgid "Page verified"
 msgstr ""
@@ -30823,7 +31829,7 @@ msgstr ""
 
 #: src/integrations/facebook-lead-ads/triggers/lead-created.php:130
 msgctxt "Facebook Lead Ads"
-msgid "Lead source (signed or legacy)"
+msgid "Lead source"
 msgstr ""
 
 #. translators: %1$s: Facebook page
@@ -33240,6 +34246,47 @@ msgstr ""
 msgid "A user is set to a {{specific}} status"
 msgstr ""
 
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:45
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:46
+msgctxt "FluentSMTP"
+msgid "An email fails to send"
+msgstr ""
+
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:71
+msgctxt "FluentSMTP"
+msgid "Log ID"
+msgstr ""
+
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:76
+msgctxt "FluentSMTP"
+msgid "Email service"
+msgstr ""
+
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:81
+msgctxt "FluentSMTP"
+msgid "Sender email"
+msgstr ""
+
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:86
+msgctxt "FluentSMTP"
+msgid "Recipients"
+msgstr ""
+
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:91
+msgctxt "FluentSMTP"
+msgid "Subject"
+msgstr ""
+
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:96
+msgctxt "FluentSMTP"
+msgid "Body"
+msgstr ""
+
+#: src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php:101
+msgctxt "FluentSMTP"
+msgid "Error message"
+msgstr ""
+
 #: src/integrations/fluent-support/tokens/flsupport-tokens.php:81
 #: src/integrations/fluent-support/triggers/flsupport-anon-ticket-opened.php:48
 msgid "Ticket ID"
@@ -33668,6 +34715,188 @@ msgstr ""
 #: src/integrations/gemini/gemini-integration.php:137
 msgctxt "Gemini"
 msgid "Enter the API key from Google Gemini. This key allows Uncanny Automator to securely connect and send prompts. Your key is stored securely and never shared."
+msgstr ""
+
+#: src/integrations/geodirectory/helpers/geodirectory-helpers.php:80
+msgctxt "GeoDirectory"
+msgid "Any listing type"
+msgstr ""
+
+#: src/integrations/geodirectory/helpers/geodirectory-helpers.php:119
+msgctxt "GeoDirectory"
+msgid "Any listing"
+msgstr ""
+
+#: src/integrations/geodirectory/helpers/geodirectory-helpers.php:159
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:64
+msgctxt "GeoDirectory"
+msgid "Listing type"
+msgstr ""
+
+#: src/integrations/geodirectory/helpers/geodirectory-helpers.php:168
+msgctxt "GeoDirectory"
+msgid "Listing"
+msgstr ""
+
+#: src/integrations/geodirectory/helpers/geodirectory-helpers.php:174
+msgctxt "GeoDirectory"
+msgid "Type to search the listings of the selected type."
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:61
+msgctxt "GeoDirectory"
+msgid "Listing ID"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:62
+msgctxt "GeoDirectory"
+msgid "Listing title"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:63
+msgctxt "GeoDirectory"
+msgid "Listing URL"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:65
+msgctxt "GeoDirectory"
+msgid "Listing status"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:66
+msgctxt "GeoDirectory"
+msgid "Listing author ID"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:67
+msgctxt "GeoDirectory"
+msgid "Listing categories"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:68
+msgctxt "GeoDirectory"
+msgid "Listing tags"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:69
+msgctxt "GeoDirectory"
+msgid "Featured"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:70
+msgctxt "GeoDirectory"
+msgid "Overall rating"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:71
+msgctxt "GeoDirectory"
+msgid "Review count"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:172
+msgctxt "GeoDirectory"
+msgid "Street"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:173
+msgctxt "GeoDirectory"
+msgid "Street 2"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:174
+msgctxt "GeoDirectory"
+msgid "City"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:175
+msgctxt "GeoDirectory"
+msgid "Region"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:176
+msgctxt "GeoDirectory"
+msgid "Country"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:177
+msgctxt "GeoDirectory"
+msgid "Zip"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:178
+msgctxt "GeoDirectory"
+msgid "Latitude"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:179
+msgctxt "GeoDirectory"
+msgid "Longitude"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:220
+msgctxt "GeoDirectory"
+msgid "Review ID"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:221
+msgctxt "GeoDirectory"
+msgid "Rating"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:222
+msgctxt "GeoDirectory"
+msgid "Review text"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:223
+msgctxt "GeoDirectory"
+msgid "Reviewer name"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:224
+msgctxt "GeoDirectory"
+msgid "Reviewer email"
+msgstr ""
+
+#: src/integrations/geodirectory/tokens/geodirectory-tokens.php:225
+msgctxt "GeoDirectory"
+msgid "Review approved"
+msgstr ""
+
+#. translators: %1$s: The selected listing
+#: src/integrations/geodirectory/triggers/geodirectory-review-submitted.php:38
+#, php-format
+msgctxt "GeoDirectory"
+msgid "A review is submitted on {{a listing:%1$s}}"
+msgstr ""
+
+#: src/integrations/geodirectory/triggers/geodirectory-review-submitted.php:43
+msgctxt "GeoDirectory"
+msgid "A review is submitted on {{a listing}}"
+msgstr ""
+
+#. translators: %1$s: The selected listing
+#: src/integrations/geodirectory/triggers/geodirectory-user-publishes-listing.php:40
+#, php-format
+msgctxt "GeoDirectory"
+msgid "A user publishes {{a listing:%1$s}}"
+msgstr ""
+
+#: src/integrations/geodirectory/triggers/geodirectory-user-publishes-listing.php:45
+msgctxt "GeoDirectory"
+msgid "A user publishes {{a listing}}"
+msgstr ""
+
+#. translators: %1$s: The selected listing
+#: src/integrations/geodirectory/triggers/geodirectory-user-submits-review.php:41
+#, php-format
+msgctxt "GeoDirectory"
+msgid "A user submits a review on {{a listing:%1$s}}"
+msgstr ""
+
+#: src/integrations/geodirectory/triggers/geodirectory-user-submits-review.php:46
+msgctxt "GeoDirectory"
+msgid "A user submits a review on {{a listing}}"
 msgstr ""
 
 #. translators: Contact Email
@@ -44218,6 +45447,65 @@ msgstr ""
 msgid "A user is removed from {{a recurring subscription product}}"
 msgstr ""
 
+#: src/integrations/metform/helpers/metform-helpers.php:111
+msgctxt "MetForm"
+msgid "Form"
+msgstr ""
+
+#: src/integrations/metform/helpers/metform-helpers.php:133
+msgctxt "MetForm"
+msgid "Any form"
+msgstr ""
+
+#: src/integrations/metform/tokens/metform-tokens.php:47
+msgctxt "MetForm"
+msgid "Form ID"
+msgstr ""
+
+#: src/integrations/metform/tokens/metform-tokens.php:48
+msgctxt "MetForm"
+msgid "Form name"
+msgstr ""
+
+#: src/integrations/metform/tokens/metform-tokens.php:49
+msgctxt "MetForm"
+msgid "Entry ID"
+msgstr ""
+
+#: src/integrations/metform/tokens/metform-tokens.php:50
+msgctxt "MetForm"
+msgid "Submission date"
+msgstr ""
+
+#: src/integrations/metform/tokens/metform-tokens.php:51
+msgctxt "MetForm"
+msgid "Submitter email"
+msgstr ""
+
+#. translators: %1$s: The selected form
+#: src/integrations/metform/triggers/metform-form-submitted.php:39
+#, php-format
+msgctxt "MetForm"
+msgid "{{A form:%1$s}} is submitted"
+msgstr ""
+
+#: src/integrations/metform/triggers/metform-form-submitted.php:44
+msgctxt "MetForm"
+msgid "{{A form}} is submitted"
+msgstr ""
+
+#. translators: %1$s: The selected form
+#: src/integrations/metform/triggers/metform-user-submits-form.php:39
+#, php-format
+msgctxt "MetForm"
+msgid "A user submits {{a form:%1$s}}"
+msgstr ""
+
+#: src/integrations/metform/triggers/metform-user-submits-form.php:44
+msgctxt "MetForm"
+msgid "A user submits {{a form}}"
+msgstr ""
+
 #: src/integrations/microsoft-teams/actions/microsoft-teams-channel-message.php:28
 msgctxt "Microsoft Teams"
 msgid "Send a message to {{a channel}}"
@@ -52216,6 +53504,517 @@ msgctxt "Sugar Calendar"
 msgid "A ticket for {{an event}} is purchased"
 msgstr ""
 
+#. translators: %1$s: The ticket
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:39
+#, php-format
+msgctxt "SupportCandy"
+msgid "Add a reply to {{a ticket:%1$s}}"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:45
+msgctxt "SupportCandy"
+msgid "Add a reply to {{a ticket}}"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:57
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:89
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:125
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:40
+msgctxt "SupportCandy"
+msgid "Ticket ID"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:63
+msgctxt "SupportCandy"
+msgid "Reply"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:69
+msgctxt "SupportCandy"
+msgid "Reply as"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:74
+msgctxt "SupportCandy"
+msgid "The reply is posted as this agent."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:85
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:111
+msgctxt "SupportCandy"
+msgid "Reply ID"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:108
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:160
+msgctxt "SupportCandy"
+msgid "SupportCandy is not available."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:116
+msgctxt "SupportCandy"
+msgid "A reply is required."
+msgstr ""
+
+#. translators: %d: The ticket ID
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:125
+#, php-format
+msgctxt "SupportCandy"
+msgid "Ticket %d was not found, or is deleted."
+msgstr ""
+
+#. translators: %d: The agent ID
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:138
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:202
+#, php-format
+msgctxt "SupportCandy"
+msgid "Agent %d is not an active SupportCandy agent."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-add-reply.php:155
+msgctxt "SupportCandy"
+msgid "SupportCandy did not save the reply."
+msgstr ""
+
+#. translators: %1$s: The ticket
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:39
+#, php-format
+msgctxt "SupportCandy"
+msgid "Create {{a ticket:%1$s}}"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:45
+msgctxt "SupportCandy"
+msgid "Create {{a ticket}}"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:58
+msgctxt "SupportCandy"
+msgid "Subject"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:64
+msgctxt "SupportCandy"
+msgid "Description"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:70
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:54
+msgctxt "SupportCandy"
+msgid "Customer email"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:73
+msgctxt "SupportCandy"
+msgid "An existing customer with this email is reused; otherwise a new customer is created."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:77
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:53
+msgctxt "SupportCandy"
+msgid "Customer name"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:80
+msgctxt "SupportCandy"
+msgid "Only used when a new customer is created."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:84
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:54
+msgctxt "SupportCandy"
+msgid "Status"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:92
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php:53
+msgctxt "SupportCandy"
+msgid "Priority"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:100
+msgctxt "SupportCandy"
+msgid "Category"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:108
+msgctxt "SupportCandy"
+msgid "Assigned agent"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:129
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:43
+msgctxt "SupportCandy"
+msgid "Ticket URL"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:133
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:41
+msgctxt "SupportCandy"
+msgid "Ticket subject"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:137
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:44
+msgctxt "SupportCandy"
+msgid "Ticket status"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:141
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:55
+msgctxt "SupportCandy"
+msgid "Customer ID"
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:171
+msgctxt "SupportCandy"
+msgid "A subject and a description are required."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:175
+msgctxt "SupportCandy"
+msgid "A valid customer email is required."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:181
+msgctxt "SupportCandy"
+msgid "Pick a status, a priority and a category that exist in SupportCandy."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:189
+msgctxt "SupportCandy"
+msgid "No priority was picked, and SupportCandy’s Priority field has no default priority that exists. Pick a priority, or set the field’s default value in SupportCandy."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:193
+msgctxt "SupportCandy"
+msgid "No category was picked, and SupportCandy’s Category field has no default category that exists. Pick a category, or set the field’s default value in SupportCandy."
+msgstr ""
+
+#. translators: %s: Comma-separated custom field names
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:214
+#, php-format
+msgctxt "SupportCandy"
+msgid "SupportCandy cannot store the value given for: %s."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:223
+msgctxt "SupportCandy"
+msgid "The customer could not be found or created."
+msgstr ""
+
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:259
+msgctxt "SupportCandy"
+msgid "SupportCandy did not create the ticket."
+msgstr ""
+
+#. translators: %d: The ticket ID
+#: src/integrations/supportcandy/actions/supportcandy-create-ticket.php:283
+#, php-format
+msgctxt "SupportCandy"
+msgid "Ticket %d was created, but SupportCandy did not save its description."
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-custom-fields.php:106
+msgctxt "SupportCandy"
+msgid "Leave empty to use the field's default value."
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-custom-fields.php:110
+msgctxt "SupportCandy"
+msgid "YYYY-MM-DD HH:MM"
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-custom-fields.php:214
+msgctxt "SupportCandy"
+msgid "Default value"
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-helpers.php:64
+msgctxt "SupportCandy"
+msgid "Any status"
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-helpers.php:84
+msgctxt "SupportCandy"
+msgid "Any priority"
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-helpers.php:110
+msgctxt "SupportCandy"
+msgid "SupportCandy's default priority"
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-helpers.php:139
+msgctxt "SupportCandy"
+msgid "SupportCandy's default category"
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-helpers.php:178
+msgctxt "SupportCandy"
+msgid "SupportCandy's default assignment"
+msgstr ""
+
+#: src/integrations/supportcandy/helpers/supportcandy-helpers.php:241
+msgctxt "SupportCandy"
+msgid "Any agent"
+msgstr ""
+
+#. translators: %d: The record ID
+#: src/integrations/supportcandy/helpers/supportcandy-helpers.php:321
+#, php-format
+msgctxt "SupportCandy"
+msgid "#%d"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:42
+msgctxt "SupportCandy"
+msgid "Ticket description"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:45
+msgctxt "SupportCandy"
+msgid "Ticket status ID"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:46
+msgctxt "SupportCandy"
+msgid "Ticket priority"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:47
+msgctxt "SupportCandy"
+msgid "Ticket priority ID"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:48
+msgctxt "SupportCandy"
+msgid "Ticket category"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:49
+msgctxt "SupportCandy"
+msgid "Ticket category ID"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:50
+msgctxt "SupportCandy"
+msgid "Ticket tags"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:51
+msgctxt "SupportCandy"
+msgid "Assigned agents"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:52
+msgctxt "SupportCandy"
+msgid "Assigned agent IDs"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:56
+msgctxt "SupportCandy"
+msgid "Customer WordPress user ID"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:57
+msgctxt "SupportCandy"
+msgid "Ticket date created"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:112
+msgctxt "SupportCandy"
+msgid "Reply body"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:113
+msgctxt "SupportCandy"
+msgid "Reply author name"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:114
+msgctxt "SupportCandy"
+msgid "Reply author email"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:115
+msgctxt "SupportCandy"
+msgid "Reply author WordPress user ID"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:116
+msgctxt "SupportCandy"
+msgid "Reply author is an agent"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:117
+msgctxt "SupportCandy"
+msgid "Reply date"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:147
+msgctxt "SupportCandy"
+msgid "Yes"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:148
+msgctxt "SupportCandy"
+msgid "No"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:161
+msgctxt "SupportCandy"
+msgid "Note ID"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:162
+msgctxt "SupportCandy"
+msgid "Note body"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:163
+msgctxt "SupportCandy"
+msgid "Note author name"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:164
+msgctxt "SupportCandy"
+msgid "Note author email"
+msgstr ""
+
+#: src/integrations/supportcandy/tokens/supportcandy-tokens.php:165
+msgctxt "SupportCandy"
+msgid "Note date"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-reply-posted.php:35
+#: src/integrations/supportcandy/triggers/supportcandy-reply-posted.php:39
+msgctxt "SupportCandy"
+msgid "A reply is posted to a ticket"
+msgstr ""
+
+#. translators: %1$s: The selected agent
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php:38
+#, php-format
+msgctxt "SupportCandy"
+msgid "A ticket is assigned to {{an agent:%1$s}}"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php:44
+msgctxt "SupportCandy"
+msgid "A ticket is assigned to {{an agent}}"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php:55
+msgctxt "SupportCandy"
+msgid "Agent"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php:137
+msgctxt "SupportCandy"
+msgid "Previous agents"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php:138
+msgctxt "SupportCandy"
+msgid "Newly assigned agents"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php:139
+msgctxt "SupportCandy"
+msgid "Newly assigned agent IDs"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php:140
+msgctxt "SupportCandy"
+msgid "Agent email"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-created.php:37
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-created.php:41
+msgctxt "SupportCandy"
+msgid "A ticket is created"
+msgstr ""
+
+#. translators: %1$s: The selected priority
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php:36
+#, php-format
+msgctxt "SupportCandy"
+msgid "A ticket changes to {{a priority:%1$s}}"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php:42
+msgctxt "SupportCandy"
+msgid "A ticket changes to {{a priority}}"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php:130
+msgctxt "SupportCandy"
+msgid "Previous priority"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php:131
+msgctxt "SupportCandy"
+msgid "Previous priority ID"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php:132
+msgctxt "SupportCandy"
+msgid "New priority"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php:133
+msgctxt "SupportCandy"
+msgid "New priority ID"
+msgstr ""
+
+#. translators: %1$s: The selected status
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:37
+#, php-format
+msgctxt "SupportCandy"
+msgid "A ticket changes to {{a status:%1$s}}"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:43
+msgctxt "SupportCandy"
+msgid "A ticket changes to {{a status}}"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:137
+msgctxt "SupportCandy"
+msgid "Previous status"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:138
+msgctxt "SupportCandy"
+msgid "Previous status ID"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:139
+msgctxt "SupportCandy"
+msgid "New status"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:140
+msgctxt "SupportCandy"
+msgid "New status ID"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:141
+msgctxt "SupportCandy"
+msgid "Changed by name"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:142
+msgctxt "SupportCandy"
+msgid "Changed by email"
+msgstr ""
+
+#: src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php:143
+msgctxt "SupportCandy"
+msgid "Changed by customer ID"
+msgstr ""
+
 #: src/integrations/sure-forms/helpers/sure-forms-helpers.php:24
 msgctxt "Sure Forms"
 msgid "Any form"
@@ -52694,6 +54493,64 @@ msgstr ""
 #: src/integrations/surecart/triggers/surecart-purchase-product.php:48
 msgctxt "SureCart"
 msgid "A user purchases {{a product}}"
+msgstr ""
+
+#: src/integrations/suremail/tokens/suremail-tokens.php:40
+msgctxt "SureMail"
+msgid "To"
+msgstr ""
+
+#: src/integrations/suremail/tokens/suremail-tokens.php:41
+msgctxt "SureMail"
+msgid "Subject"
+msgstr ""
+
+#: src/integrations/suremail/tokens/suremail-tokens.php:42
+msgctxt "SureMail"
+msgid "Body"
+msgstr ""
+
+#: src/integrations/suremail/tokens/suremail-tokens.php:43
+msgctxt "SureMail"
+msgid "Headers"
+msgstr ""
+
+#: src/integrations/suremail/tokens/suremail-tokens.php:44
+msgctxt "SureMail"
+msgid "Attachments"
+msgstr ""
+
+#: src/integrations/suremail/triggers/suremail-email-blocked.php:40
+#: src/integrations/suremail/triggers/suremail-email-blocked.php:41
+msgctxt "SureMail"
+msgid "An email is blocked from sending"
+msgstr ""
+
+#: src/integrations/suremail/triggers/suremail-email-blocked.php:68
+msgctxt "SureMail"
+msgid "Flagged categories"
+msgstr ""
+
+#: src/integrations/suremail/triggers/suremail-email-failed.php:42
+#: src/integrations/suremail/triggers/suremail-email-failed.php:43
+msgctxt "SureMail"
+msgid "An email fails to send"
+msgstr ""
+
+#: src/integrations/suremail/triggers/suremail-email-failed.php:69
+msgctxt "SureMail"
+msgid "Log ID"
+msgstr ""
+
+#: src/integrations/suremail/triggers/suremail-email-failed.php:74
+msgctxt "SureMail"
+msgid "Error message"
+msgstr ""
+
+#: src/integrations/suremail/triggers/suremail-email-sent.php:43
+#: src/integrations/suremail/triggers/suremail-email-sent.php:44
+msgctxt "SureMail"
+msgid "An email is sent"
 msgstr ""
 
 #. translators: SureMembers access group name
@@ -56712,8 +58569,8 @@ msgid "A user earns {{a number of}} %1$s"
 msgstr ""
 
 #. translators: %1$s is the credit designation label (plural).
-#: src/integrations/uncanny-ceus/triggers/uncannyceus-earns-number-ceus.php:65
-#: src/integrations/uncanny-ceus/triggers/uncannyceus-earnsceus.php:65
+#: src/integrations/uncanny-ceus/triggers/uncannyceus-earns-number-ceus.php:68
+#: src/integrations/uncanny-ceus/triggers/uncannyceus-earnsceus.php:68
 #, php-format
 msgctxt "Uncanny CEUs"
 msgid "Number of %1$s"
@@ -56733,7 +58590,7 @@ msgctxt "Uncanny CEUs"
 msgid "A user earns {{a number of}} or more %1$s"
 msgstr ""
 
-#: src/integrations/uncanny-ceus/triggers/uncannyceus-earns-numbers-more-than.php:61
+#: src/integrations/uncanny-ceus/triggers/uncannyceus-earns-numbers-more-than.php:64
 msgctxt "Uncanny CEUs"
 msgid "Number"
 msgstr ""

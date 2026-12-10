@@ -67,6 +67,26 @@ class Gravity_Forms_Integration extends \Uncanny_Automator\Integration {
 	 */
 	protected function load_shared_hooks() {
 		$this->build_dependencies();
+
+		add_filter( 'gform_disable_dom_parser', array( $this, 'skip_page_parser_on_automator_rest_requests' ) );
+	}
+
+	/**
+	 * Keep Gravity Forms from buffering Automator's REST requests.
+	 *
+	 * Gravity Forms buffers a whole page so it can place its hooks script in the HTML, and means to leave REST
+	 * requests alone. It decides on `init`, before WordPress has marked the request as REST, so it buffers
+	 * them anyway and holds the whole response in memory until the request ends. Automator's REST requests
+	 * load this integration before that decision is made, so answering here is in time.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param mixed $disabled Whether Gravity Forms' page parser is already switched off.
+	 *
+	 * @return bool
+	 */
+	public function skip_page_parser_on_automator_rest_requests( $disabled ) {
+		return (bool) $disabled || \is_automator_rest_request();
 	}
 
 	/**

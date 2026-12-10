@@ -3,6 +3,7 @@
 namespace Uncanny_Automator\Integrations\Uncanny_Ceus;
 
 use Uncanny_Automator\Recipe\Abstract_Helpers;
+use WP_User;
 
 /**
  * Class Uncanny_Ceus_Helpers
@@ -69,6 +70,30 @@ class Uncanny_Ceus_Helpers extends Abstract_Helpers {
 		}
 
 		return $run_automator_actions;
+	}
+
+	/**
+	 * The user a CEU award belongs to: the one Uncanny CEUs hands its award hook.
+	 *
+	 * An administrator other than the logged-in user is never bound to a run.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param mixed $user The award hook's first argument.
+	 *
+	 * @return int The user's ID, or 0 when the hook names no user a run can be bound to.
+	 */
+	public function get_award_user_id( $user ) {
+
+		if ( ! $user instanceof WP_User || 0 === $user->ID ) {
+			return 0;
+		}
+
+		if ( ! automator_can_bind_user( $user ) ) {
+			return 0;
+		}
+
+		return $user->ID;
 	}
 
 	/**

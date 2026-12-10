@@ -2,9 +2,9 @@
 Contributors: uncannyautomator, uncannyowl, smub
 Tags: ai, mcp server, automation, claude, chatgpt
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 8.1.2
+Stable tag: 8.2.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -205,12 +205,15 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [Asgaros Forum](https://automatorplugin.com/integration/asgaros-forum/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Automator Core](https://automatorplugin.com/integration/automator-core/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Automator for PayPal](https://automatorplugin.com/integration/automator-for-paypal/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[BackWPup](https://automatorplugin.com/integration/backwpup/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [BadgeOS](https://automatorplugin.com/integration/badgeos/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [bbPress](https://automatorplugin.com/integration/bbpress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Beaver Builder](https://automatorplugin.com/integration/beaver-builder/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Bit Form](https://automatorplugin.com/integration/bit-form/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Bricks Builder](https://automatorplugin.com/integration/bricks-builder/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [BuddyBoss](https://automatorplugin.com/integration/buddyboss/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [BuddyPress](https://automatorplugin.com/integration/buddypress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Business Directory Plugin](https://automatorplugin.com/integration/business-directory-plugin/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Caldera Forms](https://automatorplugin.com/integration/caldera-forms/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [CartFlows](https://automatorplugin.com/integration/cartflows/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Charitable](https://automatorplugin.com/integration/charitable/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -246,12 +249,14 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [FluentCart](https://automatorplugin.com/integration/fluentcart/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [FluentCommunity](https://automatorplugin.com/integration/fluentcommunity/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [FluentCRM](https://automatorplugin.com/integration/fluentcrm/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[FluentSMTP](https://automatorplugin.com/integration/fluentsmtp/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Formatter](https://automatorplugin.com/integration/formatter/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Formidable Forms](https://automatorplugin.com/integration/formidable-forms/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Forminator](https://automatorplugin.com/integration/forminator/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [FunnelKit Automations](https://automatorplugin.com/integration/autonami/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [GamiPress](https://automatorplugin.com/integration/gamipress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Generator](https://automatorplugin.com/integration/generator/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[GeoDirectory](https://automatorplugin.com/integration/geodirectory/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [GiveWP](https://automatorplugin.com/integration/givewp/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Google Sheets Web App](https://automatorplugin.com/integration/sheets-web-app/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Gravity Forms](https://automatorplugin.com/integration/gravity-forms/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -290,6 +295,7 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [MemberPress](https://automatorplugin.com/integration/memberpress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [MemberPress Courses](https://automatorplugin.com/integration/memberpress-courses/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Meta Box](https://automatorplugin.com/integration/meta-box/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[MetForm](https://automatorplugin.com/integration/metform/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Modern Events Calendar](https://automatorplugin.com/integration/modern-events-calendar/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [MonsterInsights](https://automatorplugin.com/integration/monsterinsights/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [myCred](https://automatorplugin.com/integration/mycred/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -330,8 +336,10 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [Studiocart](https://automatorplugin.com/integration/studiocart/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Sucuri Security](https://automatorplugin.com/integration/sucuri-security/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Sugar Calendar](https://automatorplugin.com/integration/sugar-calendar/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[SupportCandy](https://automatorplugin.com/integration/supportcandy/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [SureCart](https://automatorplugin.com/integration/surecart/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [SureForms](https://automatorplugin.com/integration/sureforms/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[SureMail](https://automatorplugin.com/integration/suremail/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [SureMembers](https://automatorplugin.com/integration/suremembers/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [The Events Calendar](https://automatorplugin.com/integration/the-events-calendar/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Thrive Apprentice](https://automatorplugin.com/integration/thrive-apprentice/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -468,6 +476,10 @@ No. Managing your site, building recipes and building pages are all done in plai
 
 Unlimited tool usage for a connected AI, the complete library of Pro triggers, actions and tokens, advanced workflow logic (delays, schedules, conditions, loops, data tools, incoming webhooks), unlimited app actions, and, on higher plans, more sites and addons. See [https://automatorplugin.com/pricing/](https://automatorplugin.com/pricing/).
 
+= Where can I get support? =
+
+Post your question in the [support forum](https://wordpress.org/support/plugin/uncanny-automator/) and our team will answer it there. The forum is public, so leave out license keys, passwords and other private details. Customers with an active Uncanny Automator Pro license get priority support through [our help desk](https://automatorplugin.com/automator-support/?utm_source=wp-repo&utm_medium=readme&utm_content=faq-support).
+
 == Screenshots ==
 
 1. Connect your AI in 60 seconds at mcp.automatorplugin.com. Claude managing a WordPress site through Uncanny Automator.
@@ -478,6 +490,77 @@ Unlimited tool usage for a connected AI, the complete library of Pro triggers, a
 6. The recipe log: every run, every step, whether an AI or a schedule started it.
 
 == Changelog ==
+
+= 8.2.0 [2026-12-10] =
+
+**New Integration:**
+
+* [BackWPup](https://automatorplugin.com/integration/backwpup/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #9585
+* [Bit Form](https://automatorplugin.com/integration/bit-form/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8466
+* [Business Directory Plugin](https://automatorplugin.com/integration/business-directory-plugin/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7541
+* [FluentSMTP](https://automatorplugin.com/integration/fluentsmtp/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8464
+* [GeoDirectory](https://automatorplugin.com/integration/geodirectory/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7545
+* [MetForm](https://automatorplugin.com/integration/metform/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8463
+* [SupportCandy](https://automatorplugin.com/integration/supportcandy/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8467
+* [SureMail](https://automatorplugin.com/integration/suremail/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8462
+
+**New Triggers:**
+
+* BackWPup - A backup job fails #9583
+* BackWPup - A backup job is completed #9584
+* Bit Form - A form is submitted #8590
+* Bit Form - A user submits a form #8736
+* Business Directory Plugin - A listing's status changes to a status #7568
+* Business Directory Plugin - A payment is completed #7567
+* Business Directory Plugin - A user edits a listing #7569
+* Business Directory Plugin - A user submits a listing in a category #7570
+* FluentSMTP - An email fails to send #8591
+* GeoDirectory - A review is submitted on a listing #8741
+* GeoDirectory - A user publishes a listing #7590
+* GeoDirectory - A user submits a review on a listing #7592
+* MetForm - A form is submitted #8589
+* MetForm - A user submits a form #8738
+* SupportCandy - A reply is posted to a ticket #8597
+* SupportCandy - A ticket changes to a priority #8595
+* SupportCandy - A ticket changes to a status #8598
+* SupportCandy - A ticket is assigned to an agent #8596
+* SupportCandy - A ticket is created #8599
+* SureMail - An email fails to send #8688
+* SureMail - An email is blocked from sending #8687
+* SureMail - An email is sent #8689
+
+**New Actions:**
+
+* BackWPup - Run a backup job #9582
+* Bit Form - Add a note to a form entry #8588
+* Business Directory Plugin - Create a listing #7566
+* Business Directory Plugin - Set a listing's status to a status #7565
+* Business Directory Plugin - Update a listing #7564
+* SupportCandy - Add a reply to a ticket #8593
+* SupportCandy - Create a ticket #8594
+
+**Added:**
+
+* Support - Sites without an active Pro license now get links to the WordPress.org support forum #9934
+
+**Fixed:**
+
+* Automator MCP - Fixed connecting an AI app showing the same error for a missing wp-config.php key and for a failed save. #10019
+* Easy Digital Downloads - Fixed the order total trigger showing a "$" before the amount in its sentence. #10011
+* FluentCRM - Fixed the run log Details not showing repeater rows when one column is a toggle. #10025
+* Licensing - Fixed entering a Pro license key on a Lite site installing Pro without the license. #10013
+* Loops - Fixed a recipe that ran during the update from 7.x to 8.x completing without running its loop. #9865
+* Recipe Builder - Fixed repeater selects that load their options on open showing empty when a saved action is reopened. #10030
+* Recipe Builder - Fixed text fields losing %20 escapes when a recipe is saved. #9965
+* Recipe Builder - Fixed token names with an apostrophe or "&" showing as HTML codes. #10009
+* Recipe Templates - Fixed the template library failing to load with a 500 error. #9957
+* Uncanny CEUs - Fixed the CEU award triggers running recipes for the logged-in user instead of the user who earned the credits. #9792
+
+**Under the hood:**
+
+* Facebook Lead Ads - Fixed the webhook accepting leads from anyone instead of only through the platform's signed delivery. #10026
+* Recipe Builder - Fixed the recipe picker accepting malformed links and connection messages from other windows. #10033
+* Uncanny CEUs - The three CEU award triggers are now provided by the Uncanny CEUs plugin. #9793
 
 = 8.1.2 [2026-12-03] =
 
