@@ -139,6 +139,9 @@ class Pro_Auto_Install {
 	/**
 	 * Generate download link by activating license and retrieving download URL.
 	 *
+	 * The activated license is stored before the download is asked for, so Pro
+	 * starts up licensed however it ends up installed.
+	 *
 	 * @param string $license_key The license key to activate.
 	 *
 	 * @throws Exception If license activation or download link retrieval fails.
@@ -146,9 +149,28 @@ class Pro_Auto_Install {
 	 * @return string Download URL for the plugin ZIP file.
 	 */
 	private function generate_download_link( $license_key ) {
-		$this->activate_license_request( $license_key );
+		$this->store_license( $license_key, $this->activate_license_request( $license_key ) );
 
 		return $this->retrieve_download_link( $license_key );
+	}
+
+	/**
+	 * Store the license the store activated for this site, in the options Pro
+	 * reads its license from and with the values Pro's own "Activate license"
+	 * button stores. Without them Pro starts up unlicensed and asks for the key
+	 * again.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param string $license_key The activated license key.
+	 * @param array  $license     The store's reply to the activation.
+	 *
+	 * @return void
+	 */
+	private function store_license( $license_key, array $license ) {
+		automator_update_option( 'uap_automator_pro_license_key', $license_key );
+		automator_update_option( 'uap_automator_pro_license_status', (string) ( $license['license'] ?? '' ) );
+		automator_update_option( 'uap_automator_pro_license_expiry', (string) ( $license['expires'] ?? '' ) );
 	}
 
 	/**
@@ -158,7 +180,7 @@ class Pro_Auto_Install {
 	 *
 	 * @throws Exception If activation request fails or license is invalid.
 	 *
-	 * @return void
+	 * @return array The store's reply to a successful activation.
 	 */
 	private function activate_license_request( $license_key ) {
 		$args = array(
@@ -187,6 +209,8 @@ class Pro_Auto_Install {
 		if ( empty( $data['success'] ) ) {
 			throw new Exception( esc_html( self::LICENSE_ACTIVATION_FAILED ) );
 		}
+
+		return $data;
 	}
 
 	/**

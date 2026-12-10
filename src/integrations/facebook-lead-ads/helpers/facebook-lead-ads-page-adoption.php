@@ -100,7 +100,6 @@ class Facebook_Lead_Ads_Page_Adoption {
 	const MODE_SIGNED     = 'signed';
 	const MODE_SETTING_UP = 'setting_up';
 	const MODE_RECONNECT  = 'reconnect';
-	const MODE_LEGACY     = 'legacy';
 
 	/**
 	 * Why a page needs the user to connect Facebook again.
@@ -409,7 +408,7 @@ class Facebook_Lead_Ads_Page_Adoption {
 	public function delivery_mode( $page_id ) {
 
 		if ( ! Platform_Http::platform_enabled() || ! $this->registration->is_settled() ) {
-			return self::MODE_LEGACY;
+			return self::MODE_SETTING_UP;
 		}
 
 		if ( $this->is_refused( (string) $page_id ) ) {

@@ -43,6 +43,24 @@ class Admin_Settings_General_License {
 		// Add content
 		$this->add_licensing_failure_notice();
 		$this->add_automator_free_content();
+		add_action( 'automator_settings_general_license_content', array( $this, 'community_support_link' ), 20 );
+	}
+
+	/**
+	 * Offer community support in both the Free and Pro License tab.
+	 *
+	 * @since 8.2.0
+	 * @return void
+	 */
+	public function community_support_link() {
+		if ( ! Community_Support::is_offered() ) {
+			return;
+		}
+		?>
+		<p id="automator-license-community-support">
+			<?php echo wp_kses_post( Community_Support::link( esc_html_x( 'Ask in the support forum', 'License tab link to the support forum', 'uncanny-automator' ) ) ); ?>
+		</p>
+		<?php
 	}
 
 	/**

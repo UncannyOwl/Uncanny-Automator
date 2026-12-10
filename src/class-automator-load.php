@@ -721,6 +721,7 @@ class Automator_Load {
 		$classes['Ai_Connection_State']            = UA_ABSPATH . 'src/core/admin/class-ai-connection-state.php';
 		$classes['Admin_Ai_Menu']                  = UA_ABSPATH . 'src/core/admin/class-admin-ai-menu.php';
 		$classes['Admin_Menu_Order']               = UA_ABSPATH . 'src/core/admin/class-admin-menu-order.php';
+		$classes['Community_Support']              = UA_ABSPATH . 'src/core/admin/class-community-support.php';
 
 		$classes['Api_Log'] = UA_ABSPATH . 'src/core/admin/api-log/class-api-log.php';
 

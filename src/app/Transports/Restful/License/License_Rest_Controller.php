@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace Uncanny_Automator\App\Transports\Restful\License;
 
 use Uncanny_Automator\App\Plan\Addons\Services\License_Summary_Service;
+use Uncanny_Automator\App\Transports\Restful\Utilities\Traits\Rest_Responses;
 use Uncanny_Automator\App\Transports\Restful\Utilities\Traits\Restful_Permissions;
+use Uncanny_Automator\Community_Support;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -12,12 +14,14 @@ use WP_REST_Response;
  * License REST registration hub.
  *
  * Static-only. Provides the read-only `GET /uap/v2/license/get-summary`
- * endpoint the AddOns page and the upgrade banners read. Single endpoint —
- * no `Routes/` split.
+ * endpoint the AddOns page and the upgrade banners read, and the read-only
+ * `GET /uap/v2/license/get-support` endpoint that says where the site gets
+ * support. Two inline handlers, no `Routes/` split.
  */
 final class License_Rest_Controller {
 
 	use Restful_Permissions;
+	use Rest_Responses;
 
 	/**
 	 * Namespace for the REST API.
@@ -50,6 +54,40 @@ final class License_Rest_Controller {
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( self::class, 'get_summary' ),
 					'permission_callback' => array( self::class, 'permissions_check' ),
+				),
+			)
+		);
+
+		// GET /uap/v2/license/get-support
+		register_rest_route(
+			self::NAMESPACE_ID,
+			'/' . self::REST_BASE . '/get-support',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => array( self::class, 'get_support' ),
+					'permission_callback' => array( self::class, 'permissions_check' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * GET handler. Whether the site is sent to the community support forum:
+	 * the same answer every PHP screen gets from `Community_Support`, read
+	 * from stored license state alone, so it never waits on the platform.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param WP_REST_Request $request Incoming request.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public static function get_support( WP_REST_Request $request ): WP_REST_Response {
+		return self::success(
+			array(
+				'support' => array(
+					'community_forum' => Community_Support::is_offered(),
 				),
 			)
 		);

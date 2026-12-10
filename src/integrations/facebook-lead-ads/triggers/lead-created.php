@@ -127,7 +127,7 @@ class Lead_Created extends \Uncanny_Automator\Recipe\App_Trigger {
 
 		$tokens[] = array(
 			'tokenId'   => 'LEAD_SOURCE',
-			'tokenName' => esc_html_x( 'Lead source (signed or legacy)', 'Facebook Lead Ads', 'uncanny-automator' ),
+			'tokenName' => esc_html_x( 'Lead source', 'Facebook Lead Ads', 'uncanny-automator' ),
 		);
 
 		$form_fields = (array) automator_safe_unserialize( $trigger['meta'][ $this->helpers->get_const( 'FORM_FIELDS_META_KEY' ) ] ?? '' );
@@ -145,15 +145,13 @@ class Lead_Created extends \Uncanny_Automator\Recipe\App_Trigger {
 	/**
 	 * Populate the tokens with actual values when a trigger runs.
 	 *
-	 * The lead's field values come from the signed event when it carries
-	 * them, and are fetched with get_lead, with this site's own page token,
-	 * otherwise: a legacy forward, or a signed lead the platform could not
-	 * fetch (`lead` null: the page would not release it, or Graph rejected
-	 * the platform's stored token). A get_lead that fails leaves the ids, as
-	 * it always has. LEAD_SOURCE is the path the lead arrived by, so a signed
-	 * lead whose fields were fetched here is still `signed`. Only the signed
-	 * fanout sets `verified_lead` and `source`, at the top level of the hook
-	 * argument; the legacy REST route passes its POST under `data`.
+	 * The lead's field values come from the signed event when it carries them,
+	 * and are fetched with get_lead, with this site's own page token,
+	 * otherwise: a signed lead the platform could not fetch (`lead` null: the
+	 * page would not release it, or Graph rejected the platform's stored
+	 * token). A get_lead that fails leaves the ids. LEAD_SOURCE is `signed`:
+	 * every lead is, and the token stays so a saved recipe that reads it keeps
+	 * its value.
 	 *
 	 * @param mixed[] $trigger The Trigger args.
 	 * @param mixed[] $hook_args The accepted action hook arguments.
@@ -164,7 +162,6 @@ class Lead_Created extends \Uncanny_Automator\Recipe\App_Trigger {
 
 		$arg     = isset( $hook_args[0] ) && is_array( $hook_args[0] ) ? $hook_args[0] : array();
 		$payload = $arg['data']['data'] ?? array();
-		$signed  = 'platform_signed' === ( $arg['source'] ?? '' );
 
 		$json       = wp_json_encode( (array) $payload, true );
 		$leadgen_id = $payload['leadgen_id'] ?? '';
@@ -175,10 +172,10 @@ class Lead_Created extends \Uncanny_Automator\Recipe\App_Trigger {
 			'PAGE_ID'      => $payload['page_id'] ?? '',
 			'LEADGEN_ID'   => $leadgen_id,
 			'FORM_ID'      => $payload['form_id'] ?? '',
-			'LEAD_SOURCE'  => $signed ? 'signed' : 'legacy',
+			'LEAD_SOURCE'  => 'signed',
 		);
 
-		$the_lead = $signed && isset( $arg['verified_lead']['field_data'] ) && is_array( $arg['verified_lead']['field_data'] )
+		$the_lead = isset( $arg['verified_lead']['field_data'] ) && is_array( $arg['verified_lead']['field_data'] )
 			? $arg['verified_lead']
 			: $this->api->get_lead( absint( $trigger['meta'][ $this->trigger_meta ] ?? 0 ), $leadgen_id );
 
@@ -206,6 +203,11 @@ class Lead_Created extends \Uncanny_Automator\Recipe\App_Trigger {
 	 * @return bool True if the trigger is valid, false otherwise.
 	 */
 	public function validate( $trigger, $hook_args ) {
+
+		// Only the signed fanout sets `source`, at the top level of the argument.
+		if ( 'platform_signed' !== ( $hook_args[0]['source'] ?? '' ) ) {
+			return false;
+		}
 
 		$entry = $hook_args[0]['data']['data'] ?? array();
 

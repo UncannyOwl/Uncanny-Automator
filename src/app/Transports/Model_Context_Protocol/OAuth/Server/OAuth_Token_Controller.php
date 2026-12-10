@@ -7,7 +7,6 @@ use Uncanny_Automator\App\Transports\Model_Context_Protocol\Mcp_Auth_Log;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\Hosted_Bridge\Hosted_License_Seal;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\Hosted_Bridge\Hosted_Removal_Notices;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Authenticated_Token_Context;
-use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Internal_Token_Configuration;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Token_Manager;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Domain\Token_Exchange_Failure;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Domain\Token_Exchange_Policy;
@@ -443,11 +442,8 @@ final class OAuth_Token_Controller {
 		$refresh = null;
 		if ( in_array( Authenticated_Token_Context::SCOPE_OFFLINE_ACCESS, $scopes, true ) ) {
 			$refresh = $this->refresh_tokens->issue( $user_id, $scopes, $client, $grant_issued_at );
-			if ( ! is_array( $refresh ) ) {
-				$message = ( new Internal_Token_Configuration() )->is_ready()
-					? 'The refresh token could not be issued.'
-					: 'This site needs unique security keys in wp-config.php before AI apps can stay connected.';
-				return $this->error( 'server_error', $message, 500, false, 'UA-MCP-514' );
+			if ( $refresh instanceof Token_Exchange_Failure ) {
+				return $this->granted_failure_response( $refresh, $user_id );
 			}
 		}
 
@@ -772,9 +768,33 @@ final class OAuth_Token_Controller {
 			$failure->get_status(),
 			false,
 			$failure->get_ref(),
-			'',
+			$failure->get_log_detail(),
 			$failure->get_headers()
 		);
+	}
+
+	/**
+	 * Log and answer a failure that happened after the authorization code was consumed.
+	 *
+	 * Only a client holding a valid, PKCE-verified code gets here, once per code,
+	 * so the entry cannot flood the log: it skips the unauthenticated sampling
+	 * that would drop it within a minute of any other refusal, and it names the
+	 * administrator whose approval failed.
+	 *
+	 * @since 8.2.0
+	 */
+	private function granted_failure_response( Token_Exchange_Failure $failure, int $user_id ): WP_REST_Response {
+		Mcp_Auth_Log::record(
+			'token_exchange',
+			$failure->get_error(),
+			array(
+				'detail'  => '' !== $failure->get_log_detail() ? $failure->get_log_detail() : $failure->get_description(),
+				'ref'     => $failure->get_ref(),
+				'user_id' => $user_id,
+			)
+		);
+
+		return $this->error_response( $failure->get_error(), $failure->get_description(), $failure->get_status(), false, $failure->get_ref(), $failure->get_headers() );
 	}
 
 	/**
@@ -795,6 +815,16 @@ final class OAuth_Token_Controller {
 				'ref'    => $ref,
 			)
 		);
+
+		return $this->error_response( $error, $description, $status, $basic_challenge, $ref, $extra_headers );
+	}
+
+	/**
+	 * Build the no-store OAuth error body, with the ref appended for support.
+	 *
+	 * @since 8.2.0
+	 */
+	private function error_response( string $error, string $description, int $status, bool $basic_challenge, string $ref, array $extra_headers ): WP_REST_Response {
 		if ( '' !== $ref ) {
 			$description .= ' (' . $ref . ')';
 		}

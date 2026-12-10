@@ -164,6 +164,8 @@ final class Log_Action_Outputs {
 	 * The names of the tokens the action declares, keyed by token id. Empty when the action is no longer in the
 	 * recipe and the recipe has no code for it either.
 	 *
+	 * A name is defined escaped for HTML and the log prints a label as text, so each name is decoded once.
+	 *
 	 * @param int    $action_id Action post id.
 	 * @param string $code      The action's code from the recipe, '' when unknown.
 	 * @param int    $recipe_id Recipe id.
@@ -183,7 +185,7 @@ final class Log_Action_Outputs {
 			$id   = is_array( $token ) ? (string) ( $token['tokenId'] ?? '' ) : '';
 			$name = is_array( $token ) ? (string) ( $token['tokenName'] ?? '' ) : '';
 			if ( '' !== $id && '' !== $name ) {
-				$names[ $id ] = $name;
+				$names[ $id ] = html_entity_decode( $name, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 			}
 		}
 

@@ -757,9 +757,9 @@ class Recipe_Manifest {
 	 * - Unified block-modifier rows and items nested under uo-block rows
 	 *   resolve to their recipe through the `recipe_id` meta stamp every
 	 *   unified row carries, so block nesting depth doesn't matter.
-	 * - Legacy uo-loop/uo-loop-filter shapes are NOT queried: the atomic
-	 *   loops→blocks migration on 8.0.0 load folds them to unified rows
-	 *   before any recipe can run.
+	 * - 7.x uo-loop/uo-loop-filter rows are read only until the loop fold
+	 *   is recorded as done: this rebuild runs when the plugin version
+	 *   changes, before that fold runs on `init`.
 	 * - Legacy action conditions live in a recipe-meta blob —
 	 *   merge_conditions_into_manifest() owns that outlier.
 	 *
@@ -767,7 +767,9 @@ class Recipe_Manifest {
 	 */
 	private function full_rebuild() {
 
+		// 7.x loops first: a loop another request folds between these reads is then read twice, never missed.
 		$results = array_merge(
+			$this->query_unfolded_loop_codes(),
 			$this->query_direct_child_codes(),
 			$this->query_block_modifier_codes(),
 			$this->query_block_nested_item_codes()
@@ -911,6 +913,64 @@ class Recipe_Manifest {
 			OBJECT
 		);
 		// phpcs:enable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+	}
+
+	/**
+	 * Item codes held by 7.x loops the loop fold has not folded yet: their
+	 * loop filters and the actions inside them.
+	 *
+	 * A loop that runs in the request that folds it, or in one beside it,
+	 * needs those items loaded. A filter under an already folded loop is
+	 * read too: releases before <version> renamed a recipe's loops before
+	 * their filters. Pro 5.0 to 5.9 saved a loop filter's integration under
+	 * `integration_code` only, so either key is accepted.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @return object[] Rows with item_code and integration_code.
+	 */
+	private function query_unfolded_loop_codes() {
+
+		if ( \automator_loop_fold_completed() ) {
+			return array();
+		}
+
+		global $wpdb;
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from $wpdb.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Joins core posts and postmeta; no WordPress API returns this.
+		return (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DISTINCT
+					code_meta.meta_value AS item_code,
+					int_meta.meta_value AS integration_code
+				FROM {$wpdb->postmeta} code_meta
+				INNER JOIN {$wpdb->postmeta} int_meta
+					ON int_meta.post_id = code_meta.post_id
+					AND int_meta.meta_key IN ( 'integration', 'integration_code' )
+				INNER JOIN {$wpdb->posts} part
+					ON part.ID = code_meta.post_id
+					AND part.post_status = 'publish'
+					AND part.post_type IN ( %s, %s )
+				INNER JOIN {$wpdb->posts} holder
+					ON holder.ID = part.post_parent
+					AND holder.post_status = 'publish'
+					AND ( holder.post_type = %s OR ( holder.post_type = %s AND part.post_type = %s ) )
+				INNER JOIN {$wpdb->posts} recipe
+					ON recipe.ID = holder.post_parent
+					AND recipe.post_status = 'publish'
+					AND recipe.post_type = %s
+				WHERE code_meta.meta_key = 'code'",
+				AUTOMATOR_POST_TYPE_LOOP_FILTER,
+				AUTOMATOR_POST_TYPE_ACTION,
+				AUTOMATOR_POST_TYPE_LOOP,
+				AUTOMATOR_POST_TYPE_BLOCK,
+				AUTOMATOR_POST_TYPE_LOOP_FILTER,
+				AUTOMATOR_POST_TYPE_RECIPE
+			),
+			OBJECT
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**

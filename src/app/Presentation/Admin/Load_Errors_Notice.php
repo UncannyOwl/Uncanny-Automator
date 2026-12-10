@@ -7,6 +7,7 @@ use Uncanny_Automator\App\Presentation\Admin\Notices\Notice;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Dismissal;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Message;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Screen;
+use Uncanny_Automator\Community_Support;
 use Uncanny_Automator\Integration_Loader\Load_Error_Handler;
 
 /**
@@ -95,7 +96,15 @@ final class Load_Errors_Notice extends Notice {
 	 */
 	private function failed( array $errors ): Notice_Message {
 
-		$count = count( $errors );
+		$count             = count( $errors );
+		$use_public_report = Community_Support::is_offered();
+
+		$label  = $use_public_report
+			? esc_html__( 'Show public error summary', 'uncanny-automator' )
+			: esc_html__( 'Show error details', 'uncanny-automator' );
+		$report = $use_public_report
+			? Load_Error_Handler::build_public_report( $errors )
+			: Load_Error_Handler::build_report( $errors );
 
 		return Notice_Message::warning( esc_html_x( 'Some integration components failed to load', 'Admin notice', 'uncanny-automator' ) )
 			->with_paragraph(
@@ -105,8 +114,27 @@ final class Load_Errors_Notice extends Notice {
 					(int) $count
 				)
 			)
-			->with_paragraph( esc_html__( 'If this issue persists, copy the error report below and send it to Automator support.', 'uncanny-automator' ) )
-			->with_report( esc_html__( 'Show error details', 'uncanny-automator' ), Load_Error_Handler::build_report( $errors ) );
+			->with_paragraph( $this->next_step( $use_public_report ) )
+			->with_report( $label, $report );
+	}
+
+	/**
+	 * Where to take the public summary or private report.
+	 *
+	 * @param bool $use_public_report Whether the notice offers a public summary.
+	 * @return string Escaped HTML.
+	 */
+	private function next_step( bool $use_public_report ): string {
+
+		if ( ! $use_public_report ) {
+			return esc_html__( 'If this issue persists, copy the error report below and send it to Automator support.', 'uncanny-automator' );
+		}
+
+		return sprintf(
+			/* translators: %s: Link to the support forum */
+			esc_html_x( 'If this issue persists, copy the public error summary below and post it in the %s.', 'Admin notice', 'uncanny-automator' ),
+			Community_Support::link( esc_html_x( 'support forum', 'Admin notice', 'uncanny-automator' ) )
+		);
 	}
 
 	/**

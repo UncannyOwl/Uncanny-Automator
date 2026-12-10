@@ -12,6 +12,7 @@ use Uncanny_Automator\App\Integration_Catalog\App_Events\App_Event_Data;
 use Uncanny_Automator\App\Integration_Catalog\App_Events\Value_Objects\App_Event_Summary;
 use Uncanny_Automator\App_Integrations\App_Event_Fanout;
 
+
 /**
  * Fires the Lead Ads trigger for each lead the platform delivers signed
  * (signed delivery design §7.3). An event whose lead, page or form id is not
@@ -36,31 +37,57 @@ use Uncanny_Automator\App_Integrations\App_Event_Fanout;
  * rejected token also owes the page's adoption, so this site's token is
  * offered to the platform ({@see Facebook_Lead_Ads_Page_Adoption::token_rejected()}).
  *
- * The trigger's hook gets the change value where the legacy forward puts it
- * (`data.data`), and the lead under `verified_lead` with `source`
- * `platform_signed`, both at the top level of the argument. The legacy REST
- * route passes its POST only under `data`, so nothing a request sends can
- * reach the top level: field values are trusted from this path alone (D5).
+ * The delivery names the platform connection it was made for
+ * (`connection_id`). It runs only when that is the connection this site holds
+ * for the lead's page: an inbox row for a page this site never connected, for
+ * a connection since replaced, or from a site that is not this one, runs
+ * nothing and claims nothing. The connection is compared, not the row's
+ * subscription flag: the platform decides who is subscribed, so a site that
+ * thinks a page is not subscribed still runs a lead the platform made for
+ * its connection.
  *
- * The change value is passed as a form POST presents it, so the same lead
- * gives the same tokens whichever way it arrived: every value a string, a
- * boolean `1` or `0`, a null left out.
+ * A lead is done when its recipe ran, or the connection is not this site's:
+ * the site has no row for it, or the row is switched off. A database read that
+ * did not answer throws, so the inbox drain marks the row failed and its sweep
+ * retries it: a failed read of the connection's row is not "no row".
  *
- * Each lead is claimed first ({@see Facebook_Lead_Ads_Lead_Dedup}); a lead
- * the legacy forward already ran is not run again.
+ * The platform signs a lead only for a connection that is active and
+ * subscribed there, so a local row that says otherwise (needs sign-in,
+ * expired, revoked) runs the lead too: a stored token Meta rejected is an
+ * account mark on the platform, not a revocation, and leads keep arriving.
+ *
+ * The trigger's hook gets the change value under `data.data`, and the lead
+ * under `verified_lead` with `source` `platform_signed`, both at the top level
+ * of the argument. The trigger runs only for that source, so nothing but this
+ * path can start it, and field values are trusted from this path alone (D5).
+ *
+ * The change value is passed as a form POST presents it: every value a
+ * string, a boolean `1` or `0`, a null left out. Saved recipes read the same
+ * tokens as before.
+ *
+ * Each lead is claimed first ({@see Facebook_Lead_Ads_Lead_Dedup}), so a
+ * lead delivered twice runs once.
  *
  * @since 8.0.0
+ * @since 8.2.0 Runs only for the connection this site holds for the page.
  *
  * @package Uncanny_Automator\Integrations\Facebook_Lead_Ads
  */
 final class Facebook_Lead_Ads_Event_Fanout extends App_Event_Fanout {
 
 	/**
-	 * The claim both paths share.
+	 * The claim that lets a lead run once.
 	 *
 	 * @var Facebook_Lead_Ads_Lead_Dedup
 	 */
 	private $dedup;
+
+	/**
+	 * The site's platform connections for its pages.
+	 *
+	 * @var Facebook_Lead_Ads_Page_Connections
+	 */
+	private $connections;
 
 	/**
 	 * Adopts a page again when its stored token was rejected.
@@ -72,12 +99,14 @@ final class Facebook_Lead_Ads_Event_Fanout extends App_Event_Fanout {
 	/**
 	 * Constructor.
 	 *
-	 * @param Facebook_Lead_Ads_Lead_Dedup    $dedup    The claim both paths share.
-	 * @param Facebook_Lead_Ads_Page_Adoption $adoption Adopts a page again when its stored token was rejected.
+	 * @param Facebook_Lead_Ads_Lead_Dedup       $dedup       The claim that lets a lead run once.
+	 * @param Facebook_Lead_Ads_Page_Adoption    $adoption    Adopts a page again when its stored token was rejected.
+	 * @param Facebook_Lead_Ads_Page_Connections $connections The site's platform connections for its pages.
 	 */
-	public function __construct( Facebook_Lead_Ads_Lead_Dedup $dedup, Facebook_Lead_Ads_Page_Adoption $adoption ) {
-		$this->dedup    = $dedup;
-		$this->adoption = $adoption;
+	public function __construct( Facebook_Lead_Ads_Lead_Dedup $dedup, Facebook_Lead_Ads_Page_Adoption $adoption, Facebook_Lead_Ads_Page_Connections $connections ) {
+		$this->dedup       = $dedup;
+		$this->adoption    = $adoption;
+		$this->connections = $connections;
 	}
 
 	/**
@@ -156,13 +185,11 @@ final class Facebook_Lead_Ads_Event_Fanout extends App_Event_Fanout {
 	 * Fire the trigger for one signed lead.
 	 *
 	 * @param array<string, mixed> $event    One delivered event.
-	 * @param array<string, mixed> $envelope The delivery (unused here).
+	 * @param array<string, mixed> $envelope The delivery, which names its connection.
 	 *
 	 * @return void
 	 */
 	protected function dispatch_event( array $event, array $envelope ): void {
-
-		unset( $envelope );
 
 		if ( 'leadgen' !== self::text( $event, 'event_type' ) ) {
 			return;
@@ -179,6 +206,21 @@ final class Facebook_Lead_Ads_Event_Fanout extends App_Event_Fanout {
 
 		$leadgen_id = self::text( $event, 'leadgen_id' );
 		$page_id    = self::text( $event, 'page_id' );
+
+		if ( ! $this->is_for_this_sites_connection( $page_id, self::text( $envelope, 'connection_id' ) ) ) {
+			automator_log(
+				'A signed Facebook lead event for a connection this site does not hold for the page was skipped: ' . wp_json_encode(
+					array(
+						'leadgen_id'    => $leadgen_id,
+						'page_id'       => $page_id,
+						'connection_id' => self::text( $envelope, 'connection_id' ),
+					)
+				),
+				'Facebook_Lead_Ads_Event_Fanout',
+				true
+			);
+			return;
+		}
 
 		if ( isset( $event['lead_error'] ) && is_array( $event['lead_error'] ) && 'token_rejected' === self::text( $event['lead_error'], 'type' ) ) {
 			$this->adoption->token_rejected( $page_id );
@@ -211,6 +253,50 @@ final class Facebook_Lead_Ads_Event_Fanout extends App_Event_Fanout {
 	}
 
 	/**
+	 * Whether the lead is for a connection this site holds for the page: its
+	 * row is active, or down here while the platform, which signed the lead,
+	 * holds it active. No row, or a switched-off one, is not this site's.
+	 *
+	 * @param string $page_id       The lead's page.
+	 * @param string $connection_id The connection the delivery names.
+	 *
+	 * @return bool
+	 *
+	 * @throws \RuntimeException When the connection's row could not be read, so the drain retries the delivery.
+	 */
+	private function is_for_this_sites_connection( $page_id, $connection_id ) {
+
+		return in_array( $this->standing( $page_id, $connection_id ), array( Facebook_Lead_Ads_Page_Connections::ACTIVE, Facebook_Lead_Ads_Page_Connections::DOWN ), true );
+	}
+
+	/**
+	 * Where the connection stands for the page, never taking a failed read as
+	 * an answer.
+	 *
+	 * @param string $page_id       The lead's page.
+	 * @param string $connection_id The connection the delivery names.
+	 *
+	 * @return string ACTIVE, DOWN, QUARANTINED or ABSENT.
+	 *
+	 * @throws \RuntimeException When the database did not answer, so the drain retries the delivery.
+	 */
+	private function standing( $page_id, $connection_id ) {
+
+		$standing = $this->connections->standing_for_page( $page_id, $connection_id );
+
+		if ( Facebook_Lead_Ads_Page_Connections::UNREADABLE === $standing ) {
+			throw new \RuntimeException(
+				sprintf(
+					'The row for connection %s could not be read, so a signed Facebook lead event was left to be retried.',
+					esc_html( $connection_id )
+				)
+			);
+		}
+
+		return $standing;
+	}
+
+	/**
 	 * Whether the event's lead, page and form ids are Graph ids. The lead id
 	 * reaches get_lead( int, int ) when the lead's fields are not verified.
 	 *
@@ -226,7 +312,7 @@ final class Facebook_Lead_Ads_Event_Fanout extends App_Event_Fanout {
 
 	/**
 	 * Values as a form POST presents them: strings, booleans as `1` / `0`,
-	 * nulls left out — what the legacy forward's REST request reads.
+	 * nulls left out — the shape the trigger's tokens have always read.
 	 *
 	 * @param array<string|int, mixed> $values Decoded JSON values.
 	 *

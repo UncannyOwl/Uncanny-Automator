@@ -6,6 +6,7 @@ use Uncanny_Automator\App\Bridge\Automator_Integration_Registry_Bridge;
 use Uncanny_Automator\App\Bridge\Integration_Registry_Bridge;
 use Uncanny_Automator\App\Recipe_Builder\Token\Integration\Value_Objects\Integration_Token_Code;
 use Uncanny_Automator\App\Events\Dispatcher;
+use Uncanny_Automator\App\Recipe_Builder\Token\Services\Token_Template_Text;
 
 /**
  * WordPress Integration Token Registry.
@@ -109,15 +110,34 @@ class WP_Integration_Token_Registry implements Integration_Token_Registry {
 		$this->tokens[ $code ] = array(
 			'id'             => $code,
 			'integration'    => $definition['integration'] ?? '',
-			'name'           => $definition['name'] ?? '',
+			'name'           => $this->plain_text( $definition['name'] ?? '' ),
 			'cacheable'      => $definition['cacheable'] ?? false,
 			'requiresUser'   => $definition['requiresUser'] ?? $definition['requires_user_data'] ?? false,
 			'type'           => $definition['type'] ?? $definition['data_type'] ?? 'text',
 			'supportedItems' => $definition['supportedItems'] ?? $definition['supported_items'] ?? array(),
 			'fields'         => $definition['fields'] ?? array(),
 			'idTemplate'     => $definition['idTemplate'] ?? $definition['id_template'] ?? '',
-			'nameTemplate'   => $definition['nameTemplate'] ?? $definition['name_template'] ?? '',
+			'nameTemplate'   => Token_Template_Text::unescape( (string) ( $definition['nameTemplate'] ?? $definition['name_template'] ?? '' ) ),
 		);
+	}
+
+	/**
+	 * A token's name as plain text.
+	 *
+	 * Integrations define names and name templates with escaped translation calls (`esc_html_x()` and
+	 * its siblings). Both are stored without that escaping, so each reader of the registry (the
+	 * builder's token list, the MCP token catalog) gets text it can print as it is. A name is decoded
+	 * in full; a name template only has its escaping undone (`Token_Template_Text`), because it is read
+	 * as template syntax. Tags are not stripped.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param mixed $text The name as defined.
+	 *
+	 * @return string
+	 */
+	private function plain_text( $text ): string {
+		return html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	}
 
 	/**
@@ -223,14 +243,14 @@ class WP_Integration_Token_Registry implements Integration_Token_Registry {
 				$this->tokens[ $token_id ] = array(
 					'id'             => $token_id,
 					'integration'    => $integration_code,
-					'name'           => $token['name'] ?? '',
+					'name'           => $this->plain_text( $token['name'] ?? '' ),
 					'cacheable'      => $token['cacheable'] ?? false,
 					'requiresUser'   => $token['requiresUser'] ?? false,
 					'type'           => $token['type'] ?? 'text',
 					'supportedItems' => $token['supportedItems'] ?? array(),
 					'fields'         => $token['fields'] ?? array(),
 					'idTemplate'     => $token['idTemplate'] ?? '',
-					'nameTemplate'   => $token['nameTemplate'] ?? '',
+					'nameTemplate'   => Token_Template_Text::unescape( (string) ( $token['nameTemplate'] ?? '' ) ),
 				);
 			}
 		}

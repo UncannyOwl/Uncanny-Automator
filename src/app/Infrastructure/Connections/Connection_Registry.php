@@ -265,6 +265,25 @@ final class Connection_Registry {
 	}
 
 	/**
+	 * Get by platform connection ID, telling a row that is not there from a
+	 * read the database did not answer. {@see self::get_by_connection_id()}
+	 * returns null for both; a caller that acts on "no row" (drops work) reads
+	 * here, so a transient database error is never taken as an answer.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param string $connection_id The connection ID.
+	 *
+	 * @return Connection|null Null when the read succeeded and found no row.
+	 *
+	 * @throws Registry_Read_Failed_Exception When the database does not answer.
+	 */
+	public function read_by_connection_id( string $connection_id ): ?Connection {
+
+		return $this->find_one( 'connection_id = %s', array( $connection_id ), true );
+	}
+
+	/**
 	 * Re-auth idempotency lookup: when an OAuth callback returns a
 	 * platform-issued identity_id we already have a row for, the caller
 	 * resolves to that row and updates it in place rather than INSERTing
@@ -760,16 +779,23 @@ final class Connection_Registry {
 	/**
 	 * @param string              $where
 	 * @param array<int, scalar> $args
+	 * @param bool                $strict Throw when the database does not answer, instead of returning null.
 	 *
 	 * @return Connection|null
+	 *
+	 * @throws Registry_Read_Failed_Exception When `$strict` and the database does not answer.
 	 */
-	private function find_one( string $where, array $args ): ?Connection {
+	private function find_one( string $where, array $args, bool $strict = false ): ?Connection {
 
 		global $wpdb;
 
 		$sql = 'SELECT * FROM `' . esc_sql( $this->table() ) . "` WHERE {$where} LIMIT 1";
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; live state read, must not be cached. $where is a literal fragment from this class's own callers, never user input.
 		$row = $wpdb->get_row( $wpdb->prepare( $sql, ...$args ), ARRAY_A );
+
+		if ( $strict && '' !== (string) $wpdb->last_error ) {
+			throw new Registry_Read_Failed_Exception( esc_html( sprintf( 'Reading the connection failed: %s', $wpdb->last_error ) ) );
+		}
 
 		return is_array( $row ) ? $this->hydrate( $row ) : null;
 	}

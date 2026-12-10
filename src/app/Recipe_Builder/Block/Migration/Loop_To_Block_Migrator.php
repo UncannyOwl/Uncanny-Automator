@@ -17,24 +17,28 @@ use Uncanny_Automator\App\Recipe_Builder\Block\Enums\Block_Type;
  * (`block_modifier_type='loop_filter'`) in place — post ids are preserved
  * so children's `post_parent` FKs keep working without a re-walk.
  *
- * **Order-independent.** The migrator runs in two passes — fold loops,
- * then fold filters — but filter discovery is scoped to the recipe
- * (not to a single loop_id), so filters insert-able mid-flight (after
- * their loop has already folded, e.g. via incremental save_post hooks)
- * are caught the next time `migrate()` runs. Both passes are idempotent:
- * post-type-restricted lookups skip already-folded posts.
+ * **One loop at a time, its filters first.** A loop joins the recipe tree
+ * the moment it is renamed, so its filters are renamed before it: a rename
+ * WordPress refuses leaves that loop out of the tree, never in it with a
+ * filter missing. The recipe's other loops fold anyway, and the failure is
+ * thrown once they have. Filter discovery is scoped to the recipe, so a
+ * filter whose loop is already folded (releases before <version> folded
+ * loops first, and a filter can be inserted after) is caught the next time
+ * `migrate()` runs. Idempotent: post-type-restricted lookups skip
+ * already-folded posts.
  *
  * No recipe-level watermark — earlier versions stamped one, but that
  * prevented loops created in the legacy builder AFTER migration from
  * being folded in (caught by the `recipe-tree` CLI on a real recipe
  * with a stray uo-loop).
  *
- * Trigger point: only {@see Loop_Fold_Bulk_Migration}, the site-wide pass
- * {@see Migration_Hooks::maybe_run_loop_fold_bulk_migration()} runs on `init`.
- * It is option-gated, recorded as done only when every recipe folded, and
- * forgotten by a database upgrade (`Automator_DB::activation()`). Neither the
- * tree builder nor a recipe read folds a loop: a `uo-loop` the pass has not
- * folded yet is not in the recipe tree.
+ * Trigger point: only {@see Loop_Fold_Bulk_Migration}. Its site-wide pass
+ * ({@see Migration_Hooks::maybe_run_loop_fold_bulk_migration()}, on `init`) is
+ * option-gated, recorded as done only when every recipe folded, and forgotten
+ * by a database upgrade (`Automator_DB::activation()`). Until it is recorded, a
+ * recipe read folds that recipe first ({@see Loop_Fold_Bulk_Migration::fold_recipe()},
+ * called by {@see Legacy_Storage_Migration}). The tree builder reads no
+ * `uo-loop`: one that is not folded is not in the recipe tree.
  *
  * Reversibility: inverse SQL within the deprecation window restores the
  * original post types. See
@@ -94,53 +98,82 @@ class Loop_To_Block_Migrator {
 	/**
 	 * Migrate a single recipe's loops + loop filters in place.
 	 *
-	 * No-op when the watermark is set or the recipe has no loops.
+	 * No-op when the recipe has no loops.
 	 *
 	 * @param int $recipe_id Recipe post id.
 	 *
-	 * @return int[] IDs of posts that were renamed (loops + loop filters).
-	 * @throws \Exception When a post's rows or rename are not stored; the posts not yet renamed keep their legacy type.
+	 * @return int[] IDs of posts that were renamed: the loops, then the loop filters.
+	 * @throws \Exception The first refused write, once every other loop has been tried. A post whose rows or rename are not stored keeps its legacy type, and so does its loop.
 	 */
 	public function migrate( int $recipe_id ): array {
 		if ( $recipe_id <= 0 ) {
 			return array();
 		}
 
-		$migrated = array();
+		$filters_by_loop = array();
+		foreach ( $this->find_recipe_loop_filter_ids( $recipe_id ) as $filter_id => $loop_id ) {
+			$filters_by_loop[ $loop_id ][] = $filter_id;
+		}
+		$unfolded = $this->find_recipe_loop_ids( $recipe_id );
 
-		// Pass 1: fold every unfolded `uo-loop` directly under this
-		// recipe into a `uo-block(loop)`. Idempotent — the lookup only
-		// returns post_type=uo-loop, so already-folded loops are skipped.
-		foreach ( $this->find_recipe_loop_ids( $recipe_id ) as $loop_id ) {
-			$this->block_store->adopt_post(
-				$loop_id,
-				Block_Type::LOOP,
-				$recipe_id,
-				sprintf( 'recipe_%d:loop:%d', $recipe_id, $loop_id )
-			);
-			$migrated[] = $loop_id;
+		$filters = array();
+		$loops   = array();
+		$failure = null;
+
+		// One loop at a time, its filters before the loop itself. A loop
+		// that fails is left as it is and the others still fold. Loops
+		// already folded are here for a filter inserted after its loop folded.
+		foreach ( array_unique( array_merge( $unfolded, array_keys( $filters_by_loop ) ) ) as $loop_id ) {
+			try {
+				foreach ( $filters_by_loop[ $loop_id ] ?? array() as $filter_id ) {
+					$this->modifier_store->adopt_post(
+						$filter_id,
+						'loop_filter',
+						$recipe_id,
+						$loop_id,
+						sprintf( 'recipe_%d:loop:%d:filter:%d', $recipe_id, $loop_id, $filter_id )
+					);
+					$filters[] = $filter_id;
+				}
+
+				if ( in_array( $loop_id, $unfolded, true ) ) {
+					$this->block_store->adopt_post(
+						$loop_id,
+						Block_Type::LOOP,
+						$recipe_id,
+						sprintf( 'recipe_%d:loop:%d', $recipe_id, $loop_id )
+					);
+					$loops[] = $loop_id;
+				}
+			} catch ( \Exception $e ) {
+				$failure = $failure ?? $e;
+			}
 		}
 
-		// Pass 2: fold every `uo-loop-filter` whose parent is a loop
-		// (folded or unfolded) under this recipe. Recipe-scoped, not
-		// per-loop — that's why the migrator is order-independent: a
-		// filter inserted AFTER its loop folded is still reachable on the
-		// next migrate() pass. Idempotent: only matches
-		// posts still typed `uo-loop-filter`.
-		foreach ( $this->find_recipe_loop_filter_ids( $recipe_id ) as $filter_id => $parent_block_id ) {
-			$this->modifier_store->adopt_post(
-				$filter_id,
-				'loop_filter',
-				$recipe_id,
-				$parent_block_id,
-				sprintf( 'recipe_%d:loop:%d:filter:%d', $recipe_id, $parent_block_id, $filter_id )
-			);
-			$migrated[] = $filter_id;
+		if ( null !== $failure ) {
+			throw $failure;
 		}
 
 		$this->legacy_meta_store->clear_flag( $recipe_id, self::WATERMARK_KEY );
 
-		return $migrated;
+		return array_merge( $loops, $filters );
+	}
+
+	/**
+	 * Whether the recipe still holds a 7.x loop or loop filter row.
+	 *
+	 * Two reads and no write, for a caller that must not run {@see self::migrate()} on a recipe with nothing to
+	 * fold: its watermark cleanup marks the recipe as changed and clears the recipe's stored tree.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param int $recipe_id Recipe post id.
+	 *
+	 * @return bool
+	 */
+	public function has_legacy_rows( int $recipe_id ): bool {
+		return $recipe_id > 0
+			&& ( array() !== $this->find_recipe_loop_ids( $recipe_id ) || array() !== $this->find_recipe_loop_filter_ids( $recipe_id ) );
 	}
 
 	/**
@@ -178,13 +211,11 @@ class Loop_To_Block_Migrator {
 	 *  - `p.post_type = 'uo-block' AND block_type meta = 'loop'` — the
 	 *    folded state.
 	 *
-	 * This is what makes the migrator order-independent. In a single-shot
-	 * migrate() call, Pass 1 folds the loops first and Pass 2 catches
-	 * filters under their now-folded parents (the second branch matches).
-	 * When `migrate()` is called incrementally (per save_post hook, with
-	 * filters inserted after their loops have already been folded by a
-	 * previous call), Pass 1 is a no-op but Pass 2 still finds the new
-	 * filters under the folded parents.
+	 * migrate() finds a loop's filters here while the loop is still a 7.x
+	 * row (the first branch matches) and folds them before it. A filter
+	 * whose loop is already folded, by a release before <version> or because
+	 * the filter was inserted after its loop folded, is found under the
+	 * folded parent (the second branch matches).
 	 *
 	 * @return array<int,int> Map of filter_id → parent_block_id (the loop's post id).
 	 */

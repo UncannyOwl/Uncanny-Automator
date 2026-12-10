@@ -191,10 +191,6 @@ class Facebook_Lead_Ads_Settings extends App_Integration_Settings {
 		);
 
 		$this->output_available_items();
-
-		// Webhook test section.
-		$this->output_panel_separator( 'uap-spacing-top' );
-		$this->output_webhook_test_content();
 	}
 
 	/**
@@ -213,10 +209,6 @@ class Facebook_Lead_Ads_Settings extends App_Integration_Settings {
 		// L247 — on a local site, no lead can arrive: say so where the pages are.
 		$this->output_platform_triggers_unavailable_notice();
 		$this->output_pages_table();
-
-		// Webhook test section.
-		$this->output_panel_separator( 'uap-spacing-top' );
-		$this->output_webhook_test_content();
 	}
 
 
@@ -415,8 +407,6 @@ class Facebook_Lead_Ads_Settings extends App_Integration_Settings {
 		switch ( $adoption->delivery_mode( $page_id ) ) {
 			case Facebook_Lead_Ads_Page_Adoption::MODE_SIGNED:
 				return esc_html_x( 'Signed delivery', 'Facebook Lead Ads', 'uncanny-automator' );
-			case Facebook_Lead_Ads_Page_Adoption::MODE_SETTING_UP:
-				return esc_html_x( 'Setting up…', 'Facebook Lead Ads', 'uncanny-automator' );
 			case Facebook_Lead_Ads_Page_Adoption::MODE_RECONNECT:
 				return sprintf(
 					/* translators: %s: Why Facebook must be connected again. */
@@ -426,7 +416,7 @@ class Facebook_Lead_Ads_Settings extends App_Integration_Settings {
 						: esc_html_x( 'this page’s access is no longer valid', 'Facebook Lead Ads', 'uncanny-automator' )
 				);
 			default:
-				return esc_html_x( 'Legacy delivery', 'Facebook Lead Ads', 'uncanny-automator' );
+				return esc_html_x( 'Setting up…', 'Facebook Lead Ads', 'uncanny-automator' );
 		}
 	}
 
@@ -468,85 +458,9 @@ class Facebook_Lead_Ads_Settings extends App_Integration_Settings {
 		);
 	}
 
-	/**
-	 * Output the webhook test content.
-	 * Displayed in both connected and disconnected states.
-	 *
-	 * @return void
-	 */
-	private function output_webhook_test_content() {
-		$this->output_webhook_instructions(
-			array(
-				'heading'  => esc_html_x( 'Test your webhook connection', 'Facebook Lead Ads', 'uncanny-automator' ),
-				'class'    => 'uap-spacing-top',
-				'sections' => array(
-					array(
-						'type'    => 'text',
-						'content' => esc_html_x(
-							"Click the button below to test your website's accessibility and confirm API support for your WordPress site.",
-							'Facebook Lead Ads',
-							'uncanny-automator'
-						),
-					),
-					array(
-						'type'   => 'button',
-						'action' => 'test_webhook',
-						'label'  => esc_html_x( 'Check webhook delivery', 'Facebook Lead Ads', 'uncanny-automator' ),
-						'args'   => array(
-							'color'   => 'secondary',
-							'icon'    => 'rotate',
-							'class'   => 'uap-spacing-top',
-							'tooltip' => esc_html_x(
-								'Sends a test payload from the Automator App Platform to your site to confirm it can receive webhooks for Facebook Lead Ads.',
-								'Facebook Lead Ads',
-								'uncanny-automator'
-							),
-						),
-					),
-				),
-			)
-		);
-	}
-
 	/////////////////////////////////////////////////////////////
 	// Form handlers.
 	/////////////////////////////////////////////////////////////
-
-	/**
-	 * Handle webhook test action.
-	 *
-	 * @param array $response The current response array.
-	 * @param array $data     The data posted to the settings page.
-	 *
-	 * @return array
-	 */
-	protected function handle_test_webhook( $response = array(), $data = array() ) {
-		try {
-			$result = $this->api->verify_connection( $this->webhooks->get_webhook_url() );
-
-			if ( is_wp_error( $result ) ) {
-				throw new Exception( $result->get_error_message() );
-			}
-
-			$response['alert'] = $this->get_success_alert(
-				esc_html_x(
-					'Your website has received a webhook, confirming it supports external requests needed for Facebook Lead Ads.',
-					'Facebook Lead Ads',
-					'uncanny-automator'
-				),
-				esc_html_x( 'Webhook test successful', 'Facebook Lead Ads', 'uncanny-automator' )
-			);
-
-		} catch ( Exception $e ) {
-			$response['success'] = false;
-			$response['alert']   = $this->get_error_alert(
-				$e->getMessage(),
-				esc_html_x( 'Webhook test failed', 'Facebook Lead Ads', 'uncanny-automator' )
-			);
-		}
-
-		return $response;
-	}
 
 	/**
 	 * Handle page refresh/verification action.

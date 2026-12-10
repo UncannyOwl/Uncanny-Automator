@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use Uncanny_Automator\App\Recipe_Builder\Block\Migration\Loop_Fold_Bulk_Migration;
 use Uncanny_Automator\App\Recipe_Builder\Loop\Enums\Loop_Status;
 use Uncanny_Automator\App\Recipe_Builder\Loop\Services\Filter\Filter_CRUD_Service;
 use Uncanny_Automator\App\Recipe_Builder\Loop\Services\Loop_CRUD_Service;
@@ -93,5 +94,21 @@ if ( ! function_exists( 'automator_get_loop_filters' ) ) {
 				esc_html_x( 'Failed to retrieve loop filters.', 'Loop helper error', 'uncanny-automator' )
 			);
 		}
+	}
+}
+
+if ( ! function_exists( 'automator_loop_fold_completed' ) ) {
+	/**
+	 * Whether the 8.0 loop fold has folded every 7.x loop on this site.
+	 *
+	 * While it has not, 7.x `uo-loop` and `uo-loop-filter` rows can still exist, and code that
+	 * reads loops straight from storage has to read them too.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @return bool
+	 */
+	function automator_loop_fold_completed(): bool {
+		return Loop_Fold_Bulk_Migration::completed();
 	}
 }

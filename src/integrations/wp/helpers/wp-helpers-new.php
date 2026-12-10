@@ -2039,6 +2039,41 @@ class Wp_Helpers extends Abstract_Helpers {
 	}
 
 	/**
+	 * Users for an action's user field, searched by display name, login or email
+	 * (up to 100). No "Any": an action acts on one user.
+	 *
+	 * @param Remote_Data_Request $request
+	 *
+	 * @return array
+	 */
+	protected function remote_data_get_users_strict( $request ): array {
+
+		$search = $request->get_search_query();
+		$args   = array(
+			'number'  => 100,
+			'orderby' => 'display_name',
+			'order'   => 'ASC',
+			'fields'  => array( 'ID', 'display_name', 'user_email' ),
+		);
+
+		if ( '' !== $search ) {
+			$args['search']         = '*' . $search . '*';
+			$args['search_columns'] = array( 'user_login', 'user_email', 'display_name' );
+		}
+
+		$options = array();
+
+		foreach ( get_users( $args ) as $user ) {
+			$options[] = array(
+				'value' => (string) $user->ID,
+				'text'  => sprintf( '%s (%s)', $user->display_name, $user->user_email ),
+			);
+		}
+
+		return $this->remote_data_success( $options );
+	}
+
+	/**
 	 * Get all custom fields (meta keys) for a given post.
 	 *
 	 * Excludes meta keys starting with an underscore.

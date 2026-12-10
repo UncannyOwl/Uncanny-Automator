@@ -233,6 +233,21 @@ return array(
 			$baseDir . '/src/integrations/aweber/helpers/aweber-app-helpers.php',
 		),
 	),
+	'backwpup' => array(
+		'actions' => array(
+			$baseDir . '/src/integrations/backwpup/actions/backwpup-run-job.php',
+		),
+		'helpers' => array(
+			$baseDir . '/src/integrations/backwpup/helpers/backwpup-helpers.php',
+		),
+		'tokens' => array(
+			$baseDir . '/src/integrations/backwpup/tokens/backwpup-tokens.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/backwpup/triggers/backwpup-job-completed.php',
+			$baseDir . '/src/integrations/backwpup/triggers/backwpup-job-failed.php',
+		),
+	),
 	'badgeos' => array(
 		'main' => $baseDir . '/src/integrations/badgeos/add-bo-integration.php',
 		'actions' => array(
@@ -269,6 +284,21 @@ return array(
 		'triggers' => array(
 			$baseDir . '/src/integrations/beaver-builder/triggers/bb-contact-form-submitted.php',
 			$baseDir . '/src/integrations/beaver-builder/triggers/bb-subscribe-form-submitted.php',
+		),
+	),
+	'bit-form' => array(
+		'actions' => array(
+			$baseDir . '/src/integrations/bit-form/actions/bit-form-add-note.php',
+		),
+		'helpers' => array(
+			$baseDir . '/src/integrations/bit-form/helpers/bit-form-helpers.php',
+		),
+		'tokens' => array(
+			$baseDir . '/src/integrations/bit-form/tokens/bit-form-tokens.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/bit-form/triggers/bit-form-form-submitted.php',
+			$baseDir . '/src/integrations/bit-form/triggers/bit-form-user-submits-form.php',
 		),
 	),
 	'bitly' => array(
@@ -360,6 +390,26 @@ return array(
 			$baseDir . '/src/integrations/buddypress/triggers/bp-usersendsfriendrequest.php',
 			$baseDir . '/src/integrations/buddypress/triggers/bp-userupdateavatar.php',
 			$baseDir . '/src/integrations/buddypress/triggers/bp-userupdateprofile.php',
+		),
+	),
+	'business-directory-plugin' => array(
+		'actions' => array(
+			$baseDir . '/src/integrations/business-directory-plugin/actions/business-directory-create-listing.php',
+			$baseDir . '/src/integrations/business-directory-plugin/actions/business-directory-set-listing-status.php',
+			$baseDir . '/src/integrations/business-directory-plugin/actions/business-directory-update-listing.php',
+		),
+		'helpers' => array(
+			$baseDir . '/src/integrations/business-directory-plugin/helpers/business-directory-plugin-helpers.php',
+			$baseDir . '/src/integrations/business-directory-plugin/helpers/trait-business-directory-plugin-options.php',
+		),
+		'tokens' => array(
+			$baseDir . '/src/integrations/business-directory-plugin/tokens/business-directory-plugin-tokens.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/business-directory-plugin/triggers/business-directory-listing-edited.php',
+			$baseDir . '/src/integrations/business-directory-plugin/triggers/business-directory-listing-status-changed.php',
+			$baseDir . '/src/integrations/business-directory-plugin/triggers/business-directory-listing-submitted.php',
+			$baseDir . '/src/integrations/business-directory-plugin/triggers/business-directory-payment-completed.php',
 		),
 	),
 	'caldera-forms' => array(
@@ -926,6 +976,14 @@ return array(
 			$baseDir . '/src/integrations/fluent-crm/triggers/fcrm-user-status-updated.php',
 		),
 	),
+	'fluent-smtp' => array(
+		'helpers' => array(
+			$baseDir . '/src/integrations/fluent-smtp/helpers/fluent-smtp-helpers.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/fluent-smtp/triggers/fluent-smtp-email-failed.php',
+		),
+	),
 	'fluent-support' => array(
 		'main' => $baseDir . '/src/integrations/fluent-support/add-flsupport-integration.php',
 		'helpers' => array(
@@ -990,6 +1048,19 @@ return array(
 	'gemini' => array(
 		'actions' => array(
 			$baseDir . '/src/integrations/gemini/actions/gemini-chat-generate.php',
+		),
+	),
+	'geodirectory' => array(
+		'helpers' => array(
+			$baseDir . '/src/integrations/geodirectory/helpers/geodirectory-helpers.php',
+		),
+		'tokens' => array(
+			$baseDir . '/src/integrations/geodirectory/tokens/geodirectory-tokens.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/geodirectory/triggers/geodirectory-review-submitted.php',
+			$baseDir . '/src/integrations/geodirectory/triggers/geodirectory-user-publishes-listing.php',
+			$baseDir . '/src/integrations/geodirectory/triggers/geodirectory-user-submits-review.php',
 		),
 	),
 	'get-response' => array(
@@ -1636,6 +1707,18 @@ return array(
 			$baseDir . '/src/integrations/memberpress-courses/triggers/mpc-lessondone.php',
 		),
 	),
+	'metform' => array(
+		'helpers' => array(
+			$baseDir . '/src/integrations/metform/helpers/metform-helpers.php',
+		),
+		'tokens' => array(
+			$baseDir . '/src/integrations/metform/tokens/metform-tokens.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/metform/triggers/metform-form-submitted.php',
+			$baseDir . '/src/integrations/metform/triggers/metform-user-submits-form.php',
+		),
+	),
 	'microsoft-teams' => array(
 		'actions' => array(
 			$baseDir . '/src/integrations/microsoft-teams/actions/microsoft-teams-channel-message.php',
@@ -2118,6 +2201,28 @@ return array(
 			$baseDir . '/src/integrations/sugar-calendar/triggers/sugar-calendar-ticket-purchased.php',
 		),
 	),
+	'supportcandy' => array(
+		'actions' => array(
+			$baseDir . '/src/integrations/supportcandy/actions/supportcandy-add-reply.php',
+			$baseDir . '/src/integrations/supportcandy/actions/supportcandy-create-ticket.php',
+		),
+		'helpers' => array(
+			$baseDir . '/src/integrations/supportcandy/helpers/supportcandy-custom-fields.php',
+			$baseDir . '/src/integrations/supportcandy/helpers/supportcandy-helpers.php',
+			$baseDir . '/src/integrations/supportcandy/helpers/supportcandy-people.php',
+			$baseDir . '/src/integrations/supportcandy/helpers/supportcandy-ticket-queries.php',
+		),
+		'tokens' => array(
+			$baseDir . '/src/integrations/supportcandy/tokens/supportcandy-tokens.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/supportcandy/triggers/supportcandy-reply-posted.php',
+			$baseDir . '/src/integrations/supportcandy/triggers/supportcandy-ticket-assigned.php',
+			$baseDir . '/src/integrations/supportcandy/triggers/supportcandy-ticket-created.php',
+			$baseDir . '/src/integrations/supportcandy/triggers/supportcandy-ticket-priority-changed.php',
+			$baseDir . '/src/integrations/supportcandy/triggers/supportcandy-ticket-status-changed.php',
+		),
+	),
 	'sure-forms' => array(
 		'helpers' => array(
 			$baseDir . '/src/integrations/sure-forms/helpers/sure-forms-helpers.php',
@@ -2139,6 +2244,19 @@ return array(
 			$baseDir . '/src/integrations/surecart/triggers/surecart-order-confirmed.php',
 			$baseDir . '/src/integrations/surecart/triggers/surecart-order-shipped.php',
 			$baseDir . '/src/integrations/surecart/triggers/surecart-purchase-product.php',
+		),
+	),
+	'suremail' => array(
+		'helpers' => array(
+			$baseDir . '/src/integrations/suremail/helpers/suremail-helpers.php',
+		),
+		'tokens' => array(
+			$baseDir . '/src/integrations/suremail/tokens/suremail-tokens.php',
+		),
+		'triggers' => array(
+			$baseDir . '/src/integrations/suremail/triggers/suremail-email-blocked.php',
+			$baseDir . '/src/integrations/suremail/triggers/suremail-email-failed.php',
+			$baseDir . '/src/integrations/suremail/triggers/suremail-email-sent.php',
 		),
 	),
 	'suremembers' => array(

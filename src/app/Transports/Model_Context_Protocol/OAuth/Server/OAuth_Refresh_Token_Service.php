@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Server;
 
+use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Domain\Token_Exchange_Failure;
+use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Domain\Token_Exchange_Policy;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Internal_Token_Configuration;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Token_Manager;
 
@@ -54,13 +56,14 @@ final class OAuth_Refresh_Token_Service {
 	 * @param float|null $issued_at When the grant's issuance began (its authorization
 	 *                              code); defaults to now.
 	 *
-	 * @return array{token:string,family_id:string,generation:int,expires_in:int}|false
+	 * @return array{token:string,family_id:string,generation:int,expires_in:int}|Token_Exchange_Failure
+	 *         The family, or the step that failed: signing or saving the family.
 	 */
 	public function issue( int $user_id, array $scopes, array $client, ?float $issued_at = null ) {
 		$family_id = wp_generate_uuid4();
 		$token     = $this->generate_token( $family_id, 0 );
 		if ( null === $token ) {
-			return false;
+			return Token_Exchange_Policy::failure( Token_Exchange_Policy::REFRESH_SIGNING_KEY_MISSING );
 		}
 		$expires_at = time() + self::LIFETIME;
 		$family     = array(
@@ -80,7 +83,7 @@ final class OAuth_Refresh_Token_Service {
 
 		if ( ! $this->store->put( 'family', $family_id, $family ) ) {
 			$this->store->delete( 'family', $family_id );
-			return false;
+			return Token_Exchange_Policy::failure( Token_Exchange_Policy::REFRESH_FAMILY_SAVE_FAILED );
 		}
 
 		return array(

@@ -16,8 +16,11 @@ use WP_Error;
  * and each page in its own transient, keyed by its name: a page's name changes
  * whenever its content does, so a cached page is never stale, and no single
  * cache entry has to hold the whole library. A cached page keeps only the card
- * fields the library uses (CARD_FIELDS), compressed: about a tenth of the page,
- * so a 10,000-template library takes under 1 MB on the site. Failures are surfaced as WP_Error
+ * fields the library uses (CARD_FIELDS), compressed. The library is handed out
+ * a page at a time: every page the index lists is cached and readable, and held
+ * packed, before the read returns; each page has a reader that unpacks its
+ * cards when called and keeps none, so the whole library's cards are never in
+ * memory at once and reading the pages can't fail part-way. Failures are surfaced as WP_Error
  * and never cached: the index is cached only once every page loaded, so
  * consumers fail loudly instead of rendering a stale or partial library. A library
  * with no cards is an invalid feed and is never cached either. A cached
@@ -116,7 +119,7 @@ final class Template_Library_Client {
 	 *
 	 * @var array<int,string>
 	 */
-	const CARD_FIELDS = array( 'id', 'title', 'description', 'tier', 'integrations', 'blocks', 'categories', 'priority', 'min_version' );
+	const CARD_FIELDS = array( 'id', 'title', 'description', 'tier', 'integrations', 'blocks', 'categories', 'priority' );
 
 	/**
 	 * What a page name looks like (`library-{hash}.json`).
@@ -145,22 +148,27 @@ final class Template_Library_Client {
 	}
 
 	/**
-	 * The library: the index's generation and categories, and every page's cards in page order.
+	 * The library a page at a time: the index's generation and categories, and a reader for every page in index order.
 	 *
-	 * When the feed can't be read (the index or any page fails), the last complete library is served
-	 * from its cached pages for FALLBACK_TTL; the feed is tried again after that. Only a site that
+	 * Every page the index lists is cached and readable, and held, before this returns, so reading a page
+	 * can't fail. When the feed can't be read (the index or any page fails), the last complete library is
+	 * served from its cached pages for FALLBACK_TTL; the feed is tried again after that. Only a site that
 	 * never loaded a complete library gets the error.
 	 *
-	 * @since 8.1.0 Serves the last complete library when a refresh fails.
+	 * The held pages are this read's one cost that grows with the library: they stay in memory, packed,
+	 * until the request ends (a few hundred bytes a template, or the pages' own JSON where zlib is missing).
 	 *
-	 * @return array{generation: string, categories: array<int,array<string,mixed>>, cards: array<int,array<string,mixed>>}|WP_Error
+	 * @since 8.2.0
+	 *
+	 * @return array{generation: string, categories: array<int,array<string,mixed>>, pages: array<int,callable(): array<int,array<string,mixed>>>}|WP_Error
+	 *         Calling a page's reader unpacks that page's cards, an empty page included; nothing keeps them but the caller.
 	 */
-	public function get_feed() {
+	public function get_feed_pages() {
 		$index = get_transient( self::feed_transient() );
 		if ( is_array( $index ) ) {
-			$feed = $this->assemble( $index );
-			if ( ! is_wp_error( $feed ) ) {
-				return $feed;
+			$held = $this->hold_pages( $index );
+			if ( ! is_wp_error( $held ) ) {
+				return self::feed_pages( $index, $held['pages'] );
 			}
 			// The library rebuilt since this index was cached and removed a page it lists: read the current index once.
 			delete_transient( self::feed_transient() );
@@ -193,8 +201,9 @@ final class Template_Library_Client {
 	 * or kept, and a bad publish upstream can't replace the last complete library.
 	 *
 	 * @since 8.1.0
+	 * @since 8.2.0 Returns the library a page at a time.
 	 *
-	 * @return array{generation: string, categories: array<int,array<string,mixed>>, cards: array<int,array<string,mixed>>}|WP_Error
+	 * @return array{generation: string, categories: array<int,array<string,mixed>>, pages: array<int,callable(): array<int,array<string,mixed>>>}|WP_Error
 	 */
 	private function fetch_feed() {
 		$index = $this->fetch_index();
@@ -202,11 +211,11 @@ final class Template_Library_Client {
 			return $index;
 		}
 
-		$feed = $this->assemble( $index );
-		if ( is_wp_error( $feed ) ) {
-			return $feed;
+		$held = $this->hold_pages( $index );
+		if ( is_wp_error( $held ) ) {
+			return $held;
 		}
-		if ( array() === $feed['cards'] ) {
+		if ( ! $held['has_cards'] ) {
 			return $this->invalid_feed();
 		}
 
@@ -214,7 +223,7 @@ final class Template_Library_Client {
 		$this->drop_unlisted_pages( $index );
 		update_option( self::last_index_option(), $index, false );
 
-		return $feed;
+		return self::feed_pages( $index, $held['pages'] );
 	}
 
 	/**
@@ -243,9 +252,10 @@ final class Template_Library_Client {
 	 * The last index is cached for FALLBACK_TTL, so the requests in between neither wait on a failing feed nor retry it.
 	 *
 	 * @since 8.1.0
+	 * @since 8.2.0 Returns the library a page at a time.
 	 *
 	 * @param WP_Error $error The refresh's failure.
-	 * @return array{generation: string, categories: array<int,array<string,mixed>>, cards: array<int,array<string,mixed>>}|WP_Error
+	 * @return array{generation: string, categories: array<int,array<string,mixed>>, pages: array<int,callable(): array<int,array<string,mixed>>>}|WP_Error
 	 */
 	private function last_complete_feed( WP_Error $error ) {
 		$index = get_option( self::last_index_option() );
@@ -253,40 +263,79 @@ final class Template_Library_Client {
 			return $error;
 		}
 
-		$feed = $this->assemble( $index, true );
-		if ( is_wp_error( $feed ) ) {
+		$held = $this->hold_pages( $index, true );
+		if ( is_wp_error( $held ) ) {
 			return $error;
 		}
 
 		set_transient( self::feed_transient(), $index, self::FALLBACK_TTL );
 
-		return $feed;
+		return self::feed_pages( $index, $held['pages'] );
 	}
 
 	/**
-	 * The library from an index: its generation and categories, and every page's cards in page order.
+	 * Every page an index lists, held for the read in index order, and whether any of them has cards.
 	 *
-	 * @since 8.1.0 With $cached_only, reads cached pages only.
+	 * @since 8.2.0
 	 *
-	 * @param array{generation: string, categories: array, pages: array<int,string>} $index
-	 * @param bool                                                                   $cached_only Fail on a page that isn't cached instead of fetching it.
-	 * @return array{generation: string, categories: array<int,array<string,mixed>>, cards: array<int,array<string,mixed>>}|WP_Error
+	 * @param array{pages: array<int,string>} $index       The index.
+	 * @param bool                            $cached_only Fail on a page that isn't cached and readable instead of fetching it.
+	 * @return array{pages: array<int,string|array<int,array<string,mixed>>>, has_cards: bool}|WP_Error
+	 *         Each page as hold_page() holds it.
 	 */
-	private function assemble( array $index, bool $cached_only = false ) {
-		$cards = array();
+	private function hold_pages( array $index, bool $cached_only = false ) {
+		$pages     = array();
+		$has_cards = false;
 		foreach ( (array) ( $index['pages'] ?? array() ) as $page ) {
-			$page_cards = $this->get_page( (string) $page, $cached_only );
-			if ( is_wp_error( $page_cards ) ) {
-				return $page_cards;
+			$held = $this->hold_page( (string) $page, $cached_only );
+			if ( is_wp_error( $held ) ) {
+				return $held;
 			}
-			$cards = array_merge( $cards, $page_cards );
+			$pages[]   = $held['page'];
+			$has_cards = $has_cards || $held['has_cards'];
+		}
+
+		return array(
+			'pages'     => $pages,
+			'has_cards' => $has_cards,
+		);
+	}
+
+	/**
+	 * The library from an index and its held pages: the index's generation and categories, and a reader per page.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param array{generation: string, categories: array, pages: array<int,string>} $index The index.
+	 * @param array<int,string|array<int,array<string,mixed>>>                       $pages Its pages, as hold_page() holds them.
+	 * @return array{generation: string, categories: array<int,array<string,mixed>>, pages: array<int,callable(): array<int,array<string,mixed>>>}
+	 */
+	private static function feed_pages( array $index, array $pages ): array {
+		$readers = array();
+		foreach ( $pages as $page ) {
+			$readers[] = self::page_reader( $page );
 		}
 
 		return array(
 			'generation' => (string) ( $index['generation'] ?? '' ),
 			'categories' => (array) ( $index['categories'] ?? array() ),
-			'cards'      => $cards,
+			'pages'      => $readers,
 		);
+	}
+
+	/**
+	 * A reader for one held page: each call returns the page's cards, unpacked then, and keeps none of them.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param string|array<int,array<string,mixed>> $page The page as hold_page() holds it.
+	 * @return callable(): array<int,array<string,mixed>>
+	 */
+	private static function page_reader( $page ): callable {
+		return static function () use ( $page ): array {
+			// A packed page was checked readable before the read returned, so it unpacks to cards.
+			return is_array( $page ) ? $page : (array) self::unpack_cards( $page );
+		};
 	}
 
 	/**
@@ -346,18 +395,24 @@ final class Template_Library_Client {
 	}
 
 	/**
-	 * A page's cards, from its transient or upstream.
+	 * A page held for the read, and whether it has cards: its packed transient when that is readable,
+	 * otherwise fetched from upstream, trimmed to CARD_FIELDS, packed and cached. A page whose cards
+	 * can't be packed is held as its cards; a page the cache refuses is still held for this read.
 	 *
-	 * @since 8.1.0 With $cached_only, a page that isn't cached is an error instead of a fetch.
+	 * @since 8.2.0
 	 *
 	 * @param string $page        Page file name.
-	 * @param bool   $cached_only Fail instead of fetching when the page isn't cached.
-	 * @return array<int,array<string,mixed>>|WP_Error
+	 * @param bool   $cached_only Fail instead of fetching when the page isn't cached and readable.
+	 * @return array{page: string|array<int,array<string,mixed>>, has_cards: bool}|WP_Error
 	 */
-	private function get_page( string $page, bool $cached_only = false ) {
-		$cached = self::unpack_cards( get_transient( self::page_transient( $page ) ) );
-		if ( null !== $cached ) {
-			return $cached;
+	private function hold_page( string $page, bool $cached_only ) {
+		$cached = get_transient( self::page_transient( $page ) );
+		$json   = self::unpack_json( $cached );
+		if ( null !== $json && self::is_card_list( $json ) ) {
+			return array(
+				'page'      => $cached,
+				'has_cards' => '[]' !== $json,
+			);
 		}
 		if ( $cached_only ) {
 			return $this->invalid_feed();
@@ -379,11 +434,18 @@ final class Template_Library_Client {
 			}
 		}
 		$packed = self::pack_cards( $cards );
-		if ( null !== $packed ) {
-			set_transient( self::page_transient( $page ), $packed, self::PAGE_CACHE_TTL );
+		if ( null === $packed ) {
+			return array(
+				'page'      => $cards,
+				'has_cards' => array() !== $cards,
+			);
 		}
+		set_transient( self::page_transient( $page ), $packed, self::PAGE_CACHE_TTL );
 
-		return $cards;
+		return array(
+			'page'      => $packed,
+			'has_cards' => array() !== $cards,
+		);
 	}
 
 	/**
@@ -419,18 +481,48 @@ final class Template_Library_Client {
 	 * @return array<int,array<string,mixed>>|null
 	 */
 	private static function unpack_cards( $packed ): ?array {
+		$json  = self::unpack_json( $packed );
+		$cards = null === $json ? null : json_decode( $json, true );
+
+		return is_array( $cards ) ? $cards : null;
+	}
+
+	/**
+	 * The JSON a page transient holds, uncompressed, or null when there is none to read (missing, or not a packed page).
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param mixed $packed Transient value.
+	 * @return string|null
+	 */
+	private static function unpack_json( $packed ): ?string {
 		if ( ! is_string( $packed ) || '' === $packed ) {
 			return null;
 		}
-
-		$json = $packed;
-		if ( '[' !== $packed[0] && function_exists( 'gzuncompress' ) ) {
-			$binary = base64_decode( $packed, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- see pack_cards().
-			$json   = false === $binary ? false : @gzuncompress( $binary ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a corrupt entry is a cache miss.
+		if ( '[' === $packed[0] || ! function_exists( 'gzuncompress' ) ) {
+			return $packed;
 		}
-		$cards = is_string( $json ) ? json_decode( $json, true ) : null;
 
-		return is_array( $cards ) ? $cards : null;
+		$binary = base64_decode( $packed, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- see pack_cards().
+		$json   = false === $binary ? false : @gzuncompress( $binary ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a corrupt entry is a cache miss.
+
+		return is_string( $json ) ? $json : null;
+	}
+
+	/**
+	 * Whether unpacked page JSON is a readable list of cards, checked without building the cards where PHP can (8.3+).
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param string $json Unpacked page JSON.
+	 * @return bool
+	 */
+	private static function is_card_list( string $json ): bool {
+		if ( '[' !== substr( $json, 0, 1 ) ) {
+			return false;
+		}
+
+		return function_exists( 'json_validate' ) ? json_validate( $json ) : is_array( json_decode( $json, true ) );
 	}
 
 	/**

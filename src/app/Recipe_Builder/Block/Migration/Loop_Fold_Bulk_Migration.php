@@ -22,6 +22,12 @@ use Uncanny_Automator\App\Infrastructure\Database\Database;
  * synchronous — WooCommerce-style required-to-function, sized by the reality
  * that no site carries thousands of loop recipes; a loop-less site pays two
  * indexed post_type lookups once.
+ *
+ * Until the pass is recorded as done, a recipe read folds its own recipe first
+ * ({@see self::fold_recipe()}): a request that started before the pass, or one
+ * that arrives while a failed pass waits out its backoff, would otherwise read
+ * the recipe without its loops. A recipe whose fold fails still reads without
+ * them, and carries the recipe notice, until a pass folds it.
  */
 final class Loop_Fold_Bulk_Migration {
 
@@ -89,6 +95,17 @@ final class Loop_Fold_Bulk_Migration {
 	}
 
 	/**
+	 * Whether the pass is recorded as done on this site: no 7.x loop is left to fold.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @return bool
+	 */
+	public static function completed(): bool {
+		return (bool) automator_get_option( self::COMPLETED_OPTION, false );
+	}
+
+	/**
 	 * The recipes the last failed pass could not fold, whose loops are not in the recipe until a pass folds them.
 	 *
 	 * @since 8.0.0
@@ -105,7 +122,7 @@ final class Loop_Fold_Bulk_Migration {
 	 * @return void
 	 */
 	public function maybe_run(): void {
-		if ( automator_get_option( self::COMPLETED_OPTION, false ) ) {
+		if ( self::completed() ) {
 			return;
 		}
 
@@ -114,6 +131,40 @@ final class Loop_Fold_Bulk_Migration {
 		}
 
 		$this->run();
+	}
+
+	/**
+	 * Fold one recipe's loops now, for a read that comes before the site-wide pass has completed.
+	 *
+	 * The pass runs on `init` and waits out a backoff after a pass that did not finish. A run or a
+	 * builder load in another request can read a recipe in that time, and a 7.x loop is not in the
+	 * recipe tree until it is folded.
+	 *
+	 * A recipe the pass could not fold is left to the pass, so a fold that keeps failing is not
+	 * tried on every read. A fold that fails here is left to it too: the pass records the recipe,
+	 * logs why and retries, and until then the recipe reads without that loop. A recipe with no
+	 * 7.x row is not touched at all, so its stored tree survives the read.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param int $recipe_id Recipe post id.
+	 *
+	 * @return void
+	 */
+	public function fold_recipe( int $recipe_id ): void {
+		if ( self::completed() || in_array( $recipe_id, self::failed_recipe_ids(), true ) || ! $this->migrator->has_legacy_rows( $recipe_id ) ) {
+			return;
+		}
+
+		try {
+			$folded = $this->migrator->migrate( $recipe_id );
+		} catch ( \Throwable $e ) {
+			return;
+		}
+
+		if ( array() !== $folded ) {
+			automator_refresh_entity_popularity_cache();
+		}
 	}
 
 	/**

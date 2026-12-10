@@ -11,6 +11,7 @@ namespace Uncanny_Automator\Integrations\Facebook_Lead_Ads;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Registry;
 use Uncanny_Automator\App\Infrastructure\Connections\Platform_Connection;
+use Uncanny_Automator\App\Infrastructure\Connections\Registry_Read_Failed_Exception;
 
 /**
  * The site's platform connections for its Facebook pages.
@@ -43,23 +44,47 @@ final class Facebook_Lead_Ads_Page_Connections {
 	const INTEGRATION = 'facebook_lead_ads';
 
 	/**
+	 * Where a connection stands for a page: the site's row is active.
+	 *
+	 * @var string
+	 */
+	const ACTIVE = 'active';
+
+	/**
+	 * Where a connection stands for a page: the site's row is down.
+	 *
+	 * @var string
+	 */
+	const DOWN = 'down';
+
+	/**
+	 * Where a connection stands for a page: the site's row is switched off.
+	 *
+	 * @var string
+	 */
+	const QUARANTINED = 'quarantined';
+
+	/**
+	 * Where a connection stands for a page: the site holds no row for it.
+	 *
+	 * @var string
+	 */
+	const ABSENT = 'absent';
+
+	/**
+	 * Where a connection stands for a page: the database did not answer, so
+	 * nothing is known. Never an answer to drop on.
+	 *
+	 * @var string
+	 */
+	const UNREADABLE = 'unreadable';
+
+	/**
 	 * The metadata key a row's subscription is kept under.
 	 *
 	 * @var string
 	 */
 	const SUBSCRIPTION = 'webhook_subscription';
-
-	/**
-	 * How far a lead's `created_time` must be past the subscription before
-	 * its legacy forward is dropped. Meta stamps `created_time`, this site
-	 * stamps the subscription; a site whose clock is off by more than 90
-	 * seconds receives no signed delivery at all (the inbox's signature
-	 * window), so five minutes covers the clock of any site signed delivery
-	 * reaches.
-	 *
-	 * @var int
-	 */
-	const LEAD_TIME_MARGIN = 5 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Local uap_connections store.
@@ -175,39 +200,62 @@ final class Facebook_Lead_Ads_Page_Connections {
 		$metadata                       = $current->metadata();
 		$metadata[ self::SUBSCRIPTION ] = array(
 			'connection_id' => $current->connection_id(),
-			'subscribed_at' => time(),
 		);
 
 		return $this->registry->replace_metadata( $current->id(), $metadata );
 	}
 
 	/**
-	 * Whether the lead reaches the site signed, so its legacy forward is a
-	 * duplicate: the page's connection is subscribed, and the lead was
-	 * created after the subscription. The platform decides a lead's delivery
-	 * when Meta sends it, so a forward it queued before the page was
-	 * subscribed has no signed delivery to follow it, however late it arrives.
+	 * Where the connection stands for the page, from one read of its row.
 	 *
-	 * @param string $page_id      The Facebook page id.
-	 * @param int    $created_time The lead's `created_time`, unix seconds; 0 when unknown.
+	 * - ACTIVE: an active row with that connection that names the page, or
+	 *   names no page yet (a row a connection sync created, which the page's
+	 *   next adoption names).
+	 * - DOWN: such a row that is needing the user to sign in again, expired or
+	 *   revoked. The platform may still deliver to it (its own account mark, a
+	 *   Meta-rejected token, is not a revocation), so the row alone cannot say
+	 *   a delivery is not this site's.
+	 * - QUARANTINED: such a row the admin switched off. A delivery does not
+	 *   switch it back on.
+	 * - ABSENT: the read succeeded and no row of this site's holds that
+	 *   connection for the page.
+	 * - UNREADABLE: the read failed, so the row may be any of the above.
 	 *
-	 * @return bool
+	 * @param string $page_id       The Facebook page id.
+	 * @param string $connection_id The platform connection.
+	 *
+	 * @return string One of ACTIVE, DOWN, QUARANTINED, ABSENT or UNREADABLE.
 	 */
-	public function covers_lead( $page_id, $created_time ) {
+	public function standing_for_page( $page_id, $connection_id ) {
 
-		$row = $this->row_for_page( (string) $page_id );
-
-		if ( null === $row || ! $this->is_subscribed( $row ) ) {
-			return false;
+		if ( '' === (string) $connection_id ) {
+			return self::ABSENT;
 		}
 
-		$subscription = $row->metadata()[ self::SUBSCRIPTION ];
-
-		if ( ! isset( $subscription['subscribed_at'] ) ) {
-			return false;
+		try {
+			$row = $this->registry->read_by_connection_id( (string) $connection_id );
+		} catch ( Registry_Read_Failed_Exception $unread ) {
+			automator_log( 'The row for a Facebook Lead Ads connection could not be read: ' . $unread->getMessage(), 'Facebook_Lead_Ads_Page_Connections', true );
+			return self::UNREADABLE;
 		}
 
-		return 0 < (int) $created_time && (int) $created_time >= (int) $subscription['subscribed_at'] + self::LEAD_TIME_MARGIN;
+		if ( null === $row || $row->is_legacy() || self::INTEGRATION !== $row->integration() ) {
+			return self::ABSENT;
+		}
+
+		$named = $this->page_id_of( $row );
+
+		if ( '' !== $named && (string) $page_id !== $named ) {
+			return self::ABSENT;
+		}
+
+		if ( $row->is_active() ) {
+			return self::ACTIVE;
+		}
+
+		return in_array( $row->status(), array( Connection::STATUS_REQUIRES_REAUTH, Connection::STATUS_EXPIRED, Connection::STATUS_REVOKED ), true )
+			? self::DOWN
+			: self::QUARANTINED;
 	}
 
 	/**

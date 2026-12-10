@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Server;
 
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\Mcp_Auth_Log;
+use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Authenticated_Token_Context;
+use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Internal_Token_Configuration;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_User;
@@ -29,6 +31,13 @@ final class OAuth_Authorization_Controller {
 	private const CONSENT_LIFETIME = 600;
 
 	private const CODE_LIFETIME = 300;
+
+	/**
+	 * Why an approval that asks for renewal is refused; the token endpoint's UA-MCP-538 says the same.
+	 *
+	 * @since 8.2.0
+	 */
+	private const RENEWAL_KEYS_MISSING = 'This site needs unique security keys in wp-config.php before AI apps can stay connected.';
 
 	/**
 	 * CORS response headers that WordPress core adds to REST responses.
@@ -57,6 +66,9 @@ final class OAuth_Authorization_Controller {
 
 	private OAuth_Rate_Limiter $rate_limiter;
 
+	/** Signs refresh tokens; without it a renewal grant cannot be issued. */
+	private Internal_Token_Configuration $token_keys;
+
 	/** @var string|null Consent view override used by focused tests. */
 	private ?string $consent_view_path;
 
@@ -72,7 +84,8 @@ final class OAuth_Authorization_Controller {
 		?OAuth_Scope_Policy $scope_policy = null,
 		?OAuth_Artifact_Store $store = null,
 		?OAuth_Rate_Limiter $rate_limiter = null,
-		?string $consent_view_path = null
+		?string $consent_view_path = null,
+		?Internal_Token_Configuration $token_keys = null
 	) {
 		$this->configuration     = $configuration ?? new OAuth_Server_Configuration();
 		$this->clients           = $clients ?? new OAuth_Client_Registry();
@@ -80,6 +93,7 @@ final class OAuth_Authorization_Controller {
 		$this->store             = $store ?? new OAuth_Artifact_Store();
 		$this->rate_limiter      = $rate_limiter ?? new OAuth_Rate_Limiter();
 		$this->consent_view_path = $consent_view_path;
+		$this->token_keys        = $token_keys ?? new Internal_Token_Configuration();
 	}
 
 	/**
@@ -205,6 +219,9 @@ final class OAuth_Authorization_Controller {
 				$license_error = Hosted_Agent_Access::site_license_error( (array) $validated['scopes'] );
 				if ( null !== $license_error ) {
 					return $this->site_license_required_page( $license_error, $validated );
+				}
+				if ( $this->renewal_keys_missing( (array) $validated['scopes'] ) ) {
+					return $this->oauth_error( 'server_error', self::RENEWAL_KEYS_MISSING, 500, 'UA-MCP-322' );
 				}
 
 				$consent_id           = str_replace( '-', '', wp_generate_uuid4() ) . wp_generate_password( 24, false, false );
@@ -352,6 +369,10 @@ final class OAuth_Authorization_Controller {
 				$license_error = Hosted_Agent_Access::site_license_error( (array) $record['scopes'] );
 				if ( null !== $license_error ) {
 					return $this->site_license_required_page( $license_error, $record );
+				}
+				// The keys may have been removed while the approval dialog was open.
+				if ( $this->renewal_keys_missing( (array) $record['scopes'] ) ) {
+					return $this->oauth_error( 'server_error', self::RENEWAL_KEYS_MISSING, 500, 'UA-MCP-322' );
 				}
 
 				if ( ! empty( $record['bind_redirect'] ) && ! $this->clients->bind_redirect( (string) $record['client_id'], (string) $record['redirect_uri'] ) ) {
@@ -653,6 +674,19 @@ final class OAuth_Authorization_Controller {
 	// phpcs:enable Uncanny_Automator.Strings.AutoContextTranslation.MissingContext
 
 	/**
+	 * Whether the request asks for renewal that this site cannot sign.
+	 *
+	 * Refresh tokens are signed with wp-config.php key material only. Without it
+	 * the code exchange fails after the administrator approves, so approval is
+	 * refused first.
+	 *
+	 * @since 8.2.0
+	 */
+	private function renewal_keys_missing( array $scopes ): bool {
+		return in_array( Authenticated_Token_Context::SCOPE_OFFLINE_ACCESS, $scopes, true ) && ! $this->token_keys->is_ready();
+	}
+
+	/**
 	 * Keep a denied first-use redirect on WordPress with a readable result.
 	 */
 	private function denied_consent_page(): OAuth_Html_Response {
@@ -829,6 +863,12 @@ final class OAuth_Authorization_Controller {
 					esc_html_x( 'This site could not save a security check.', 'MCP OAuth error page', 'uncanny-automator' ),
 					'',
 					esc_html_x( 'Try again. If the problem continues, ask your web host to check WordPress database and object-cache storage.', 'MCP OAuth error page next step', 'uncanny-automator' ),
+				);
+			case 'UA-MCP-322':
+				return array(
+					esc_html_x( 'This site cannot keep AI apps connected yet.', 'MCP OAuth error page', 'uncanny-automator' ),
+					esc_html( $description ),
+					esc_html_x( 'Ask your web host or developer to add a strong AUTOMATOR_MCP_INTERNAL_TOKEN_KEY to wp-config.php, or to replace its placeholder security keys with unique ones. Then go back to the app and select Connect again.', 'MCP OAuth error page next step', 'uncanny-automator' ),
 				);
 			case 'UA-MCP-308':
 				return array( esc_html_x( 'This approval page expired or was opened by a different account. Approval pages work for 10 minutes.', 'MCP OAuth error page', 'uncanny-automator' ), '', $connect_again );

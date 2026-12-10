@@ -46,6 +46,9 @@ class UNCANNYCEUS_EARNSCEUS extends Trigger {
 		$this->set_readable_sentence( sprintf( esc_html_x( 'The total number of %1$s earned by a user is greater than or equal to {{a specific number}}', 'Uncanny CEUs', 'uncanny-automator' ), $credit_designation_label_plural ) );
 
 		$this->set_plugin_details( self::award_hook_plugin_details() );
+
+		// Uncanny CEUs 5.3 registers its own triggers, for every credit type.
+		$this->set_is_deprecated( true );
 	}
 
 	/**
@@ -91,10 +94,10 @@ class UNCANNYCEUS_EARNSCEUS extends Trigger {
 			return false;
 		}
 
-		$current_user = $hook_args[0] ?? null;
-		$ceu_value    = (float) ( $hook_args[6] ?? 0 );
+		$user_id   = $this->item_helpers->get_award_user_id( $hook_args[0] ?? null );
+		$ceu_value = (float) ( $hook_args[6] ?? 0 );
 
-		if ( ! is_object( $current_user ) || empty( $current_user->ID ) ) {
+		if ( 0 === $user_id ) {
 			return false;
 		}
 
@@ -108,7 +111,7 @@ class UNCANNYCEUS_EARNSCEUS extends Trigger {
 			return false;
 		}
 
-		$total_ceus = (float) $ceu_shortcodes->uo_ceu_total( array( 'user-id' => $current_user->ID ) );
+		$total_ceus = (float) $ceu_shortcodes->uo_ceu_total( array( 'user-id' => $user_id ) );
 
 		if ( 0.0 === $total_ceus ) {
 			return false;
@@ -116,7 +119,14 @@ class UNCANNYCEUS_EARNSCEUS extends Trigger {
 
 		$required = (float) $trigger['meta'][ $this->get_trigger_meta() ];
 
-		return $total_ceus >= $required;
+		if ( $total_ceus < $required ) {
+			return false;
+		}
+
+		// The run belongs to the user who earned the credits, not to whoever recorded them.
+		$this->set_user_id( $user_id );
+
+		return true;
 	}
 
 	/**

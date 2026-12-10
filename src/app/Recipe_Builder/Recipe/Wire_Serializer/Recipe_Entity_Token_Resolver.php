@@ -124,14 +124,37 @@ final class Recipe_Entity_Token_Resolver {
 		$rows    = $is_loop ? $this->loop_rows( $node, $may_be_empty ) : $this->item_rows( $node, $recipe_id, $may_be_empty );
 
 		// FE contract: id is min-length 1 — one blank id fails the whole recipe parse.
-		return array_values(
-			array_filter(
-				$rows,
-				static function ( $row ) {
-					return '' !== $row[ Wire_Key::ID ];
-				}
-			)
+		$rows = array_filter(
+			$rows,
+			static function ( $row ) {
+				return '' !== $row[ Wire_Key::ID ];
+			}
 		);
+
+		return array_values( array_map( array( $this, 'plain_text_row' ), $rows ) );
+	}
+
+	/**
+	 * One row with its name and its tags' labels as plain text.
+	 *
+	 * Names and labels are defined with escaped translation calls (`esc_html_x()` and its siblings), and
+	 * the builder prints them as text, where an HTML entity would show as its code. They are decoded once,
+	 * where every row leaves, so each source of a row is covered. Tags are not stripped: a name such as
+	 * "Price <10" stays whole.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param array<string,mixed> $row A wire token row.
+	 * @return array<string,mixed>
+	 */
+	private function plain_text_row( array $row ): array {
+		$row[ Wire_Key::NAME ] = html_entity_decode( $row[ Wire_Key::NAME ], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		foreach ( $row[ Wire_Key::TAGS ] as $index => $tag ) {
+			$row[ Wire_Key::TAGS ][ $index ]['label'] = html_entity_decode( $tag['label'], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		}
+
+		return $row;
 	}
 
 	/**

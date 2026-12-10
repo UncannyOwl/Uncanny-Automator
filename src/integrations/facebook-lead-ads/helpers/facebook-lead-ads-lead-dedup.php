@@ -9,14 +9,12 @@
 namespace Uncanny_Automator\Integrations\Facebook_Lead_Ads;
 
 /**
- * One trigger run per lead, whichever path the lead arrives by (signed
- * delivery design §7.4).
+ * One trigger run per lead (signed delivery design §7.4).
  *
- * A lead can reach the site twice: signed, through the platform's inbox, and
- * as the legacy unsigned forward, while a page moves to signed delivery or
- * when the platform cannot tell the forward's site from the signed one's.
- * Both paths claim the lead's id before firing the trigger, and only the
- * first claim succeeds.
+ * A lead can reach the site twice: Meta re-delivers a notice, or the
+ * platform's delivery is repeated after the inbox's own window. The signed
+ * fanout claims the lead's id before firing the trigger, and only the first
+ * claim succeeds.
  *
  * A claim is an option added with `automator_add_option()`, which inserts a
  * row under a unique option name: the database decides between two requests

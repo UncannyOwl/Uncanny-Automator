@@ -4,6 +4,7 @@ namespace Uncanny_Automator\App\Recipe_Builder\Token\Services\Integration;
 
 use Uncanny_Automator\App\Recipe_Builder\Token\Integration\Registry\WP_Integration_Token_Registry;
 use Uncanny_Automator\App\Recipe_Builder\Token\Services\Token_Data_Types_Helper;
+use Uncanny_Automator\App\Recipe_Builder\Token\Services\Token_Template_Text;
 use Uncanny_Automator\Traits\Singleton;
 
 /**
@@ -29,10 +30,25 @@ class Integration_Token_Registry_Service {
 	/**
 	 * Initialize the service.
 	 *
+	 * @param WP_Integration_Token_Registry|null $registry Integration token registry; by default the site's own.
+	 *
 	 * @return void
 	 */
-	private function __construct() {
-		$this->registry = new WP_Integration_Token_Registry();
+	private function __construct( ?WP_Integration_Token_Registry $registry = null ) {
+		$this->registry = $registry ?? new WP_Integration_Token_Registry();
+	}
+
+	/**
+	 * A service that reads the given registry, for tests.
+	 *
+	 * @since 8.2.0
+	 *
+	 * @param WP_Integration_Token_Registry $registry Integration token registry.
+	 *
+	 * @return self
+	 */
+	public static function create_with_dependencies( WP_Integration_Token_Registry $registry ): self {
+		return new self( $registry );
 	}
 
 	/**
@@ -127,8 +143,10 @@ class Integration_Token_Registry_Service {
 			if ( ! is_array( $field ) || ! isset( $field['option_code'] ) ) {
 				continue;
 			}
+			// The registry stores the template without its escaping; a field label is still as its
+			// definition escaped it. It goes into {{Label:CODE}}, so only that escaping is undone.
 			$option_code = (string) $field['option_code'];
-			$label       = (string) ( $field['label'] ?? $option_code );
+			$label       = Token_Template_Text::unescape( (string) ( $field['label'] ?? $option_code ) );
 			$template    = str_replace( '{{' . $option_code . '}}', '{{' . $label . ':' . $option_code . '}}', $template );
 		}
 
