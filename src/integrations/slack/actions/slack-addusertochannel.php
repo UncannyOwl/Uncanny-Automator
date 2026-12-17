@@ -2,6 +2,9 @@
 
 namespace Uncanny_Automator\Integrations\Slack;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+use Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
+
 /**
  * Class SLACK_ADDUSERTOCHANNEL
  *
@@ -11,6 +14,11 @@ namespace Uncanny_Automator\Integrations\Slack;
  * @property Slack_Api_Caller $api
  */
 class SLACK_ADDUSERTOCHANNEL extends \Uncanny_Automator\Recipe\App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup Action
@@ -44,18 +52,16 @@ class SLACK_ADDUSERTOCHANNEL extends \Uncanny_Automator\Recipe\App_Action {
 	public function options() {
 		return array(
 			array(
-				'option_code'            => 'SLACKUSERS',
-				'label'                  => esc_attr_x( 'Users', 'Slack', 'uncanny-automator' ),
-				'input_type'             => 'select',
-				'required'               => true,
-				'supports_custom_value'  => true,
-				'show_label_in_sentence' => true,
+				'option_code'              => 'SLACKUSERS',
+				'label'                    => esc_attr_x( 'Users', 'Slack', 'uncanny-automator' ),
+				'input_type'               => 'select',
+				'required'                 => true,
+				'supports_custom_value'    => true,
+				'show_label_in_sentence'   => true,
 				'supports_multiple_values' => true,
-				'description'            => esc_attr_x( 'Select one or more users to add to the channel.', 'Slack', 'uncanny-automator' ),
-				'ajax'                   => array(
-					'endpoint' => 'automator_slack_get_users',
-					'event'    => 'on_load',
-				),
+				'description'              => esc_attr_x( 'Select one or more users to add to the channel.', 'Slack', 'uncanny-automator' ),
+				'options'                  => array(),
+				'remote_data'              => $this->helpers->remote_data_load_config( 'users_strict' ),
 			),
 			array(
 				'option_code'            => $this->get_action_meta(),
@@ -65,10 +71,8 @@ class SLACK_ADDUSERTOCHANNEL extends \Uncanny_Automator\Recipe\App_Action {
 				'supports_custom_value'  => true,
 				'show_label_in_sentence' => true,
 				'description'            => esc_attr_x( 'Select the channel to add the user to. The bot must be a member of this channel.', 'Slack', 'uncanny-automator' ),
-				'ajax'                   => array(
-					'endpoint' => 'automator_slack_get_channels',
-					'event'    => 'on_load',
-				),
+				'options'                => array(),
+				'remote_data'            => $this->helpers->remote_data_load_config( 'bot_channels_strict' ),
 			),
 		);
 	}
@@ -110,6 +114,11 @@ class SLACK_ADDUSERTOCHANNEL extends \Uncanny_Automator\Recipe\App_Action {
 		}
 
 		$response = $this->api->conversations_invite( $channel_id, $slack_users, $action_data );
+
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		if ( $this->deferred( $response ) ) {
+			return true;
+		}
 
 		if ( isset( $response['data']['error'] ) ) {
 			$error_message = $response['data']['error'];

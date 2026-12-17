@@ -44,6 +44,30 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Request;
  * A row switched off because this site is a copy holds the source site's
  * connection; removing it is local, with no call (staging-copies R7).
  *
+ * The four Google apps that share one Google account ({@see Google_Account_Apps})
+ * are disconnected through their own route first, because the generic route
+ * never releases the Google account:
+ *
+ *  | Step | Request                                       | Then                      |
+ *  |------|-----------------------------------------------|---------------------------|
+ *  | 1    | `DELETE /v3/google-<app>/connection`, the     | any answer but the two    |
+ *  |      | connection's id and signature in a JSON body  | below: the rule table     |
+ *  | 2    | on 409 `CONNECTION_INACTIVE` or 409           | the rule table, on this   |
+ *  |      | `IDENTITY_REVOKED` only: `DELETE              | second answer             |
+ *  |      | /app/v1/connections/{id}` for this connection |                           |
+ *
+ * The app route refuses a connection that is not active (or whose account
+ * Google refused) and writes nothing, so the connection keeps the mark that
+ * brings it back when the account is signed in again through another app. The
+ * generic route withdraws only this connection's mark; it never releases the
+ * account and leaves the other apps' marks alone (platform issue #1006 holds
+ * the alternative of the app route doing it).
+ *
+ * {@see self::disconnect_through()} takes the same two steps for an app route
+ * the caller names: Google Sheets on the shared Google account, whose slug is
+ * not one of the four because a take-over's Sheets connection keeps the
+ * generic route.
+ *
  * On removal (deleted, reconciled or removed locally) the service fires
  * `automator_v3_connection_deleted` via Dispatcher::action carrying
  * `connection_id` + `integration` so recipe-builder account pickers
@@ -100,7 +124,52 @@ final class Disconnect_Service {
 	 */
 	public function disconnect( string $connection_id ): Disconnect_Result {
 
-		$connection = $this->registry->get_by_connection_id( $connection_id );
+		return $this->disconnect_on( $connection_id, null );
+	}
+
+	/**
+	 * Disconnect a connection through the app route the caller names, then by
+	 * the class's second table, as the four Google apps are: for an app that
+	 * disconnects that way though its slug is not one of theirs. Google Sheets
+	 * on the shared Google account is one; a connection a take-over adopted
+	 * keeps the generic route through {@see self::disconnect()}.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $connection_id The platform connection id.
+	 * @param string $app_route     The app's disconnect route, for example `v3/google-sheets/connection`.
+	 *
+	 * @return Disconnect_Result
+	 *
+	 * @throws \InvalidArgumentException When the route is empty.
+	 */
+	public function disconnect_through( string $connection_id, string $app_route ): Disconnect_Result {
+
+		if ( '' === trim( $app_route ) ) {
+			throw new \InvalidArgumentException( 'An app disconnect route is required.' );
+		}
+
+		return $this->disconnect_on( $connection_id, $app_route );
+	}
+
+	/**
+	 * Disconnect a connection: through the app route given, or the one its
+	 * slug names when it is one of the Google apps, else the generic route.
+	 *
+	 * @param string      $connection_id The platform connection id.
+	 * @param string|null $app_route     The app route, or null to go by the connection's slug.
+	 *
+	 * @return Disconnect_Result
+	 */
+	private function disconnect_on( string $connection_id, ?string $app_route ): Disconnect_Result {
+
+		// An unreadable registry is not an absent row: reporting it as one would let the caller remove the site's
+		// credentials while the platform connection stays live.
+		try {
+			$connection = $this->registry->read_by_connection_id( $connection_id );
+		} catch ( Registry_Read_Failed_Exception $error ) {
+			return Disconnect_Result::retry( $error->getMessage() );
+		}
 		if ( null === $connection ) {
 			return Disconnect_Result::not_found_local( $connection_id );
 		}
@@ -113,7 +182,61 @@ final class Disconnect_Service {
 			return $this->delete_local( $connection, Disconnect_Result::removed_locally() );
 		}
 
-		$request = new Request(
+		if ( null === $app_route && Google_Account_Apps::is_app( $connection->integration() ) ) {
+			$app_route = Google_Account_Apps::disconnect_endpoint( $connection->integration() );
+		}
+
+		$answer = null !== $app_route
+			? $this->disconnect_google_app( $connection, $app_route )
+			: $this->send( $this->generic_request( $connection_id ) );
+
+		return $this->settle( $connection, $answer['status'], $answer['message'], $answer['refusal'] );
+	}
+
+	/**
+	 * Disconnect a Google app's connection: its own route, then, when that
+	 * route refuses a connection that is not active, the generic route for the
+	 * same connection (the class's second table).
+	 *
+	 * @param Connection $connection The local row.
+	 * @param string     $app_route  The app's disconnect route.
+	 *
+	 * @return array{status: int, message: string, refusal: bool, type: string} The answer the rule table settles.
+	 */
+	private function disconnect_google_app( Connection $connection, string $app_route ): array {
+
+		$answer = $this->send(
+			( new Request(
+				$app_route,
+				array(
+					'connection_id'        => $connection->connection_id(),
+					'connection_signature' => (string) $connection->connection_signature(),
+				),
+				'DELETE',
+				null,
+				null,
+				array(),
+				$connection->connection_id()
+			) )->with_json_body()
+		);
+
+		if ( 409 === $answer['status'] && in_array( $answer['type'], array( 'CONNECTION_INACTIVE', 'IDENTITY_REVOKED' ), true ) ) {
+			return $this->send( $this->generic_request( $connection->connection_id() ) );
+		}
+
+		return $answer;
+	}
+
+	/**
+	 * The generic disconnect, `DELETE /app/v1/connections/{id}`.
+	 *
+	 * @param string $connection_id The platform connection id.
+	 *
+	 * @return Request
+	 */
+	private function generic_request( string $connection_id ): Request {
+
+		return new Request(
 			ltrim( AUTOMATOR_PLATFORM_API_PATH, '/' ) . '/connections/' . rawurlencode( $connection_id ),
 			array(),
 			'DELETE',
@@ -122,21 +245,36 @@ final class Disconnect_Service {
 			array(),
 			$connection_id
 		);
+	}
 
-		$refusal = false;
+	/**
+	 * Send a disconnect and read its answer, whether the client returned it or threw it.
+	 *
+	 * @param Request $request The disconnect request.
+	 *
+	 * @return array{status: int, message: string, refusal: bool, type: string}
+	 */
+	private function send( Request $request ): array {
 
 		try {
-			$http_status = $this->client->send( $request )->status_code();
-			$message     = '';
+			return array(
+				'status'  => $this->client->send( $request )->status_code(),
+				'message' => '',
+				'refusal' => false,
+				'type'    => '',
+			);
 		} catch ( Exception $e ) {
 			// Client::send() throws an error envelope with its HTTP status as
 			// the code, and a transport failure with 500.
-			$http_status = (int) $e->getCode();
-			$message     = $e->getMessage();
-			$refusal     = $e instanceof Platform_Error_Exception && $e->failure()->says_nothing_about_a_connection();
-		}
+			$typed = $e instanceof Platform_Error_Exception;
 
-		return $this->settle( $connection, $http_status, $message, $refusal );
+			return array(
+				'status'  => (int) $e->getCode(),
+				'message' => $e->getMessage(),
+				'refusal' => $typed && $e->failure()->says_nothing_about_a_connection(),
+				'type'    => $typed ? $e->failure()->type() : '',
+			);
+		}
 	}
 
 	/**
@@ -187,8 +325,9 @@ final class Disconnect_Service {
 
 		/**
 		 * Fires after a v3 connection has been deleted locally as the
-		 * result of a platform `DELETE /app/v1/connections/{id}` — the
-		 * platform disconnected it (2xx) or said it was gone (404 / 410).
+		 * result of a platform disconnect (`DELETE /app/v1/connections/{id}`,
+		 * or a Google app's own route) — the platform disconnected it (2xx)
+		 * or said it was gone (404 / 410).
 		 *
 		 * @param string $connection_id The platform connection ULID.
 		 * @param string $integration   The integration slug.

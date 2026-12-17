@@ -50,8 +50,10 @@ use Uncanny_Automator\App\Integration_Catalog\App_Events\Value_Objects\App_Event
  *   - {@see dispatch_event()} — translate one event into the per-trigger
  *     shape the integration's triggers expect. Called once per enumerated
  *     event in the vendor_event payload.
- *   - {@see summarize()} (optional) — what a delivery says on the Logs
- *     page's App events tab. Without it, a delivery reads "3 changes".
+ *   - {@see summary_kind()}, {@see summary_count()} and {@see summary_item()}
+ *     (optional) — what a delivery says on the Logs page's App events tab:
+ *     each kind of change counted in the app's words, and the items it
+ *     changed. Without them, a delivery reads "3 changes".
  *
  * A fanout is the app's {@see App_Event_Source}: `register()` adds it to
  * `automator_app_event_sources()`, which maps the platform's slug to the
@@ -60,6 +62,16 @@ use Uncanny_Automator\App\Integration_Catalog\App_Events\Value_Objects\App_Event
  * @since 8.0.0
  */
 abstract class App_Event_Fanout implements App_Event_Source {
+
+	/**
+	 * The place in its delivery of the event being dispatched: what tells two
+	 * events apart that look the same. Set before each {@see dispatch_event()}.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var int|string
+	 */
+	protected $place = 0;
 
 	/**
 	 * Lowercase platform slug — drives the listener hook name.
@@ -115,8 +127,11 @@ abstract class App_Event_Fanout implements App_Event_Source {
 	}
 
 	/**
-	 * What one delivery says on the Logs page: "3 changes", or "No changes".
-	 * An app that can name its changes says more.
+	 * What one delivery says on the Logs page: a count of each kind of change
+	 * the app words ("1 row added, 2 rows updated"), in the order the kinds
+	 * arrive, then the other events as changes; and the items the app names
+	 * for the events it words, each once. An app that words nothing reads
+	 * "3 changes", or "No changes".
 	 *
 	 * @since 8.1.0
 	 *
@@ -125,7 +140,98 @@ abstract class App_Event_Fanout implements App_Event_Source {
 	 * @return App_Event_Summary
 	 */
 	public function summarize( array $data ): App_Event_Summary {
-		return App_Event_Data::summarize_changes( $data );
+
+		$events = $this->summary_events( $data );
+		$counts = array();
+		$items  = array();
+
+		foreach ( $events as $event ) {
+			$kind = $this->summary_kind( $event );
+
+			if ( '' !== $kind && '' !== $this->summary_count( $kind, 1 ) ) {
+				$counts[ $kind ] = ( $counts[ $kind ] ?? 0 ) + 1;
+				$items[]         = $this->summary_item( $event );
+			}
+		}
+
+		$parts = array();
+
+		foreach ( $counts as $kind => $count ) {
+			$parts[] = $this->summary_count( (string) $kind, $count );
+		}
+
+		$others = count( $events ) - array_sum( $counts );
+
+		if ( 0 < $others || array() === $parts ) {
+			$parts[] = App_Event_Data::changes_label( $others );
+		}
+
+		return new App_Event_Summary( implode( ', ', $parts ), count( $events ), array_values( array_unique( $items ) ) );
+	}
+
+	/**
+	 * The delivery's events: its list of events, however deep it sits. An
+	 * app whose delivery is one event says so.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<string, mixed> $data The vendor event's data block.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	protected function summary_events( array $data ): array {
+		return App_Event_Data::events( $data );
+	}
+
+	/**
+	 * The kind of change an event is, as the app counts it; '' for an event
+	 * the app doesn't word, which is counted as a change.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<string, mixed> $event One delivered event.
+	 *
+	 * @return string
+	 */
+	protected function summary_kind( array $event ): string {
+		unset( $event );
+
+		return '';
+	}
+
+	/**
+	 * How many changes of one kind a delivery held, in the app's words
+	 * ("2 rows added"); '' for a kind it has no words for.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $kind  A kind summary_kind() gave.
+	 * @param int    $count How many.
+	 *
+	 * @return string
+	 */
+	protected function summary_count( string $kind, int $count ): string {
+		unset( $kind, $count );
+
+		return '';
+	}
+
+	/**
+	 * The item an event changed, as the site owner calls it; '' when the app
+	 * can't name it. Called on every read of the Logs page: names come only
+	 * from what the site already stores, never from a call to the app or the
+	 * platform.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<string, mixed> $event One delivered event of a kind the app words.
+	 *
+	 * @return string
+	 */
+	protected function summary_item( array $event ): string {
+		unset( $event );
+
+		return '';
 	}
 
 	/**
@@ -221,10 +327,11 @@ abstract class App_Event_Fanout implements App_Event_Source {
 			return;
 		}
 
-		foreach ( $events as $event ) {
+		foreach ( $events as $place => $event ) {
 			if ( ! is_array( $event ) ) {
 				continue;
 			}
+			$this->place = $place;
 			$this->dispatch_event( $event, $data );
 		}
 	}

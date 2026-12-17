@@ -187,6 +187,26 @@ class Discord_Api_Caller extends Api_Caller {
 	}
 
 	/**
+	 * Whether the last {@see get_servers()} fetched the list but could not save it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var bool
+	 */
+	private $cache_save_failed = false;
+
+	/**
+	 * Whether the last server refresh could not save the list it fetched.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	public function server_list_save_failed() {
+		return $this->cache_save_failed;
+	}
+
+	/**
 	 * Get all servers for a connected user.
 	 *
 	 * @param  bool $refresh
@@ -206,18 +226,33 @@ class Discord_Api_Caller extends Api_Caller {
 		try {
 			$response = $this->discord_request( 'get_servers' );
 			$data     = $response['data'];
-			$servers  = array();
-			foreach ( $data as $server ) {
-				$existing            = isset( $existing_servers[ $server['id'] ] ) ? $existing_servers[ $server['id'] ] : array();
-				$server['connected'] = ! empty( $existing['connected'] ) ? $existing['connected'] : false;
-				$server['channels']  = ! empty( $existing['channels'] ) ? $existing['channels'] : array();
-				$server['roles']     = ! empty( $existing['roles'] ) ? $existing['roles'] : array();
-				// Set allowed channel types.
-				$server['allowed_channel_types'] = $this->helpers->set_allowed_channel_types( $server );
-				$servers[ $server['id'] ]        = $server;
+
+			$merge = function ( $stored ) use ( $data ) {
+				$stored  = is_array( $stored ) ? $stored : array();
+				$servers = array();
+				foreach ( $data as $server ) {
+					$existing            = isset( $stored[ $server['id'] ] ) ? $stored[ $server['id'] ] : array();
+					$server['connected'] = ! empty( $existing['connected'] ) ? $existing['connected'] : false;
+					$server['channels']  = ! empty( $existing['channels'] ) ? $existing['channels'] : array();
+					$server['roles']     = ! empty( $existing['roles'] ) ? $existing['roles'] : array();
+					// Set allowed channel types.
+					$server['allowed_channel_types'] = $this->helpers->set_allowed_channel_types( $server );
+					$servers[ $server['id'] ]        = $server;
+				}
+				return $servers;
+			};
+
+			$this->cache_save_failed = false;
+
+			// What each server keeps (connected, channels, roles) comes from the stored list as the change reads it, not from the read above.
+			try {
+				return $this->helpers->change_stored_option( $key, $merge );
+			} catch ( \RuntimeException $unsaved ) {
+				// The fetched list is still good: it is returned for the pickers, and the sync action reports the failed save.
+				$this->cache_save_failed = true;
+				automator_log( 'The Discord server list could not be saved: ' . $unsaved->getMessage(), 'Discord_Api_Caller', false );
+				return $merge( $existing_servers );
 			}
-			automator_update_option( $key, $servers, false );
-			return $servers;
 		} catch ( Exception $e ) {
 			return array();
 		}
@@ -256,9 +291,9 @@ class Discord_Api_Caller extends Api_Caller {
 			}
 
 			// Format and cache the results.
-			$servers[ $server_id ]['channels'] = $this->helpers->format_select_results( $response['data'] );
-			automator_update_option( $key, $servers, false );
-			return $servers[ $server_id ]['channels'];
+			$channels = $this->helpers->format_select_results( $response['data'] );
+			$this->cache_server_list_part( $key, $server_id, 'channels', $channels );
+			return $channels;
 		} catch ( Exception $e ) {
 			return array();
 		}
@@ -306,11 +341,41 @@ class Discord_Api_Caller extends Api_Caller {
 			);
 
 			// Format and cache the results.
-			$servers[ $server_id ]['roles'] = $this->helpers->format_select_results( $roles );
-			automator_update_option( $key, $servers, false );
-			return $servers[ $server_id ]['roles'];
+			$roles = $this->helpers->format_select_results( $roles );
+			$this->cache_server_list_part( $key, $server_id, 'roles', $roles );
+			return $roles;
 		} catch ( Exception $e ) {
 			return array();
+		}
+	}
+
+	/**
+	 * Cache a server's channels or roles on the stored list.
+	 *
+	 * A server that is no longer on the list (a disconnect removed it while the request ran) gets no bare row, and a
+	 * list that could not be read or saved is left as it is: the fetched values are still returned to the caller.
+	 *
+	 * @param string $key       The servers option.
+	 * @param string $server_id The server.
+	 * @param string $part      'channels' or 'roles'.
+	 * @param array  $values    The fetched, formatted values.
+	 *
+	 * @return void
+	 */
+	private function cache_server_list_part( $key, $server_id, $part, $values ) {
+		try {
+			$this->helpers->change_stored_option(
+				$key,
+				function ( $stored ) use ( $server_id, $part, $values ) {
+					$stored = is_array( $stored ) ? $stored : array();
+					if ( isset( $stored[ $server_id ] ) ) {
+						$stored[ $server_id ][ $part ] = $values;
+					}
+					return $stored;
+				}
+			);
+		} catch ( \RuntimeException $unsaved ) {
+			automator_log( 'The Discord server ' . $part . ' could not be saved: ' . $unsaved->getMessage(), 'Discord_Api_Caller', false );
 		}
 	}
 

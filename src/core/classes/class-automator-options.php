@@ -78,6 +78,71 @@ final class Automator_Options {
 	}
 
 	/**
+	 * The option read fresh from the database, for a caller that must not take a failed read for a missing option:
+	 * {@see get_option()} answers the default for both, and its caches can hold a miss a failed read left.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $key           The key.
+	 * @param mixed  $default_value The value of an option the database holds no row for.
+	 *
+	 * @return mixed
+	 *
+	 * @throws \RuntimeException When the database does not answer.
+	 */
+	public function get_option_strictly( string $key, $default_value = null ) {
+
+		$key = $this->validate_key( $key );
+		if ( false === $key ) {
+			return $default_value;
+		}
+
+		$raw_value = $this->fetch_raw_value_from_database( $key );
+		if ( '' !== (string) $this->query->get_db()->last_error ) {
+			throw new \RuntimeException( esc_html( sprintf( 'Reading the option %s failed.', $key ) ) );
+		}
+
+		return null === $raw_value ? $default_value : Automator_Option_Formatter::format_value( $raw_value, null, null, $key );
+	}
+
+	/**
+	 * {@see get_option()}, through the same caches, for a caller that must not take a failed read for a missing
+	 * option. A value the caches hold came from a read that answered; only a read that reaches the database and fails
+	 * throws.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $key           The key.
+	 * @param mixed  $default_value The value of an option the database holds no row for.
+	 *
+	 * @return mixed
+	 *
+	 * @throws \RuntimeException When the read reached the database and it did not answer.
+	 */
+	public function get_option_or_fail( string $key, $default_value = null ) {
+
+		$failed = false;
+		$watch  = static function ( $error, $failed_key ) use ( $key, &$failed ) {
+			if ( trim( $key ) === $failed_key ) {
+				$failed = true;
+			}
+		};
+		add_action( 'uap_options_db_error', $watch, 10, 2 );
+
+		try {
+			$value = $this->get_option( $key, $default_value );
+		} finally {
+			remove_action( 'uap_options_db_error', $watch, 10 );
+		}
+
+		if ( $failed ) {
+			throw new \RuntimeException( esc_html( sprintf( 'Reading the option %s failed.', $key ) ) );
+		}
+
+		return $value;
+	}
+
+	/**
 	 * Get cache group.
 	 *
 	 * @return string
@@ -418,6 +483,119 @@ final class Automator_Options {
 		$result = $this->query->delete_option( $key );
 
 		// Always clean cache regardless of database result.
+		$this->cache->delete( $key );
+
+		return $result;
+	}
+
+	/**
+	 * Drop this request's cached copy of an option, and the object cache's, so the next read goes to the database.
+	 * The row is never touched: for a caller that learned another request changed or removed it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $key The option name.
+	 *
+	 * @return void
+	 */
+	public function forget_cached( string $key ): void {
+
+		$key = $this->validate_key( $key );
+		if ( false === $key ) {
+			return;
+		}
+
+		$this->cache->delete( $key );
+	}
+
+	/**
+	 * An option as the database stores it, never from a cache.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $key The option name.
+	 *
+	 * @return string|null The stored value; null when the option isn't stored.
+	 */
+	public function get_stored_value( string $key ) {
+
+		$key = $this->validate_key( $key );
+		if ( false === $key ) {
+			return null;
+		}
+
+		$raw_value = $this->fetch_raw_value_from_database( $key );
+
+		return null === $raw_value ? null : (string) $raw_value;
+	}
+
+	/**
+	 * {@see get_stored_value()} for a caller that must not take a failed read for a missing option.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $key The option name.
+	 *
+	 * @return string|null The stored value; null when the option isn't stored.
+	 *
+	 * @throws \RuntimeException When the database does not answer.
+	 */
+	public function get_stored_value_strictly( string $key ) {
+
+		$key = $this->validate_key( $key );
+		if ( false === $key ) {
+			return null;
+		}
+
+		return $this->query->get_option_value_strictly( $key );
+	}
+
+	/**
+	 * Delete an option only while the database still stores the value given
+	 * ({@see get_stored_value()}). The cache is cleared either way.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $key       The option name.
+	 * @param string $raw_value The stored value read.
+	 *
+	 * @return bool Whether the option was deleted.
+	 */
+	public function delete_option_if_unchanged( string $key, string $raw_value ) {
+
+		$key = $this->validate_key( $key );
+		if ( false === $key ) {
+			return false;
+		}
+
+		$result = $this->query->delete_option_if_value( $key, $raw_value );
+
+		$this->cache->delete( $key );
+
+		return $result;
+	}
+
+	/**
+	 * Update an option only while the database still stores the value given ({@see get_stored_value()}). The cache is
+	 * cleared either way.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $key       The option name.
+	 * @param mixed  $value     The new value.
+	 * @param string $raw_value The stored value read.
+	 *
+	 * @return bool Whether the option was updated.
+	 */
+	public function update_option_if_unchanged( string $key, $value, string $raw_value ) {
+
+		$key = $this->validate_key( $key );
+		if ( false === $key ) {
+			return false;
+		}
+
+		$result = $this->query->update_option_if_value( $key, maybe_serialize( Automator_Option_Formatter::encode_value( $value ) ), $raw_value );
+
 		$this->cache->delete( $key );
 
 		return $result;

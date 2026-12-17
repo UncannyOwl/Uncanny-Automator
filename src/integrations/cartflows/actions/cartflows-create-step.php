@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Cartflows;
 
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
 use Uncanny_Automator\Recipe\Action;
 
 /**
@@ -190,7 +191,24 @@ class Cartflows_Create_Step extends Action {
 			return false;
 		}
 
-		$this->item_helpers->attach_step_to_flow( $step_id, $flow_id, $type, $title );
+		try {
+			$this->item_helpers->attach_step_to_flow( $step_id, $flow_id, $type, $title );
+		} catch ( Action_Error_Exception $not_attached ) {
+			// The step is not in its funnel: remove it instead of leaving a published page nothing links to.
+			$deleted = wp_delete_post( $step_id, true );
+
+			if ( ! $deleted && null !== get_post( $step_id ) ) {
+				throw Action_Error_Exception::execution_failed(
+					sprintf(
+						/* translators: %d: the step's post ID */
+						esc_html_x( 'The step could not be added to its funnel and could not be removed. Remove step %d by hand before trying again.', 'CartFlows', 'uncanny-automator' ),
+						esc_html( (string) $step_id )
+					)
+				);
+			}
+
+			throw $not_attached;
+		}
 
 		$this->hydrate_tokens(
 			array(

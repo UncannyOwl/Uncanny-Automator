@@ -2,6 +2,7 @@
 namespace Uncanny_Automator\Integrations\Google_Sheet;
 
 use Uncanny_Automator\Recipe\App_Action;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 use Exception;
 
 /**
@@ -15,6 +16,11 @@ use Exception;
  */
 class GOOGLESHEET_UPDATERECORD_V2 extends App_Action {
 
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use \Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
+
 	/**
 	 * Setup the action.
 	 *
@@ -26,11 +32,13 @@ class GOOGLESHEET_UPDATERECORD_V2 extends App_Action {
 		$this->set_action_meta( 'SHEET_UPDATE_ROW_V2_META' );
 		$this->set_requires_user( false );
 		$this->set_is_pro( false );
+		// The pill names the spreadsheet field, whose readable value fills it; the
+		// action meta is the options group, which no field carries.
 		$this->set_sentence(
 			sprintf(
 				// translators: %1$s: Google Sheet
 				esc_html_x( 'Update a row in {{a Google Sheet:%1$s}}', 'Google Sheet', 'uncanny-automator' ),
-				$this->get_action_meta()
+				'GSSPREADSHEET'
 			)
 		);
 		$this->set_readable_sentence( esc_html_x( 'Update a row in {{a Google Sheet}}', 'Google Sheet', 'uncanny-automator' ) );
@@ -108,7 +116,7 @@ class GOOGLESHEET_UPDATERECORD_V2 extends App_Action {
 			array(
 				'option_code' => 'UPDATE_MULTIPLE_ROWS',
 				'input_type'  => 'checkbox',
-				'label'       => esc_html_x( 'If multiple matches are found, update all matching rows instead of the first matching row only.', 'Google Sheets', 'uncanny-automator' ),
+				'label'       => esc_html_x( 'Update every matching row, not only the first.', 'Google Sheets', 'uncanny-automator' ),
 			),
 		);
 	}
@@ -153,17 +161,10 @@ class GOOGLESHEET_UPDATERECORD_V2 extends App_Action {
 
 		$row_values = $this->get_activated_row_values( $fields, $recipe_id, $user_id, $args );
 
-		$body = array(
-			'action'                      => 'match_and_update',
-			'range'                       => $selected_column_range,
-			'spreadsheet_id'              => $spreadsheet_id,
-			'spreadsheet_name'            => $spreadsheet_name,
-			'should_update_multiple_rows' => $update_multiple_rows,
-			'lookup_value'                => $lookup_field_value,
-			'values'                      => $row_values,
-		);
+		$response = $this->api->match_and_update( $spreadsheet_id, $selected_column_range, $spreadsheet_name, $lookup_field_value, $row_values, $update_multiple_rows, $action_data );
 
-		$this->api->api_request( $body, $action_data );
+		// The platform took the update as a background job: the step waits for it.
+		$this->deferred( $response );
 
 		return true;
 	}

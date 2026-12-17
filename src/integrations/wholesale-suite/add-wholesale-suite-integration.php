@@ -34,12 +34,23 @@ class Add_Wholesale_Suite_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'class' => 'WooCommerceWholeSalePrices' ) );
+	}
+
+	/**
 	 * Method plugin_active
 	 *
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return class_exists( 'WooCommerceWholeSalePrices' );
+		return self::dependency()->is_met();
 	}
 
 }

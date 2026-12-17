@@ -35,9 +35,20 @@ class Add_Wpsp_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'constant' => 'SIMPLE_PAY_VERSION' ) );
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return defined( 'SIMPLE_PAY_VERSION' );
+		return self::dependency()->is_met();
 	}
 }

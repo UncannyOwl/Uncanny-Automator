@@ -88,19 +88,30 @@ final class Recipe_Schema_Reader {
 			return $tree;
 		}
 
-		$generation = $this->store->generation( $recipe_id );
-		$tree       = $this->builder->build( $recipe_id );
+		try {
+			$generation = $this->store->generation( $recipe_id );
+		} catch ( \RuntimeException $unread ) {
+			// Without the generation nothing proves the walk is current: serve the built tree, persist nothing.
+			return $this->builder->build( $recipe_id );
+		}
+
+		$tree = $this->builder->build( $recipe_id );
 		if ( null === $tree ) {
 			return null;
 		}
 
-		if ( $this->store->generation( $recipe_id ) === $generation ) {
-			$payload = $this->store->save( $recipe_id, $tree );
+		try {
+			if ( $this->store->generation( $recipe_id ) === $generation ) {
+				$payload = $this->store->save( $recipe_id, $tree );
 
-			// A write landed during the save: drop our tree, and only ours.
-			if ( $this->store->generation( $recipe_id ) !== $generation ) {
-				$this->store->delete_own( $recipe_id, $payload );
+				// A write landed during the save: drop our tree, and only ours.
+				if ( $this->store->generation( $recipe_id ) !== $generation ) {
+					$this->store->delete_own( $recipe_id, $payload );
+				}
 			}
+		} catch ( \RuntimeException $unread ) {
+			// The check after the save could not be made: the saved tree may be stale, so it goes.
+			$this->store->delete( $recipe_id );
 		}
 
 		return $tree;

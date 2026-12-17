@@ -1,6 +1,8 @@
 <?php
 namespace Uncanny_Automator;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use function Uncanny_Automator\App\Infrastructure\automator_license_manager;
 
 /**
@@ -105,6 +107,90 @@ class Automator_Notifications {
 		}
 
 		return apply_filters( 'automator_admin_notifications_has_access', $access );
+	}
+
+	/**
+	 * Move the option from wp_options into uap_options when only the legacy table holds it.
+	 *
+	 * Reads fall back to the legacy table, but a locked change writes to uap_options only, so an option an older
+	 * release stored in wp_options must be there first. The legacy row is deleted once uap_options holds it, so a later migration cannot copy it back over a change.
+	 *
+	 * @return bool False when a statement failed: the change must not go on.
+	 */
+	private function promote_legacy_option() {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Moves one option between the two option tables.
+		$copied = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->prefix}uap_options (option_name, option_value, autoload) SELECT option_name, option_value, autoload FROM {$wpdb->prefix}options WHERE option_name = %s AND NOT EXISTS (SELECT 1 FROM {$wpdb->prefix}uap_options WHERE option_name = %s)",
+				$this->option_name,
+				$this->option_name
+			)
+		);
+
+		// Once uap_options holds it, the legacy copy goes: a later migration must not copy it over the changed row.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Moves one option between the two option tables.
+		$deleted = $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->prefix}options WHERE option_name = %s AND EXISTS (SELECT 1 FROM {$wpdb->prefix}uap_options WHERE option_name = %s)",
+				$this->option_name,
+				$this->option_name
+			)
+		);
+		wp_cache_delete( $this->option_name, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+
+		return false !== $copied && false !== $deleted;
+	}
+
+	/**
+	 * Change the notifications option from what the database holds now, under one lock.
+	 *
+	 * The feed refresh, an event being added and a dismissal each rewrite the whole option; read from a cache and
+	 * written back whole, two of them at once lose one change. The callback gets the stored value in the usual
+	 * shape and returns the new one.
+	 *
+	 * @param callable $change Takes the option array, returns the new one.
+	 *
+	 * @return bool Whether the change was stored. False when the option could not be read or written: nothing was changed.
+	 */
+	private function change_option( callable $change ) {
+
+		if ( ! $this->promote_legacy_option() ) {
+			$this->option = null;
+			return false;
+		}
+
+		try {
+			( new Locked_Option_Change() )->change(
+				$this->option_name,
+				function ( $stored ) use ( $change ) {
+
+					$stored = is_array( $stored ) ? $stored : array();
+
+					return $change(
+						array(
+							'update'    => ! empty( $stored['update'] ) ? $stored['update'] : 0,
+							'events'    => ! empty( $stored['events'] ) ? $stored['events'] : array(),
+							'feed'      => ! empty( $stored['feed'] ) ? $stored['feed'] : array(),
+							'dismissed' => ! empty( $stored['dismissed'] ) ? $stored['dismissed'] : array(),
+						)
+					);
+				},
+				array(),
+				true
+			);
+		} catch ( RuntimeException $unchanged ) {
+			$this->option = null;
+			return false;
+		}
+
+		// The next read comes from the database.
+		$this->option = null;
+
+		return true;
 	}
 
 	/**
@@ -401,31 +487,26 @@ class Automator_Notifications {
 			return;
 		}
 
-		$option = $this->get_option();
-
-		foreach ( $option['dismissed'] as $item ) {
-			if ( $item['id'] === $notification['id'] ) {
-				return;
-			}
-		}
-
-		foreach ( $option['events'] as $item ) {
-			if ( $item['id'] === $notification['id'] ) {
-				return;
-			}
-		}
-
+		$id           = $notification['id'];
 		$notification = $this->verify( array( $notification ) );
 
-		automator_update_option(
-			$this->option_name,
-			array(
-				'update'    => $option['update'],
-				'feed'      => $option['feed'],
-				'events'    => array_merge( $notification, $option['events'] ),
-				'dismissed' => $option['dismissed'],
-			),
-			true
+		if ( empty( $notification ) ) {
+			return;
+		}
+
+		$this->change_option(
+			static function ( $option ) use ( $notification, $id ) {
+
+				foreach ( array_merge( $option['dismissed'], $option['events'] ) as $item ) {
+					if ( $item['id'] === $id ) {
+						return $option;
+					}
+				}
+
+				$option['events'] = array_merge( $notification, $option['events'] );
+
+				return $option;
+			}
 		);
 	}
 
@@ -438,22 +519,37 @@ class Automator_Notifications {
 	 */
 	public function update() {
 
-		$feed   = $this->fetch_feed();
-		$option = $this->get_option();
+		// The feed is fetched first: no lock is held across the request.
+		$feed = $this->fetch_feed();
 
-		automator_update_option(
-			$this->option_name,
-			array(
-				'update'    => time(),
-				'feed'      => $feed,
-				'events'    => $option['events'],
-				'dismissed' => array_slice( $option['dismissed'], 0, 30 ), // Limit dismissed notifications to last 30.
-			),
-			true
+		$stored = $this->change_option(
+			static function ( $option ) use ( $feed ) {
+
+				// A notification dismissed while the feed was fetched stays dismissed.
+				$dismissed_ids = array_column( $option['dismissed'], 'id' );
+				$fresh         = array_filter(
+					(array) $feed,
+					static function ( $notification ) use ( $dismissed_ids ) {
+						return ! isset( $notification['id'] ) || ! in_array( $notification['id'], $dismissed_ids, false ); // phpcs:ignore WordPress.PHP.StrictComparisons.LooseComparison -- Ids are numeric in the feed and strings once stored.
+					}
+				);
+
+				return array(
+					'update'    => time(),
+					'feed'      => $fresh,
+					'events'    => $option['events'],
+					'dismissed' => array_slice( $option['dismissed'], 0, 30 ), // Limit dismissed notifications to last 30.
+				);
+			}
 		);
 
+		if ( ! $stored ) {
+			return;
+		}
+
 		// Record the audience this feed was fetched under, so get() can force an
-		// immediate refresh when the site's audience later changes.
+		// immediate refresh when the site's audience later changes. Only once the feed is stored: a failed
+		// refresh must stay due.
 		automator_update_option( 'automator_notifications_audience', $this->current_audience_fingerprint() );
 	}
 
@@ -500,40 +596,46 @@ class Automator_Notifications {
 
 		$id = sanitize_text_field( wp_unslash( $notification_id ) );
 
-		$option = $this->get_option();
+		$type  = is_numeric( $id ) ? 'feed' : 'events';
+		$saved = $this->change_option(
+			static function ( $option ) use ( $id, $type ) {
 
-		// Dismiss all notifications and add them to dissmiss array.
-		if ( 'all' === $id ) {
-			if ( is_array( $option['feed'] ) && ! empty( $option['feed'] ) ) {
-				foreach ( $option['feed'] as $key => $notification ) {
-					array_unshift( $option['dismissed'], $notification );
-					unset( $option['feed'][ $key ] );
+				// Dismiss all notifications and add them to dissmiss array.
+				if ( 'all' === $id ) {
+					if ( is_array( $option['feed'] ) && ! empty( $option['feed'] ) ) {
+						foreach ( $option['feed'] as $key => $notification ) {
+							array_unshift( $option['dismissed'], $notification );
+							unset( $option['feed'][ $key ] );
+						}
+					}
+					if ( is_array( $option['events'] ) && ! empty( $option['events'] ) ) {
+						foreach ( $option['events'] as $key => $notification ) {
+							array_unshift( $option['dismissed'], $notification );
+							unset( $option['events'][ $key ] );
+						}
+					}
 				}
-			}
-			if ( is_array( $option['events'] ) && ! empty( $option['events'] ) ) {
-				foreach ( $option['events'] as $key => $notification ) {
-					array_unshift( $option['dismissed'], $notification );
-					unset( $option['events'][ $key ] );
+
+				// Remove notification and add in dismissed array.
+				if ( is_array( $option[ $type ] ) && ! empty( $option[ $type ] ) ) {
+					foreach ( $option[ $type ] as $key => $notification ) {
+						if ( $notification['id'] == $id ) { // phpcs:ignore WordPress.PHP.StrictComparisons
+							// Add notification to dismissed array.
+							array_unshift( $option['dismissed'], $notification );
+							// Remove notification from feed or events.
+							unset( $option[ $type ][ $key ] );
+							break;
+						}
+					}
 				}
+
+				return $option;
 			}
+		);
+
+		if ( ! $saved ) {
+			return new \WP_REST_Response( array( 'success' => false ), 500 );
 		}
-
-		$type = is_numeric( $id ) ? 'feed' : 'events';
-
-		// Remove notification and add in dismissed array.
-		if ( is_array( $option[ $type ] ) && ! empty( $option[ $type ] ) ) {
-			foreach ( $option[ $type ] as $key => $notification ) {
-				if ( $notification['id'] == $id ) { // phpcs:ignore WordPress.PHP.StrictComparisons
-					// Add notification to dismissed array.
-					array_unshift( $option['dismissed'], $notification );
-					// Remove notification from feed or events.
-					unset( $option[ $type ][ $key ] );
-					break;
-				}
-			}
-		}
-
-		automator_update_option( $this->option_name, $option, true );
 
 		return new \WP_REST_Response( array( 'success' => true ), 200 );
 	}

@@ -161,18 +161,17 @@ final class Register_Answer {
 	}
 
 	/**
-	 * The platform's sentence for the customer (`error.message`), else its
-	 * description, '' when it gave neither: the text a notice shows.
+	 * The platform's sentence for the customer (`error.message`), '' when it
+	 * gave none: the text a notice shows. Every `/app/v1` error carries one.
 	 *
 	 * @since 8.0.0
+	 * @since 8.3.0 No fallback to `error.description`.
 	 *
 	 * @return string
 	 */
 	public function message(): string {
 
-		$message = $this->error_text( 'message' );
-
-		return '' !== trim( $message ) ? $message : $this->description();
+		return $this->error_text( 'message' );
 	}
 
 	/**

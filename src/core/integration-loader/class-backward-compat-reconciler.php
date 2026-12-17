@@ -146,7 +146,7 @@ class Backward_Compat_Reconciler {
 				}
 
 				foreach ( $types[ $type ] as $composite_key => $entry ) {
-					if ( $this->reconcile_item( $entry, $composite_key, $manifest, $load_all, $type, $modern_roots ) ) {
+					if ( $this->reconcile_item( $entry, $integration_code, $composite_key, $manifest, $load_all, $type, $modern_roots ) ) {
 						++$recovered;
 					}
 				}
@@ -165,11 +165,12 @@ class Backward_Compat_Reconciler {
 	 * Instantiate one gated item from the merged item map.
 	 *
 	 * Simpler than Recipe_Part_Loader::load_single_gated_file(): the map entry already
-	 * carries the final FQCN and an absolute file path, so no resolver, no loop-filter
-	 * namespace prepend, and no constructor args.
+	 * carries the final FQCN, and the manifest resolves its file to an absolute path, so no
+	 * class resolver, no loop-filter namespace prepend, and no constructor args.
 	 *
-	 * @param array           $entry         Item-map entry ( 'class', 'file', 'code' ).
-	 * @param string          $composite_key Manifest composite key.
+	 * @param array           $entry            Item-map entry ( 'class', 'file', 'code' ).
+	 * @param string          $integration_code Integration code the entry is listed under.
+	 * @param string          $composite_key    Manifest composite key.
 	 * @param Recipe_Manifest $manifest      The manifest instance.
 	 * @param bool            $load_all      Whether full-load mode is active.
 	 * @param string          $type          Recipe-part type.
@@ -177,10 +178,9 @@ class Backward_Compat_Reconciler {
 	 *
 	 * @return bool True if the class was instantiated.
 	 */
-	private function reconcile_item( $entry, $composite_key, $manifest, $load_all, $type, $modern_roots = array() ) {
+	private function reconcile_item( $entry, $integration_code, $composite_key, $manifest, $load_all, $type, $modern_roots = array() ) {
 
 		$class = isset( $entry['class'] ) ? $entry['class'] : '';
-		$file  = isset( $entry['file'] ) ? $entry['file'] : '';
 
 		if ( '' === $class ) {
 			return false;
@@ -228,6 +228,8 @@ class Backward_Compat_Reconciler {
 
 		// The loader already tried this file and recorded why it failed: loading it again
 		// fails the same way and would record the same failure a second time.
+		$file = $manifest->resolve_item_file( $integration_code, $type, $composite_key );
+
 		if ( $this->was_recorded( $file ) ) {
 			return false;
 		}

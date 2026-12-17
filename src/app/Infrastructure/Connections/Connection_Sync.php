@@ -48,7 +48,25 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Site_Heartbeat_Cron;
  *    CONNECTION_SIGNATURE_INVALID or CONNECTION_INACTIVE about: at once, that
  *    row first, so the caller can make its call again; a burst for one
  *    connection reads the list once a minute and never holds back another
- *    connection's repair.
+ *    connection's repair;
+ *  - when a row goes revoked (`connection_revoked`): owed at once, and then
+ *    hourly while a connection waits to be restored (below).
+ *
+ * A revoked account comes back silently: a new sign-in to it at ANY site of
+ * the license restores every connection of it on the platform (RB44), and
+ * this site learns that only from its list, while a revoked row makes no
+ * platform calls. So after a read that settled everything else, the sync
+ * stays owed an hour on ({@see Owed_Work::again_later()}) while a row waits
+ * for a restore: a revoked `/v3` row whose connection the list holds down
+ * (any read revokes one the list says the vendor refused,
+ * {@see Connection_List_Applier}), for 30 days after it was revoked (the
+ * platform keeps a revoked connection restorable that long). The time is the
+ * row's revoke time ({@see Connection::revoked_at()}), else its last change
+ * (a row revoked before the time was kept). A connection the list does not
+ * name can never be restored to this site (a copy's inherited row), so its
+ * row waits for nothing. The hourly read runs on the sync's own event and on a wp-admin
+ * page load once due ({@see run_owed_on_admin_load()}), and ends when the
+ * row is switched back on or the 30 days pass.
  *
  * A sync that did not finish — the list did not arrive, a row could not be
  * written, a trigger subscription is still owed — changes nothing it could
@@ -64,10 +82,29 @@ final class Connection_Sync {
 	public const CRON_HOOK = 'automator_platform_connection_sync';
 
 	/**
+	 * The pause between two reads an app's settings page makes.
+	 *
+	 * @since 8.3.0
+	 */
+	public const PAGE_READ_PAUSE = 'automator_platform_connection_page_read';
+
+	/**
+	 * How long a settings page's read stands for the next page loads.
+	 *
+	 * @since 8.3.0
+	 */
+	private const PAGE_READ_SECONDS = 2 * MINUTE_IN_SECONDS;
+
+	/**
 	 * Seconds during which a repeated out-of-sync answer for the same
 	 * connection does not read the list again.
 	 */
 	private const REPAIR_PAUSE_SECONDS = MINUTE_IN_SECONDS;
+
+	/**
+	 * Seconds the platform keeps a revoked connection restorable.
+	 */
+	private const RESTORABLE_SECONDS = 30 * DAY_IN_SECONDS;
 
 	/**
 	 * @var Platform_Connections_Api
@@ -140,6 +177,10 @@ final class Connection_Sync {
 		add_action( 'automator_platform_connection_out_of_sync', array( $this, 'on_out_of_sync' ), 10, 2 );
 		add_action( self::CRON_HOOK, array( $this, 'run_owed' ) );
 		add_action( 'admin_init', array( $this, 'run_owed_on_admin_load' ) );
+		// Before integrations build their settings pages (init 1), which decide there whether the app is connected.
+		add_action( 'init', array( $this, 'read_for_settings_page' ), 0 );
+		// A revoked row waits for a restore only the list tells of.
+		add_action( 'automator_event_connection_revoked', array( $this, 'request' ), 10, 0 );
 	}
 
 	/**
@@ -150,6 +191,9 @@ final class Connection_Sync {
 	public function request(): void {
 
 		$this->owed->owe();
+		// Due now, not behind the hourly watch's read (seen live, 2026-11-21: a sign-in's other apps on the same site
+		// stayed revoked for an hour); a failed read's wait is never shortened ({@see Owed_Work::hurry()}).
+		$this->owed->hurry();
 	}
 
 	/**
@@ -210,6 +254,36 @@ final class Connection_Sync {
 			return;
 		}
 
+		$this->sync();
+	}
+
+	/**
+	 * An administrator's load of an app's settings page reads the list first, at
+	 * most every two minutes, so the page draws the app as the platform holds it
+	 * (seen live, 2026-11-21: after the owner removed an account's access at
+	 * Google, a site that had made no call since drew its Google Drive page
+	 * connected, with no way to sign in). A site without its registration reads
+	 * nothing and owes nothing: a page load never puts the sync on its ladder.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function read_for_settings_page(): void {
+
+		if ( ! is_admin() || wp_doing_ajax() || ! Platform_Http::platform_enabled() ) {
+			return;
+		}
+
+		if ( 'uncanny-automator-config' !== automator_filter_input( 'page' ) || 'premium-integrations' !== automator_filter_input( 'tab' ) || '' === (string) automator_filter_input( 'integration' ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) || ! $this->registration->is_settled() || false !== get_transient( self::PAGE_READ_PAUSE ) ) {
+			return;
+		}
+
+		set_transient( self::PAGE_READ_PAUSE, 1, self::PAGE_READ_SECONDS );
 		$this->sync();
 	}
 
@@ -316,17 +390,94 @@ final class Connection_Sync {
 
 		$result = $this->applier->apply( $list->ordered_for( $first ), $first, $type );
 
+		if ( ! $this->triggers->can_restore() && $this->owes_subscriptions() ) {
+			// Read before the integrations registered their answers (the settings page's read): the rows follow the
+			// list now, and the owed subscriptions wait for the next sync, due at once, which no failure delays.
+			$this->owed->owe();
+			$this->owed->hurry();
+			return $result->as_incomplete();
+		}
+
 		if ( ! $this->restore_triggers() ) {
 			$result = $result->as_incomplete();
 		}
 
-		if ( $result->is_synced() ) {
-			$this->owed->settle();
-		} else {
+		if ( ! $result->is_synced() ) {
 			$this->owed->failed();
+			return $result;
+		}
+
+		try {
+			$waits = $this->awaits_restore( $list->connections() );
+		} catch ( Registry_Read_Failed_Exception $e ) {
+			automator_log( 'Connection sync could not read the revoked connections: ' . $e->getMessage(), 'Connection_Sync', false );
+			$this->owed->failed();
+			return $result->as_incomplete();
+		}
+
+		if ( $waits ) {
+			$this->owed->again_later();
+		} else {
+			$this->owed->settle();
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Whether a row of this site waits for the platform to restore its
+	 * connection, as the class docblock says.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<int, Platform_Connection> $connections The list just applied.
+	 *
+	 * @return bool
+	 *
+	 * @throws Registry_Read_Failed_Exception When the revoked rows cannot be read.
+	 */
+	private function awaits_restore( array $connections ): bool {
+
+		$down = array();
+		foreach ( $connections as $connection ) {
+			if ( ! $connection->is_active() ) {
+				$down[ $connection->connection_id() ] = $connection;
+			}
+		}
+
+		if ( array() === $down ) {
+			return false;
+		}
+
+		foreach ( $this->registry->list_by_status( Connection::STATUS_REVOKED ) as $row ) {
+			$listed = $down[ $row->connection_id() ] ?? null;
+
+			if ( null === $listed || $row->is_legacy() || $listed->integration() !== $row->integration() ) {
+				continue;
+			}
+
+			$revoked_at = 0 < $row->revoked_at() ? $row->revoked_at() : $row->updated_timestamp();
+
+			if ( time() - $revoked_at < self::RESTORABLE_SECONDS ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+
+	/**
+	 * @return bool Whether a trigger subscription is owed; true when the rows can't be read, so the sync stays owed.
+	 */
+	private function owes_subscriptions(): bool {
+
+		try {
+			return $this->triggers->owes_any();
+		} catch ( Registry_Read_Failed_Exception $e ) {
+			automator_log( 'Connection sync could not read the connections owed a trigger subscription: ' . $e->getMessage(), 'Connection_Sync', false );
+			return true;
+		}
 	}
 
 	/**

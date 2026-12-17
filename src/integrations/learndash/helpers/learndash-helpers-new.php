@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Learndash;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Uncanny_Automator\Recipe\Abstract_Helpers;
 
 /**
@@ -41,6 +42,51 @@ class Ld_Helpers extends Abstract_Helpers {
 	 * @var \Uncanny_Automator\Learndash_Helpers
 	 */
 	private $legacy;
+
+	/**
+	 * Add quiz attempts to a user's `_sfwd-quizzes` history without losing the rest of it.
+	 *
+	 * The history is one serialized meta row that LearnDash and other requests append to. It is changed from what the
+	 * database holds now ({@see Locked_Option_Change::change_meta()}); a failed read, or a row that is not a list, changes nothing.
+	 *
+	 * @param int   $user_id The user.
+	 * @param array $entries The quiz attempts to append.
+	 *
+	 * @return void
+	 *
+	 * @throws \RuntimeException When the history could not be read or kept; nothing was written from a guess.
+	 */
+	public static function append_quiz_attempts( $user_id, array $entries ) {
+
+		$user_id = absint( $user_id );
+
+		if ( 0 === $user_id || array() === $entries ) {
+			return;
+		}
+
+		Locked_Option_Change::change_meta(
+			'user',
+			$user_id,
+			'_sfwd-quizzes',
+			static function ( $history ) use ( $entries ) {
+
+				if ( null === $history || '' === $history ) {
+					return $entries;
+				}
+
+				if ( ! is_array( $history ) ) {
+					throw new \RuntimeException( 'The quiz history is not in the expected form, so it was not changed.' );
+				}
+
+				// Appended with `[]`, not array_merge(): an attempt deleted earlier leaves a gap in the keys, and they stay.
+				foreach ( $entries as $entry ) {
+					$history[] = $entry;
+				}
+
+				return $history;
+			}
+		);
+	}
 
 	/**
 	 * Constructor.

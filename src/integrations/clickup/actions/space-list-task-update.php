@@ -3,6 +3,8 @@
 namespace Uncanny_Automator\Integrations\ClickUp;
 
 use Exception;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+use Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
 
 /**
  * Action: Update a task.
@@ -15,6 +17,11 @@ use Exception;
 class Space_List_Task_Update extends \Uncanny_Automator\Recipe\App_Action {
 
 	use ClickUp_Hierarchy_Options;
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup the action.
@@ -164,7 +171,8 @@ class Space_List_Task_Update extends \Uncanny_Automator\Recipe\App_Action {
 			$body['enable_due_time'] = 'yes';
 		}
 
-		$this->api->api_request( $body, $action_data );
+		// A /v3 write the platform takes as a job waits for it; its completion finishes the step.
+		$this->deferred( $this->api->api_request( $body, $action_data ) );
 
 		return true;
 	}

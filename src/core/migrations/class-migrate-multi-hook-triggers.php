@@ -69,15 +69,17 @@ class Migrate_Multi_Hook_Triggers extends Migration {
 	 */
 	public static function run_again() {
 
-		$migrations = automator_get_option( self::OPTION_NAME, array(), true );
+		$forgotten = self::change_stamps(
+			static function ( array $migrations ) {
+				unset( $migrations[ self::NAME ] );
+				return $migrations;
+			}
+		);
 
-		if ( empty( $migrations[ self::NAME ] ) ) {
-			return;
+		// The stamps were busy or unreadable: a stamp left in place keeps the repair from ever running again, so try again soon.
+		if ( ! $forgotten && ! wp_next_scheduled( 'automator_migrate_multi_hook_triggers_run_again' ) ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, 'automator_migrate_multi_hook_triggers_run_again' );
 		}
-
-		unset( $migrations[ self::NAME ] );
-
-		automator_update_option( self::OPTION_NAME, $migrations );
 	}
 
 	/**

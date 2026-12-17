@@ -715,7 +715,7 @@ final class Log_Block_Serializer {
 			}
 		}
 
-		$completed = array( Automator_Status::COMPLETED, Automator_Status::COMPLETED_WITH_ERRORS, Automator_Status::COMPLETED_WITH_NOTICE, Automator_Status::DID_NOTHING, Automator_Status::COMPLETED_AWAITING );
+		$completed = array( Automator_Status::COMPLETED, Automator_Status::COMPLETED_WITH_ERRORS, Automator_Status::COMPLETED_WITH_NOTICE, Automator_Status::DID_NOTHING, Automator_Status::COMPLETED_AWAITING, Automator_Status::OUTCOME_UNKNOWN );
 
 		if ( in_array( Automator_Status::FAILED, $statuses, true ) ) {
 			$code = Log_Status_Code::FAILED;

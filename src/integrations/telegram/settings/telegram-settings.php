@@ -543,17 +543,23 @@ class Telegram_Settings extends App_Integration_Settings {
 				throw new Exception( esc_html_x( 'Channel ID is required.', 'Telegram', 'uncanny-automator' ) );
 			}
 
-			// Get current channels.
-			$channels = $this->helpers->get_channel_data();
+			// Remove the channel from the channels the database holds now.
+			$channel_name = esc_html_x( 'Unknown', 'Telegram', 'uncanny-automator' );
 
-			// Store channel name for success message.
-			$channel_name = $channels[ $channel_id ]['title'] ?? esc_html_x( 'Unknown', 'Telegram', 'uncanny-automator' );
-
-			// Remove the channel.
-			unset( $channels[ $channel_id ] );
-
-			// Save updated channels.
-			$this->helpers->set_channel_data( $channels );
+			try {
+				$channels = $this->helpers->change_channel_data(
+					static function ( array $channels ) use ( $channel_id, &$channel_name ) {
+						if ( isset( $channels[ $channel_id ]['title'] ) ) {
+							$channel_name = $channels[ $channel_id ]['title'];
+						}
+						unset( $channels[ $channel_id ] );
+						return $channels;
+					}
+				);
+			} catch ( \RuntimeException $unsaved ) {
+				unset( $unsaved );
+				throw new Exception( esc_html_x( 'The channels could not be saved. Please try again.', 'Telegram', 'uncanny-automator' ) );
+			}
 
 			// Return updated table data for instant UI update.
 			$response['data'] = $this->format_channels_for_table( $channels );

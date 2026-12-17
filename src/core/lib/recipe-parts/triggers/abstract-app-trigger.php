@@ -67,6 +67,104 @@ abstract class App_Trigger extends Trigger {
 	}
 
 	/**
+	 * The key that makes a platform-delivered trigger run's credit charge count once: the platform's event id, which a
+	 * redelivery repeats, then the recipe and the trigger. Null, so the charge goes without a key, when one of them is
+	 * missing. The id is opaque, 64 lowercase hex characters; only its form is checked. Where the platform sends no id, a
+	 * fanout may pass one of the same form that names the event on every delivery (Dropbox).
+	 *
+	 * An app trigger whose fanout passes the platform's event id returns this from charge_key().
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $event_id   The event id the fanout passed.
+	 * @param mixed $recipe_id  The recipe.
+	 * @param mixed $trigger_id The trigger.
+	 *
+	 * @return string|null
+	 */
+	public static function platform_event_charge_key( $event_id, $recipe_id, $trigger_id ): ?string {
+		$recipe_id  = is_numeric( $recipe_id ) ? (int) $recipe_id : 0;
+		$trigger_id = is_numeric( $trigger_id ) ? (int) $trigger_id : 0;
+
+		if ( ! is_string( $event_id ) || 1 !== preg_match( '/\A[0-9a-f]{64}\z/', $event_id ) || 1 > $recipe_id || 1 > $trigger_id ) {
+			return null;
+		}
+
+		return $event_id . ':' . $recipe_id . ':' . $trigger_id;
+	}
+
+	/**
+	 * A run's tokens with the trigger's own field tokens in them: each field the trigger shows (options()) is a token
+	 * that holds the recipe's saved choice as the builder shows it, its readable text, else its saved value. A value
+	 * the event already gave that token is kept, so an "Any" field reports what the event carried.
+	 *
+	 * An app trigger's hydrate_tokens() returns its event tokens through this.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $completed_trigger The trigger that completed, with its saved fields in `meta`.
+	 * @param array $tokens            The run's event tokens.
+	 *
+	 * @return array
+	 */
+	protected function with_field_tokens( $completed_trigger, array $tokens ): array {
+		$meta = is_array( $completed_trigger['meta'] ?? null ) ? $completed_trigger['meta'] : array();
+
+		foreach ( $this->field_option_codes() as $code ) {
+			if ( isset( $tokens[ $code ] ) && is_scalar( $tokens[ $code ] ) && '' !== (string) $tokens[ $code ] ) {
+				continue;
+			}
+
+			$tokens[ $code ] = self::field_token_value( $meta, $code );
+		}
+
+		return $tokens;
+	}
+
+	/**
+	 * The option code of each field the trigger shows, in its order.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string[]
+	 */
+	private function field_option_codes(): array {
+		$codes = array();
+		foreach ( (array) $this->options() as $field ) {
+			if ( is_array( $field ) && is_string( $field['option_code'] ?? null ) && '' !== $field['option_code'] ) {
+				$codes[] = $field['option_code'];
+			}
+		}
+
+		return $codes;
+	}
+
+	/**
+	 * One field's saved choice as the builder shows it: its readable text, else its saved value; several values are
+	 * joined with commas.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array  $meta The trigger's saved fields.
+	 * @param string $code The field's option code.
+	 *
+	 * @return string
+	 */
+	private static function field_token_value( array $meta, string $code ): string {
+		$readable = $meta[ $code . '_readable' ] ?? null;
+		if ( is_string( $readable ) && '' !== trim( $readable ) ) {
+			return trim( $readable );
+		}
+
+		$value = $meta[ $code ] ?? '';
+		if ( is_array( $value ) ) {
+			return implode( ', ', array_filter( array_map( 'strval', array_filter( $value, 'is_scalar' ) ), 'strlen' ) );
+		}
+
+		return is_scalar( $value ) ? trim( (string) $value ) : '';
+	}
+
+	/**
 	 * The "Enable triggers" step, for a trigger that called require_triggers_enabled(). Its row is named after the
 	 * integration's settings page, where the step is done.
 	 *

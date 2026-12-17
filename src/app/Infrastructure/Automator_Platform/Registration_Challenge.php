@@ -4,6 +4,8 @@ declare( strict_types=1 );
 namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
 
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Challenge_Progress;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+use RuntimeException;
 
 /**
  * C1 requester-bound registration proof (site identity spec, ClickUp
@@ -205,6 +207,51 @@ final class Registration_Challenge {
 	}
 
 	/**
+	 * Keep the challenge URL a register for the attempt on file gave the
+	 * platform, so what the admin is told about the attempt's checks names the
+	 * address the platform called, whatever changes on the site meanwhile
+	 * (permalinks, the door). Written as the register goes out.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $attempt_id The attempt the register carries.
+	 * @param string $url        The challenge URL in the register's body.
+	 *
+	 * @return bool Whether the URL is on file for that attempt. False when that attempt is not on file or it could not
+	 *              be written.
+	 */
+	public function record_challenge_url( string $attempt_id, string $url ): bool {
+
+		$kept    = false;
+		$written = $this->change_attempt(
+			$attempt_id,
+			static function ( array $attempt ) use ( $url, &$kept ): array {
+				$kept                     = true;
+				$attempt['challenge_url'] = $url;
+				return $attempt;
+			}
+		);
+
+		return $written && $kept;
+	}
+
+	/**
+	 * The challenge URL the platform was given for the attempt on file,
+	 * expired or not ({@see record_challenge_url()}); '' when no attempt is on
+	 * file, or its register went out before this was kept.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function challenge_url(): string {
+
+		$attempt = $this->record();
+
+		return null === $attempt ? '' : (string) ( $attempt['challenge_url'] ?? '' );
+	}
+
+	/**
 	 * The in-flight attempt, or null when none is pending.
 	 *
 	 * @return array{attempt_id: string, attempt_secret: string}|null
@@ -234,6 +281,20 @@ final class Registration_Challenge {
 		$attempt = $this->record();
 
 		return null !== $attempt && $this->now() >= (int) ( $attempt['expires_at'] ?? 0 );
+	}
+
+	/**
+	 * The id of the attempt on file when it is past its own expiry, else null.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string|null
+	 */
+	public function expired_attempt_id(): ?string {
+
+		$attempt = $this->record();
+
+		return null !== $attempt && $this->now() >= (int) ( $attempt['expires_at'] ?? 0 ) ? (string) $attempt['attempt_id'] : null;
 	}
 
 	/**
@@ -269,36 +330,37 @@ final class Registration_Challenge {
 	 * one up the ladder — or further, when the platform asked for longer, but
 	 * never past the attempt's last answerable moment ({@see answerable()}).
 	 *
-	 * @param int                     $min_wait Platform-directed minimum wait in seconds (Retry-After).
-	 * @param bool                    $answered Whether the platform answered that it did NOT
-	 *                                          complete the attempt ({@see mark_completion_sent()}).
-	 * @param Challenge_Progress|null $progress How the host challenge is going, when the answer
-	 *                                          said; kept for {@see progress()}.
+	 * Only the attempt the answered request was sent for is changed. An answer that arrives after another attempt
+	 * replaced it counts nothing against the newer one. No answer clears the completion flag: a 425 or a 429 says
+	 * only that the request that got it wrote nothing, and another completion of the same attempt can still land.
+	 *
+	 * @param string                  $attempt_id The attempt the completion was sent for.
+	 * @param int                     $min_wait   Platform-directed minimum wait in seconds (Retry-After).
+	 * @param Challenge_Progress|null $progress   How the host challenge is going, when the answer
+	 *                                            said; kept for {@see progress()}.
 	 *
 	 * @return void
 	 */
-	public function record_poll( int $min_wait = 0, bool $answered = false, ?Challenge_Progress $progress = null ): void {
+	public function record_poll( string $attempt_id, int $min_wait = 0, ?Challenge_Progress $progress = null ): void {
 
-		$attempt = $this->record();
-		if ( null === $attempt ) {
-			return;
-		}
+		$now = $this->now();
 
-		$polls = (int) ( $attempt['polls'] ?? 0 );
-		$rung  = min( $polls, count( self::POLL_LADDER_SECONDS ) - 1 );
+		$this->change_attempt(
+			$attempt_id,
+			function ( array $attempt ) use ( $min_wait, $progress, $now ): array {
+				$polls = (int) ( $attempt['polls'] ?? 0 );
+				$rung  = min( $polls, count( self::POLL_LADDER_SECONDS ) - 1 );
 
-		$attempt['polls']        = $polls + 1;
-		$attempt['next_poll_at'] = $this->answerable( $attempt, $this->now() + max( self::POLL_LADDER_SECONDS[ $rung ], $min_wait ) );
+				$attempt['polls']        = $polls + 1;
+				$attempt['next_poll_at'] = $this->answerable( $attempt, $now + max( self::POLL_LADDER_SECONDS[ $rung ], $min_wait ) );
 
-		if ( $answered ) {
-			$attempt['completion_unanswered'] = false;
-		}
+				if ( null !== $progress ) {
+					$attempt['progress'] = $progress->to_array();
+				}
 
-		if ( null !== $progress ) {
-			$attempt['progress'] = $progress->to_array();
-		}
-
-		automator_update_option( self::ATTEMPT_KEY, $attempt, false );
+				return $attempt;
+			}
+		);
 	}
 
 	/**
@@ -338,26 +400,53 @@ final class Registration_Challenge {
 	}
 
 	/**
-	 * Record that a completion request is going out. Until an answer saying
-	 * the platform did not complete the attempt is read ({@see record_poll()}),
-	 * it may have: the request may still be in flight in another process, or
-	 * its answer may have been lost. Written BEFORE the request, so a process
-	 * killed mid-request leaves it standing.
+	 * Record that a completion request is going out. From then until the attempt ends, the platform may have
+	 * completed it: the request may still be in flight in another process, its answer may have been lost, and a
+	 * 425 or 429 says nothing about another request. Written BEFORE the request, so a process killed mid-request
+	 * leaves it standing; it stays until the attempt ends.
 	 *
 	 * @since 8.0.0
 	 *
-	 * @return void
+	 * @param string $attempt_id  The attempt the completion is for.
+	 * @param bool   $sent_before Set to whether a completion had already been sent for this attempt before this one
+	 *                            (read under the same lock that stamps it): that earlier one may have landed.
+	 *
+	 * @return bool Whether it is on file now for that attempt. False when the attempt is gone or replaced, or it
+	 *              could not be written: the request must not go out, for nothing would show it may have been sent.
 	 */
-	public function mark_completion_sent(): void {
+	public function mark_completion_sent( string $attempt_id, bool &$sent_before = false ): bool {
+
+		$stamped = false;
+		$before  = false;
+		$written = $this->change_attempt(
+			$attempt_id,
+			static function ( array $attempt ) use ( &$stamped, &$before ): array {
+				$stamped                          = true;
+				$before                           = true === ( $attempt['completion_unanswered'] ?? false );
+				$attempt['completion_unanswered'] = true;
+				return $attempt;
+			}
+		);
+
+		$sent_before = $written && $before;
+
+		return $written && $stamped;
+	}
+
+	/**
+	 * Whether the attempt on file is this one and a completion was sent for it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $attempt_id The attempt asked about.
+	 *
+	 * @return bool
+	 */
+	public function completion_sent_for( string $attempt_id ): bool {
 
 		$attempt = $this->record();
-		if ( null === $attempt ) {
-			return;
-		}
 
-		$attempt['completion_unanswered'] = true;
-
-		automator_update_option( self::ATTEMPT_KEY, $attempt, false );
+		return null !== $attempt && $attempt_id === (string) $attempt['attempt_id'] && true === ( $attempt['completion_unanswered'] ?? false );
 	}
 
 	/**
@@ -386,30 +475,66 @@ final class Registration_Challenge {
 	 *
 	 * @since 8.0.0
 	 *
-	 * @param int $timestamp Unix time the next poll is allowed at.
+	 * @param string $attempt_id The attempt the register carried.
+	 * @param int    $timestamp  Unix time the next poll is allowed at.
 	 *
-	 * @return void
+	 * @return bool Whether the hold is on file. False when that attempt is not on file or it could not be written.
 	 */
-	public function hold_polls_until( int $timestamp ): void {
+	public function hold_polls_until( string $attempt_id, int $timestamp ): bool {
 
-		$attempt = $this->record();
-		if ( null === $attempt ) {
-			return;
-		}
+		$held    = false;
+		$written = $this->change_attempt(
+			$attempt_id,
+			function ( array $attempt ) use ( $timestamp, &$held ): array {
+				$held                    = true;
+				$attempt['next_poll_at'] = $this->answerable( $attempt, $timestamp );
+				return $attempt;
+			}
+		);
 
-		$attempt['next_poll_at'] = $this->answerable( $attempt, $timestamp );
-
-		automator_update_option( self::ATTEMPT_KEY, $attempt, false );
+		return $written && $held;
 	}
 
 	/**
-	 * Drop the pending attempt (on completion, or to abandon a stale handshake).
+	 * Drop whatever attempt is on file, whichever it is. For a caller that does not answer a request about one
+	 * attempt: a reset, a new registration, a teardown. An answer about an attempt ends it with {@see end_attempt()}.
 	 *
 	 * @return void
 	 */
 	public function clear_attempt(): void {
 
 		automator_delete_option( self::ATTEMPT_KEY );
+	}
+
+	/**
+	 * End one attempt, from what the database holds under the lock: only when it is still on file. Another attempt
+	 * that replaced it is left alone.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $attempt_id   The attempt to end.
+	 * @param bool   $unless_sent  Keep it when a completion may have been sent for it ({@see mark_completion_sent()}):
+	 *                             the attempt is then the way to learn what the platform did, and is not erased.
+	 *
+	 * @return array<string, mixed>|null The record that was ended; null when it was not on file (gone, replaced, or
+	 *                                   kept because a completion was sent), or the change could not be made.
+	 */
+	public function end_attempt( string $attempt_id, bool $unless_sent = false ): ?array {
+
+		$ended   = null;
+		$written = $this->change_attempt(
+			$attempt_id,
+			static function ( array $attempt ) use ( $unless_sent, &$ended ) {
+				if ( $unless_sent && true === ( $attempt['completion_unanswered'] ?? false ) ) {
+					return $attempt;
+				}
+
+				$ended = $attempt;
+				return array();
+			}
+		);
+
+		return $written ? $ended : null;
 	}
 
 	/**
@@ -434,6 +559,39 @@ final class Registration_Challenge {
 		$last = (int) ( $attempt['expires_at'] ?? 0 ) - Platform_Http::TIMEOUT_SECONDS;
 
 		return ( $next > $last && $this->now() < $last ) ? $last : $next;
+	}
+
+	/**
+	 * Change the stored attempt under its option's lock, from what the database holds now: a flag another request
+	 * set (a completion sent, a poll counted, a hold) while this one worked is never written over.
+	 *
+	 * Nothing is written when no attempt is on file or the read did not answer.
+	 *
+	 * @param string   $attempt_id The attempt the change is for. Another attempt on file is left as it is.
+	 * @param callable $change     Takes the stored attempt, returns the changed one (an empty array ends it).
+	 *
+	 * @return bool False when the change could not be made (the read did not answer, the lock stayed held, the write was not kept); true otherwise, also when no attempt is on file.
+	 */
+	private function change_attempt( string $attempt_id, callable $change ): bool {
+
+		try {
+			( new Locked_Option_Change() )->change(
+				self::ATTEMPT_KEY,
+				static function ( $stored ) use ( $attempt_id, $change ) {
+					if ( ! is_array( $stored ) || empty( $stored['attempt_id'] ) || empty( $stored['attempt_secret'] ) || (string) $stored['attempt_id'] !== $attempt_id ) {
+						return $stored;
+					}
+
+					return $change( $stored );
+				},
+				null
+			);
+		} catch ( RuntimeException $unchanged ) {
+			unset( $unchanged );
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

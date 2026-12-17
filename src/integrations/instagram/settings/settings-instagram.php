@@ -189,8 +189,18 @@ class Instagram_Settings extends App_Integration_Settings {
 		}
 
 		// Refresh the account.
-		$pages = $this->helpers->resync_instagram_account( $page_id );
-		$data  = $this->get_linked_accounts_rows( $pages );
+		try {
+			$pages = $this->helpers->resync_instagram_account( $page_id );
+		} catch ( \RuntimeException $unchanged ) {
+			// The page list could not be read or saved, so it was left as it is.
+			return array(
+				'success' => false,
+				'alert'   => $this->get_error_alert(
+					esc_html_x( 'The Instagram account could not be refreshed because the page list could not be saved. Please try again.', 'Instagram', 'uncanny-automator' )
+				),
+			);
+		}
+		$data = $this->get_linked_accounts_rows( $pages );
 
 		// Prepare the response.
 		$response = array(

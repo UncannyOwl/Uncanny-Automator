@@ -161,13 +161,19 @@ class HubSpot_Credentials_Migration extends Migration {
 				'nonce'           => $nonce,
 			);
 
-			$response = $this->api->api_request(
-				$body,
-				null,
-				array(
-					'exclude_credentials' => true,
-					'exclude_error_check' => true,
-				)
+			// The migration is `/v2`'s own: the pre-vault client goes to `/v2` whatever the site's route says now.
+			$response = $this->api->on_route(
+				false,
+				static function ( HubSpot_Api_Caller $api ) use ( $body ) {
+					return $api->api_request(
+						$body,
+						null,
+						array(
+							'exclude_credentials' => true,
+							'exclude_error_check' => true,
+						)
+					);
+				}
 			);
 
 			if ( empty( $response['data']['automator_api_message'] ) ) {

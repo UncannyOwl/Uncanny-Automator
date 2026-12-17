@@ -37,13 +37,23 @@ class Add_Wf_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of(
+			array( 'class' => 'WP_Fusion_Lite' ),
+			array( 'class' => 'WP_Fusion' )
+		);
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-		if ( class_exists( 'WP_Fusion_Lite' ) || class_exists( 'WP_Fusion' ) ) {
-			return true;
-		}
-
-		return false;
+		return self::dependency()->is_met();
 	}
 }

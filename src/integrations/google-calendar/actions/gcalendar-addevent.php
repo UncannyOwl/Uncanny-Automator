@@ -4,6 +4,8 @@ namespace Uncanny_Automator\Integrations\Google_Calendar;
 use DateTime;
 use DateTimeZone;
 use Exception;
+use Uncanny_Automator\App_Integrations\Google_Created_Item_Log;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 
 /**
  * Class GCALENDAR_ADDEVENT
@@ -14,6 +16,10 @@ use Exception;
  * @package Uncanny_Automator
  */
 class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
+
+	use Google_Created_Item_Log;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Meta key prefix.
@@ -29,7 +35,7 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 	 */
 	protected function setup_action() {
 		$this->set_integration( 'GOOGLE_CALENDAR' );
-		$this->set_action_code( "{$this->prefix}_CODE" );
+		$this->set_action_code( 'GCALENDAR_ADDEVENT_CODE' );
 		$this->set_action_meta( "{$this->prefix}_META" );
 		$this->set_support_link( Automator()->get_author_support_link( $this->get_action_code(), 'knowledge-base/google-calendar/' ) );
 		$this->set_is_pro( false );
@@ -197,10 +203,12 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 			array(
 				'option_code'   => "{$this->prefix}_timezone",
 				'label'         => esc_attr_x( 'Timezone', 'Google Calendar', 'uncanny-automator' ),
-				'description'   => esc_attr_x( 'Select the timezone for this event. Leave blank to use the site default timezone.', 'Google Calendar', 'uncanny-automator' ),
+				'description'   => esc_attr_x( "Leave blank to use the site's timezone.", 'Google Calendar', 'uncanny-automator' ),
 				'input_type'    => 'select',
 				'options'       => $this->get_timezone_options(),
-				'default_value' => wp_timezone_string(),
+				// "Use site default timezone": a choice on every site, also one whose timezone is a UTC offset, and
+				// the site's timezone when the event is sent.
+				'default_value' => '',
 				'required'      => false,
 			),
 			// Attendees.
@@ -217,7 +225,7 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 				'option_code'   => "{$this->prefix}_notification_email",
 				'label'         => esc_attr_x( 'Enable email notifications in Google Calendar', 'Google Calendar', 'uncanny-automator' ),
 				'input_type'    => 'checkbox',
-				'default_value' => true,
+				'default_value' => false,
 			),
 			// Notification time.
 			array(
@@ -234,7 +242,7 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 				'option_code'   => "{$this->prefix}_notification_popup",
 				'label'         => esc_attr_x( 'Enable popup notifications in Google Calendar', 'Google Calendar', 'uncanny-automator' ),
 				'input_type'    => 'checkbox',
-				'default_value' => true,
+				'default_value' => false,
 			),
 			array(
 				'option_code'   => "{$this->prefix}_notification_time_popup",
@@ -308,7 +316,7 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 				'label'         => esc_attr_x( 'Guests can invite others', 'Google Calendar', 'uncanny-automator' ),
 				'description'   => esc_attr_x( 'Allow guests to invite other people to the event', 'Google Calendar', 'uncanny-automator' ),
 				'required'      => false,
-				'default_value' => true,
+				'default_value' => false,
 			),
 			array(
 				'option_code'   => "{$this->prefix}_guests_can_see_other_guests",
@@ -317,7 +325,7 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 				'label'         => esc_attr_x( 'Guests can see other guests', 'Google Calendar', 'uncanny-automator' ),
 				'description'   => esc_attr_x( 'Allow guests to see the list of other attendees', 'Google Calendar', 'uncanny-automator' ),
 				'required'      => false,
-				'default_value' => true,
+				'default_value' => false,
 			),
 		);
 	}
@@ -336,25 +344,25 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 	 */
 	protected function process_action( $user_id, $action_data, $recipe_id, $args, $parsed ) {
 
-		$calendar_id             = sanitize_text_field( $parsed[ "{$this->prefix}_calendar" ] ?? 0 );
-		$summary                 = sanitize_text_field( $parsed[ $this->get_action_meta() ] ?? '' );
-		$location                = sanitize_text_field( $parsed[ "{$this->prefix}_location" ] ?? '' );
-		$description             = sanitize_textarea_field( $parsed[ "{$this->prefix}_description" ] ?? '' );
-		$start_date              = sanitize_text_field( $parsed[ "{$this->prefix}_start_date" ] ?? false );
-		$start_time              = sanitize_text_field( $parsed[ "{$this->prefix}_start_time" ] ?? false );
-		$end_date                = sanitize_text_field( $parsed[ "{$this->prefix}_end_date" ] ?? false );
-		$end_time                = sanitize_text_field( $parsed[ "{$this->prefix}_end_time" ] ?? false );
-		$attendees               = sanitize_text_field( $parsed[ "{$this->prefix}_attendees" ] ?? '' );
-		$notification_email        = sanitize_text_field( $parsed[ "{$this->prefix}_notification_email" ] ?? 0 );
-		$notification_popup        = sanitize_text_field( $parsed[ "{$this->prefix}_notification_popup" ] ?? 0 );
-		$notification_time_email   = sanitize_text_field( $parsed[ "{$this->prefix}_notification_time_email" ] ?? 0 );
-		$notification_time_popup   = sanitize_text_field( $parsed[ "{$this->prefix}_notification_time_popup" ] ?? 0 );
-		$timezone                  = sanitize_text_field( $parsed[ "{$this->prefix}_timezone" ] ?? '' );
-		$visibility                = sanitize_text_field( $parsed[ "{$this->prefix}_visibility" ] ?? 'default' );
-		$transparency              = sanitize_text_field( $parsed[ "{$this->prefix}_transparency" ] ?? 'opaque' );
-		$guests_can_modify         = sanitize_text_field( $parsed[ "{$this->prefix}_guests_can_modify" ] ?? '' );
-		$guests_can_invite_others  = sanitize_text_field( $parsed[ "{$this->prefix}_guests_can_invite_others" ] ?? '1' );
-		$guests_can_see_guests     = sanitize_text_field( $parsed[ "{$this->prefix}_guests_can_see_other_guests" ] ?? '1' );
+		$calendar_id              = sanitize_text_field( $parsed[ "{$this->prefix}_calendar" ] ?? 0 );
+		$summary                  = sanitize_text_field( $parsed[ $this->get_action_meta() ] ?? '' );
+		$location                 = sanitize_text_field( $parsed[ "{$this->prefix}_location" ] ?? '' );
+		$description              = sanitize_textarea_field( $parsed[ "{$this->prefix}_description" ] ?? '' );
+		$start_date               = sanitize_text_field( $parsed[ "{$this->prefix}_start_date" ] ?? false );
+		$start_time               = sanitize_text_field( $parsed[ "{$this->prefix}_start_time" ] ?? false );
+		$end_date                 = sanitize_text_field( $parsed[ "{$this->prefix}_end_date" ] ?? false );
+		$end_time                 = sanitize_text_field( $parsed[ "{$this->prefix}_end_time" ] ?? false );
+		$attendees                = sanitize_text_field( $parsed[ "{$this->prefix}_attendees" ] ?? '' );
+		$notification_email       = sanitize_text_field( $parsed[ "{$this->prefix}_notification_email" ] ?? 0 );
+		$notification_popup       = sanitize_text_field( $parsed[ "{$this->prefix}_notification_popup" ] ?? 0 );
+		$notification_time_email  = sanitize_text_field( $parsed[ "{$this->prefix}_notification_time_email" ] ?? 0 );
+		$notification_time_popup  = sanitize_text_field( $parsed[ "{$this->prefix}_notification_time_popup" ] ?? 0 );
+		$timezone                 = sanitize_text_field( $parsed[ "{$this->prefix}_timezone" ] ?? '' );
+		$visibility               = sanitize_text_field( $parsed[ "{$this->prefix}_visibility" ] ?? 'default' );
+		$transparency             = sanitize_text_field( $parsed[ "{$this->prefix}_transparency" ] ?? 'opaque' );
+		$guests_can_modify        = sanitize_text_field( $parsed[ "{$this->prefix}_guests_can_modify" ] ?? '' );
+		$guests_can_invite_others = sanitize_text_field( $parsed[ "{$this->prefix}_guests_can_invite_others" ] ?? '1' );
+		$guests_can_see_guests    = sanitize_text_field( $parsed[ "{$this->prefix}_guests_can_see_other_guests" ] ?? '1' );
 
 		// Validate attendees email addresses if provided.
 		if ( ! empty( $attendees ) ) {
@@ -363,21 +371,21 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 
 		// Create event body.
 		$body = array(
-			'action'                     => 'create_event',
-			'summary'                    => $summary,
-			'location'                   => $location,
-			'calendar_id'                => $calendar_id,
-			'description'                => $description,
-			'start_date'                 => $this->autoformat_date( $start_date ),
-			'start_time'                 => $this->autoformat_time( $start_time ),
-			'end_date'                   => $this->autoformat_date( $end_date ),
-			'end_time'                   => $this->autoformat_time( $end_time ),
-			'attendees'                  => str_replace( ' ', '', trim( $attendees ) ),
-			'notification_email'         => $notification_email,
-			'notification_popup'         => $notification_popup,
-			'notification_time_email'    => $notification_time_email,
-			'notification_time_popup'    => $notification_time_popup,
-			'timezone'                   => ! empty( $timezone ) ? $timezone : apply_filters( 'automator_google_calendar_add_event_timezone', Automator()->get_timezone_string() ),
+			'action'                      => 'create_event',
+			'summary'                     => $summary,
+			'location'                    => $location,
+			'calendar_id'                 => $calendar_id,
+			'description'                 => $description,
+			'start_date'                  => $this->autoformat_date( $start_date ),
+			'start_time'                  => $this->autoformat_time( $start_time ),
+			'end_date'                    => $this->autoformat_date( $end_date ),
+			'end_time'                    => $this->autoformat_time( $end_time ),
+			'attendees'                   => str_replace( ' ', '', trim( $attendees ) ),
+			'notification_email'          => $notification_email,
+			'notification_popup'          => $notification_popup,
+			'notification_time_email'     => $notification_time_email,
+			'notification_time_popup'     => $notification_time_popup,
+			'timezone'                    => ! empty( $timezone ) ? $timezone : apply_filters( 'automator_google_calendar_add_event_timezone', Automator()->get_timezone_string() ),
 			// Google Calendar endpoint is written so the date format can be changed from the Client.
 			'date_format'                 => $this->get_date_format(),
 			'time_format'                 => $this->get_time_format(),
@@ -392,31 +400,77 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 
 		$response = $this->api->api_request( $body, $action_data );
 
-		// Hydrate action tokens with event information
-		if ( ! empty( $response ) && ! empty( $response['data'] ) && ! empty( $response['data']['event'] ) ) {
-			$event_data = $response['data']['event'];
-
-			// Get formatted dates for calendar links
-			$start_datetime = $this->format_datetime_for_calendar( $start_date, $start_time );
-			$end_datetime   = $this->format_datetime_for_calendar( $end_date, $end_time );
-
-			$this->hydrate_tokens(
-				array(
-					'EVENT_ID'                => $event_data['id'] ?? '',
-					'EVENT_LINK'              => $event_data['htmlLink'] ?? '',
-					'EVENT_START'             => $event_data['start']['dateTime'] ?? $start_datetime,
-					'EVENT_END'               => $event_data['end']['dateTime'] ?? $end_datetime,
-					'CALENDAR_ID'             => $calendar_id,
-					'GOOGLE_CALENDAR_LINK'    => $this->generate_google_calendar_link( $summary, $start_datetime, $end_datetime, $description, $location ),
-					'APPLE_CALENDAR_LINK'     => $this->generate_apple_calendar_link( $summary, $start_datetime, $end_datetime, $description, $location ),
-					'OUTLOOK_CALENDAR_LINK'   => $this->generate_outlook_calendar_link( $summary, $start_datetime, $end_datetime, $description, $location ),
-					'COMBINED_CALENDAR_LINKS' => $this->generate_combined_calendar_links( $summary, $start_datetime, $end_datetime, $description, $location ),
-					'GOOGLE_CALENDAR_ANCHOR'  => $this->generate_google_calendar_anchor( $summary, $start_datetime, $end_datetime, $description, $location ),
-					'APPLE_CALENDAR_ANCHOR'   => $this->generate_apple_calendar_anchor( $summary, $start_datetime, $end_datetime, $description, $location ),
-					'OUTLOOK_CALENDAR_ANCHOR' => $this->generate_outlook_calendar_anchor( $summary, $start_datetime, $end_datetime, $description, $location ),
-				)
-			);
+		// The platform took the event as a background job: its completion fills the tokens.
+		if ( $this->deferred( $response ) ) {
+			return true;
 		}
+
+		return $this->process_job( $response, $parsed, $action_data );
+	}
+
+	/**
+	 * Fill the tokens and the run's log from the event Google made: the
+	 * `data.event` of a plain answer, or of a background job's completion,
+	 * with the calendar links built from the step's own fields. An answer
+	 * with no event fills nothing.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $response    The answer, or the job's completion envelope.
+	 * @param array $parsed      The parsed field values.
+	 * @param array $action_data The action data.
+	 *
+	 * @return bool
+	 */
+	protected function process_job( array $response, array $parsed, array $action_data ): bool {
+
+		if ( empty( $response['data']['event'] ) || ! is_array( $response['data']['event'] ) ) {
+			return true;
+		}
+
+		$event_data  = $response['data']['event'];
+		$calendar_id = sanitize_text_field( $parsed[ "{$this->prefix}_calendar" ] ?? 0 );
+		$summary     = sanitize_text_field( $parsed[ $this->get_action_meta() ] ?? '' );
+		$location    = sanitize_text_field( $parsed[ "{$this->prefix}_location" ] ?? '' );
+		$description = sanitize_textarea_field( $parsed[ "{$this->prefix}_description" ] ?? '' );
+		$start_date  = sanitize_text_field( $parsed[ "{$this->prefix}_start_date" ] ?? false );
+		$start_time  = sanitize_text_field( $parsed[ "{$this->prefix}_start_time" ] ?? false );
+		$end_date    = sanitize_text_field( $parsed[ "{$this->prefix}_end_date" ] ?? false );
+		$end_time    = sanitize_text_field( $parsed[ "{$this->prefix}_end_time" ] ?? false );
+
+		// Get formatted dates for calendar links
+		$start_datetime = $this->format_datetime_for_calendar( $start_date, $start_time );
+		$end_datetime   = $this->format_datetime_for_calendar( $end_date, $end_time );
+
+		$this->hydrate_tokens(
+			array(
+				'EVENT_ID'                => $event_data['id'] ?? '',
+				'EVENT_LINK'              => $event_data['htmlLink'] ?? '',
+				'EVENT_START'             => $event_data['start']['dateTime'] ?? $start_datetime,
+				'EVENT_END'               => $event_data['end']['dateTime'] ?? $end_datetime,
+				'CALENDAR_ID'             => $calendar_id,
+				'GOOGLE_CALENDAR_LINK'    => $this->generate_google_calendar_link( $summary, $start_datetime, $end_datetime, $description, $location ),
+				'APPLE_CALENDAR_LINK'     => $this->generate_apple_calendar_link( $summary, $start_datetime, $end_datetime, $description, $location ),
+				'OUTLOOK_CALENDAR_LINK'   => $this->generate_outlook_calendar_link( $summary, $start_datetime, $end_datetime, $description, $location ),
+				'COMBINED_CALENDAR_LINKS' => $this->generate_combined_calendar_links( $summary, $start_datetime, $end_datetime, $description, $location ),
+				'GOOGLE_CALENDAR_ANCHOR'  => $this->generate_google_calendar_anchor( $summary, $start_datetime, $end_datetime, $description, $location ),
+				'APPLE_CALENDAR_ANCHOR'   => $this->generate_apple_calendar_anchor( $summary, $start_datetime, $end_datetime, $description, $location ),
+				'OUTLOOK_CALENDAR_ANCHOR' => $this->generate_outlook_calendar_anchor( $summary, $start_datetime, $end_datetime, $description, $location ),
+			)
+		);
+
+		$this->log_created(
+			array(
+				'EVENT_TITLE' => $event_data['summary'] ?? '',
+				'EVENT_ID'    => $event_data['id'] ?? '',
+				'EVENT_LINK'  => $event_data['htmlLink'] ?? '',
+			),
+			array(
+				'EVENT_TITLE' => esc_html_x( 'Event title', 'Google Calendar', 'uncanny-automator' ),
+				'EVENT_ID'    => esc_html_x( 'Event ID', 'Google Calendar', 'uncanny-automator' ),
+				'EVENT_LINK'  => esc_html_x( 'Event link', 'Google Calendar', 'uncanny-automator' ),
+			)
+		);
 
 		return true;
 	}
@@ -433,7 +487,7 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 		} catch ( Exception $e ) {
 			throw new Exception(
 				sprintf(
-					/* translators: %s: Time */
+					/* translators: %s: the time the step was given */
 					esc_html_x( 'Error: Invalid time provided (%s)', 'Google Calendar', 'uncanny-automator' ),
 					esc_html( $time )
 				)
@@ -455,7 +509,7 @@ class GCALENDAR_ADDEVENT extends \Uncanny_Automator\Recipe\App_Action {
 		} catch ( Exception $e ) {
 			throw new Exception(
 				sprintf(
-					/* translators: %s: Date */
+					/* translators: %s: the date the step was given */
 					esc_html_x( 'Error: Invalid date provided (%s)', 'Google Calendar', 'uncanny-automator' ),
 					esc_html( $date )
 				)

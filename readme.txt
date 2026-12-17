@@ -4,7 +4,7 @@ Tags: ai, mcp server, automation, claude, chatgpt
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 8.2.0
+Stable tag: 8.3.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -152,10 +152,16 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [Facebook Pages](https://automatorplugin.com/integration/facebook/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [GetResponse](https://automatorplugin.com/integration/getresponse/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [GitHub](https://automatorplugin.com/integration/github/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Gmail](https://automatorplugin.com/integration/gmail/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Google Calendar](https://automatorplugin.com/integration/google-calendar/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Google Contacts](https://automatorplugin.com/integration/google-contacts/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Google Docs](https://automatorplugin.com/integration/google-docs/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Google Drive](https://automatorplugin.com/integration/google-drive/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Google Forms](https://automatorplugin.com/integration/google-forms/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Google Gemini](https://automatorplugin.com/integration/gemini/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Google Meet](https://automatorplugin.com/integration/google-meet/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Google Sheets](https://automatorplugin.com/integration/google-sheets/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Google Slides](https://automatorplugin.com/integration/google-slides/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [GoTo Meeting](https://automatorplugin.com/integration/gotomeeting/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [GoTo Training](https://automatorplugin.com/integration/gototraining/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [GoTo Webinar](https://automatorplugin.com/integration/gotowebinar/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -192,6 +198,7 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 
 **WordPress plugins:**
 
+[Academy LMS](https://automatorplugin.com/integration/academy-lms/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [AcyMailing](https://automatorplugin.com/integration/acymailing/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Advanced Ads](https://automatorplugin.com/integration/advanced-ads/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Advanced Coupons](https://automatorplugin.com/integration/advanced-coupons/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -210,6 +217,7 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [bbPress](https://automatorplugin.com/integration/bbpress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Beaver Builder](https://automatorplugin.com/integration/beaver-builder/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Bit Form](https://automatorplugin.com/integration/bit-form/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[BookingPress](https://automatorplugin.com/integration/bookingpress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Bricks Builder](https://automatorplugin.com/integration/bricks-builder/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [BuddyBoss](https://automatorplugin.com/integration/buddyboss/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [BuddyPress](https://automatorplugin.com/integration/buddypress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -301,6 +309,7 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [myCred](https://automatorplugin.com/integration/mycred/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Newsletter](https://automatorplugin.com/integration/newsletter/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Ninja Forms](https://automatorplugin.com/integration/ninja-forms/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[Ninja Tables](https://automatorplugin.com/integration/ninja-tables/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [OptinMonster](https://automatorplugin.com/integration/optinmonster/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Pabbly Connect](https://automatorplugin.com/integration/pabbly-connect/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Paid Memberships Pro](https://automatorplugin.com/integration/paid-memberships-pro/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -312,6 +321,7 @@ Uncanny Automator connects the most popular WordPress plugins and apps. Mix and 
 [PressPrimer Quiz](https://automatorplugin.com/integration/pressprimer-quiz/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Presto Player](https://automatorplugin.com/integration/presto-player/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [PrettyLinks](https://automatorplugin.com/integration/pretty-links/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
+[ProfilePress](https://automatorplugin.com/integration/profilepress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [QR Code](https://automatorplugin.com/integration/qr-code/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [Quiz Maker by AYS](https://automatorplugin.com/integration/quiz-maker-by-ays/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
 [RafflePress](https://automatorplugin.com/integration/rafflepress/?utm_source=wp-repo&utm_medium=readme&utm_content=free-integrations-list),
@@ -491,6 +501,296 @@ Post your question in the [support forum](https://wordpress.org/support/plugin/u
 
 == Changelog ==
 
+= 8.3.0 [2026-12-17] =
+
+**New Feature:**
+
+* Google Sheets - Native Google Sheets triggers #9478
+
+**New Integration:**
+
+* [Gmail](https://automatorplugin.com/integration/gmail/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7697
+* [Google Docs](https://automatorplugin.com/integration/google-docs/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7698
+* [Google Drive](https://automatorplugin.com/integration/google-drive/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7239
+* [Google Forms](https://automatorplugin.com/integration/google-forms/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7699
+* [Google Meet](https://automatorplugin.com/integration/google-meet/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #9631
+* [Google Slides](https://automatorplugin.com/integration/google-slides/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #9479
+* [Academy LMS](https://automatorplugin.com/integration/academy-lms/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8489
+* [BookingPress](https://automatorplugin.com/integration/bookingpress/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8486
+* [Ninja Tables](https://automatorplugin.com/integration/ninja-tables/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8460
+* [ProfilePress](https://automatorplugin.com/integration/profilepress/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8461
+
+**New App Triggers:**
+
+* AWeber - A subscriber is added to a list #9840
+* AWeber - A subscriber is unsubscribed from a list #9936
+* Brevo - A campaign email hard-bounces #9881
+* Brevo - A campaign email soft-bounces #9880
+* Brevo - A contact is added to a list #9841
+* Brevo - A contact is deleted #9883
+* Brevo - A contact is unsubscribed from a list #9882
+* Brevo - A contact is updated #9884
+* Brevo - A contact marks a campaign email as spam #9879
+* ClickUp - A comment is added to a task in a list #9886
+* ClickUp - A comment on a task in a list is updated #9893
+* ClickUp - A custom field is changed on a task in a list #9895
+* ClickUp - A description is changed on a task in a list #9896
+* ClickUp - A due date is changed on a task in a list #9899
+* ClickUp - A folder is created in a space #9888
+* ClickUp - A list is created in a space #9889
+* ClickUp - A space is created in a workspace #9887
+* ClickUp - A tag is added to/removed from a task in a list #9897
+* ClickUp - A task in a list is closed #9901
+* ClickUp - A task in a list is renamed #9903
+* ClickUp - A task in a list is set to a priority #9898
+* ClickUp - A task in a list is set to a status #9902
+* ClickUp - A task is created in a list #9904
+* ClickUp - A task is deleted from a workspace #9892
+* ClickUp - A task is moved to a list #9894
+* ClickUp - A time estimate is changed on a task in a list #9890
+* ClickUp - An assignee is added to/removed from a task in a list #9900
+* ClickUp - Time is tracked on a task in a list #9891
+* Constant Contact - A contact in a list is unsubscribed #9963
+* Constant Contact - A contact is updated in a list #9964
+* Constant Contact - A list is created #9962
+* Constant Contact - An email campaign is sent #9961
+* Drip - A custom field is updated for a subscriber in a Drip account #9988
+* Drip - A subscriber becomes a lead in a Drip account #9980
+* Drip - A subscriber becomes a non-prospect in a Drip account #9979
+* Drip - A subscriber clicks a link in an email from a Drip account #9873
+* Drip - A subscriber clicks a trigger link in a Drip account #9982
+* Drip - A subscriber completes a campaign in a Drip account #9990
+* Drip - A subscriber is created in a Drip account #9999
+* Drip - A subscriber is deleted from a Drip account #9998
+* Drip - A subscriber is marked as deliverable in a Drip account #9997
+* Drip - A subscriber is marked as undeliverable in a Drip account #9996
+* Drip - A subscriber is reactivated in a Drip account #9991
+* Drip - A subscriber is removed from a campaign in a Drip account #9993
+* Drip - A subscriber is subscribed to a campaign in a Drip account #9994
+* Drip - A subscriber is unsubscribed from all mailings in a Drip account #9872
+* Drip - A subscriber marks an email from a Drip account as spam #9983
+* Drip - A subscriber performs a custom event in a Drip account #9977
+* Drip - A subscriber subscribes to email marketing in a Drip account #9995
+* Drip - A subscriber unsubscribes from a campaign in a Drip account #9992
+* Drip - A subscriber visits a page tracked in a Drip account #9981
+* Drip - A subscriber's alias is updated in a Drip account #9976
+* Drip - A subscriber's email address is updated in a Drip account #9987
+* Drip - A subscriber's lead score is updated in a Drip account #9978
+* Drip - A subscriber's lifetime value is updated in a Drip account #9986
+* Drip - A subscriber's time zone is updated in a Drip account #9985
+* Drip - A tag is added to a subscriber in a Drip account #9871
+* Drip - A tag is removed from a subscriber in a Drip account #9989
+* Drip - An email from a Drip account bounces #9984
+* Google Calendar - A guest replies to an event in a calendar #9852
+* Google Calendar - An event is cancelled in a calendar #9855
+* Google Calendar - An event is created in a calendar #9854
+* Google Calendar - An event is updated in a calendar #9853
+* Google Docs - A document is added to a folder #10405
+* Google Docs - A document is created in a folder #10406
+* Google Docs - A document is deleted #10407
+* Google Docs - A document is moved #10408
+* Google Docs - A document is renamed #10409
+* Google Docs - A document is restored #10410
+* Google Docs - A document is updated #10412
+* Google Docs - A document shared by someone else is no longer available #10411
+* Google Drive - A file is added to a folder #9864
+* Google Drive - A file is created in a folder #9863
+* Google Drive - A file is deleted #9862
+* Google Drive - A file is moved #9861
+* Google Drive - A file is renamed #9860
+* Google Drive - A file is restored #9859
+* Google Drive - A file is updated #9857
+* Google Drive - A file shared by someone else is no longer available #9858
+* Google Forms - A form is updated #9966
+* Google Forms - A form receives a response #9856
+* Google Forms - A response to a form is updated #9967
+* Google Meet - A meeting ends #9634
+* Google Meet - A meeting starts #9635
+* Google Meet - A participant joins a meeting #9633
+* Google Meet - A participant leaves a meeting #9632
+* Google Sheets - A row is added to a spreadsheet #9851
+* Google Sheets - A row is updated in a spreadsheet #9850
+* Google Slides - A presentation is added to a folder #10413
+* Google Slides - A presentation is created in a folder #10414
+* Google Slides - A presentation is deleted #10415
+* Google Slides - A presentation is moved #10416
+* Google Slides - A presentation is renamed #10417
+* Google Slides - A presentation is restored #10418
+* Google Slides - A presentation is updated #10420
+* Google Slides - A presentation shared by someone else is no longer available #10419
+* HubSpot - A company is created in HubSpot #9950
+* HubSpot - A company is deleted in HubSpot #9949
+* HubSpot - A company is merged in HubSpot #9948
+* HubSpot - A company is restored in HubSpot #9947
+* HubSpot - A company's association is changed in HubSpot #9946
+* HubSpot - A company's property is updated in HubSpot #9974
+* HubSpot - A contact is created in HubSpot #9842
+* HubSpot - A contact is deleted in HubSpot #9955
+* HubSpot - A contact is merged in HubSpot #9954
+* HubSpot - A contact is permanently deleted for privacy in HubSpot #9951
+* HubSpot - A contact is restored in HubSpot #9953
+* HubSpot - A contact's association is changed in HubSpot #9952
+* HubSpot - A contact's property is updated in HubSpot #9975
+* HubSpot - A deal is created in HubSpot #9945
+* HubSpot - A deal is deleted in HubSpot #9944
+* HubSpot - A deal is merged in HubSpot #9943
+* HubSpot - A deal is restored in HubSpot #9942
+* HubSpot - A deal's association is changed in HubSpot #9941
+* HubSpot - A deal's property is updated in HubSpot #9973
+* HubSpot - A form is submitted in HubSpot #9971
+* HubSpot - A product is created in HubSpot #9940
+* HubSpot - A product is deleted in HubSpot #9939
+* HubSpot - A product is restored in HubSpot #9937
+* Mailchimp - A campaign to an audience is sent or cancelled #10041
+* Mailchimp - A contact's email address is cleaned from an audience #10040
+* Mailchimp - A contact's profile is updated in an audience #10039
+* Slack - A file is shared in a channel #9847
+* Slack - A message is posted in a channel #9845
+* Slack - A message with a mention or a keyword is posted in a channel #9846
+* Slack - A new channel is created #9849
+* Slack - A new person joins the workspace #9844
+* Slack - A person joins a channel #9848
+* Slack - A reaction is added to a message in a channel #9843
+
+**New App Actions:**
+
+* ClickUp - Add a checklist to a task #9910
+* ClickUp - Add a dependency between a task and another task #9913
+* ClickUp - Add a file to a task #9927
+* ClickUp - Add a link between a task and another task #9911
+* ClickUp - Add a reply to a comment #9919
+* ClickUp - Add a task to a list #9915
+* ClickUp - Add an item to a checklist #9909
+* ClickUp - Create a folder #9907
+* ClickUp - Create a task from a template #9905
+* ClickUp - Create a time entry #9908
+* ClickUp - Delete a comment #9917
+* ClickUp - Find a task #9925
+* ClickUp - Get a task #9922
+* ClickUp - Merge tasks into a task #9906
+* ClickUp - Move a task to a list #9916
+* ClickUp - Remove a dependency between a task and another task #9912
+* ClickUp - Remove a task from a list #9914
+* ClickUp - Set a custom field on a task to a specific value #9921
+* ClickUp - Set a task's status to a status #9923
+* ClickUp - Update a comment #9918
+* ClickUp - Update the assignees of a task #9920
+* ClickUp - Update the name of a task #9924
+* Drip - Add a subscriber to a workflow #9867
+* Drip - Find a subscriber in a Drip account #10399
+* Drip - Record an event for a subscriber #9870
+* Drip - Record an order for a subscriber #9869
+* Drip - Remove a subscriber from a workflow #9868
+* Gmail - Send an email to an email address #9626
+* Google Docs - Add text to a document #9498
+* Google Docs - Create a document #9500
+* Google Docs - Create a document from a template #9499
+* Google Docs - Export a document as a format #9496
+* Google Docs - Replace text in a document #9497
+* Google Docs - Update the title of a document #9495
+* Google Drive - Copy a file to a folder #9511
+* Google Drive - Create a file in a folder #9512
+* Google Drive - Create a folder in a parent folder #9513
+* Google Drive - Delete a file or folder permanently #9505
+* Google Drive - Export a file as a format #9506
+* Google Drive - Get a shareable link to a file or folder #9509
+* Google Drive - Get the details of a file or folder #9501
+* Google Drive - Move a file or folder to a folder #9510
+* Google Drive - Move a file or folder to the trash #9507
+* Google Drive - Remove a person from a file or folder #9503
+* Google Drive - Restore a file or folder from the trash #9502
+* Google Drive - Share a file or folder with an email address #9508
+* Google Drive - Update a person's access to a file or folder #9504
+* Google Drive - Upload a file to a folder #9514
+* Google Forms - Add a question to a form #9483
+* Google Forms - Create a form #9486
+* Google Forms - Create a form from a template #9485
+* Google Forms - Delete a question from a form #9480
+* Google Forms - Set a form's status to a status #9484
+* Google Forms - Update a question in a form #9481
+* Google Forms - Update the title or description of a form #9482
+* Google Meet - Create a meeting #9638
+* Google Meet - End a meeting #9637
+* Google Meet - Get the attendees of a meeting #9636
+* Google Slides - Add a slide to a presentation #9490
+* Google Slides - Add an image to a slide in a presentation #9489
+* Google Slides - Create a presentation #9491
+* Google Slides - Create a presentation from a template #9494
+* Google Slides - Delete a slide from a presentation #9487
+* Google Slides - Export a presentation as a format #9492
+* Google Slides - Replace text in a presentation #9493
+* Google Slides - Update the title of a presentation #9488
+
+**New Triggers:**
+
+* Academy LMS - A user completes a course #8681
+* Academy LMS - A user completes a lesson #8680
+* Academy LMS - A user enrolls in a course #8682
+* Academy LMS - A user fails a quiz #8676
+* Academy LMS - A user passes a quiz #8677
+* BookingPress - A customer is created #8683
+* BookingPress - An appointment for a service is booked #8685
+* BookingPress - An appointment's status is changed to a status #8684
+* Ninja Tables - A row in a table is updated #8705
+* Ninja Tables - A row is added to a table #8706
+* ProfilePress - A user completes an order for a plan #8692
+* ProfilePress - A user registers through a form #8695
+* ProfilePress - A user subscribes to a plan #8694
+* ProfilePress - A user updates their profile #8691
+* ProfilePress - A user's subscription to a plan is cancelled #8693
+
+**New Actions:**
+
+* Academy LMS - Enroll the user in a course #8675
+* Ninja Tables - Add a row to a table #8704
+* ProfilePress - Add the user to a plan #8690
+* Webhooks - Send raw JSON to a webhook #6618
+
+**Fixed:**
+
+* Automator MCP - Native abilities - Resolved a connection issue caused by other plugins modifying ability permissions. #10270
+* ClickUp - "Create a task" fails when a date has no time on the default time format. #9932
+* Core - The registration notice shows why a site could not be confirmed when an attempt expires. #10311
+* Credits - Resolved an issue where app integration triggers were not using credits or appearing in the log. #10080
+* Dropbox - Upload a file to a folder - Resolved an issue uploading Media Library files on sites using a CDN with compression enabled. #9523
+* Dropbox and Facebook Lead Ads - Resolved an issue preventing credits from being correctly deducted for triggers. #10078
+* Google Calendar - Add an event to a Google Calendar - Corrected default notification, guest and timezone settings and resolved an issue where manually entered dates and times were ignored. #9641
+* Google Contacts - Create a contact - Restored the contact name and email address in the action card and logs. #9642
+* Google Sheets - Create a row in a Google Sheet - Resolved an issue where values were added to incorrect columns when new columns were inserted or multiple columns shared the same name. #9746
+* Google Sheets, Asana and GitHub - Restored clickable settings links in field descriptions in the recipe builder. #9533
+* Mailchimp and GetResponse - Improved the clarity of error messages. #9959
+* OptinMonster - Receive data from OptinMonster - The trigger is now available without requiring the OptinMonster plugin. #10390
+* OptinMonster - Show a campaign - Resolved a PHP warning when no campaigns are available. #10392
+* OptinMonster - Show a campaign - The action now reports an error when a campaign cannot be displayed. #10391
+* Recipe builder - A recipe's last modified date now reflects changes to its items and settings. #10294
+* Recipe builder - Fields - Improved validation when saving actions that do not require fields. #10375
+* Recipe builder - Fields - Resolved an issue preventing the Agent from running actions that do not require fields. #10368
+* Recipe builder - Repeater fields - Resolved an issue where entering a less-than symbol in one row caused other rows to be removed when saving. #10356
+* Recipe builder - Repeater fields - Resolved an issue where unsaved changes to repeater rows were ignored during testing and lost when returning to field setup. #10397
+* Recipe builder - Repeater fields - Restored the Detect fields button on repeater fields. #10339
+* Recipe runner - Resolved an issue where actions could incorrectly reuse values from a previous action when fields were not saved. #10069
+* Recipe runner - Resolved an issue where retrying an app event could cause a recipe to run twice. #10077
+* Threads - Resolved a rare issue where reconnecting to a different Threads account while a post was being sent could save that post's renewed token under the new account. #10363
+* WP Event Manager - The attendee lookup ignores the event, so Pro's check-in and unregister actions can change another event's registration. #10275
+* Webhooks - Send data to a webhook - Preserved accents and quotation marks in response token names and improved error reporting when request data cannot be processed. #9803
+* Webhooks - Send data to a webhook - Resolved issues with HEAD and GET requests and corrected how response headers are handled when testing webhooks. #9801
+* WordPress - A user submits a comment / A post receives a comment - Resolved a PHP warning when the Akismet setting was unavailable. #10314
+
+**Under the hood:**
+
+* Airtable - Send data to Airtable - Improved the underlying integration for better maintainability. #7906
+* ClickUp - Improved the integration to support new triggers and actions without requiring existing users to reconnect their accounts or update their recipes. #9926
+* Core - Build the case-insensitive class maps at build time instead of on every request. #10281
+* Core - Each trigger and action is known by its own code. #10034
+* Core - Load a legacy integration's main file only when its plugin is active. #10284
+* Core - Load generated integration maps per integration, so request cost stays flat as integrations grow. #10280
+* Core - Page Builder boots on every request when it owns no page. #10282
+* Core - Page views load unused trigger classes, run finished migrations' checks and build Page Builder REST controllers. #10301
+* Core - Write an action's sentence log rows in one query instead of one per row. #10310
+* Mailchimp - Improved the integration to support new triggers and actions without requiring existing users to reconnect their accounts or update their recipes. #10042
+* Make, IFTTT, Integrately, KonnectzIT, Zapier and Integromat - Send data actions - Improved error reporting when webhooks cannot be sent or request data cannot be processed. #9802
+* Webhooks - Send data to a webhook - Improved the underlying integration for better maintainability. #8431
+
 = 8.2.0 [2026-12-10] =
 
 **New Integration:**
@@ -561,153 +861,6 @@ Post your question in the [support forum](https://wordpress.org/support/plugin/u
 * Facebook Lead Ads - Fixed the webhook accepting leads from anyone instead of only through the platform's signed delivery. #10026
 * Recipe Builder - Fixed the recipe picker accepting malformed links and connection messages from other windows. #10033
 * Uncanny CEUs - The three CEU award triggers are now provided by the Uncanny CEUs plugin. #9793
-
-= 8.1.2 [2026-12-03] =
-
-**Updated:**
-
-* Addons - The User Tags addon is now available for download for Plus and Elite license users. #9790
-* Automator MCP - Every site administrator can now connect their own AI. #9680
-* Uncanny Agent - Updated the conversation starters on the Automator dashboard and on blank Page Builder pages. #9839
-
-**Fixed:**
-
-* Dropbox - Fixed Enable triggers showing as off when turning it off had failed. #9835
-* Licensing - Fixed a failed license activation putting the licensing server's error page into the address bar. #9718
-* Logs - Fixed failed app requests showing a generic message instead of the actual reason. #9831
-* Logs - Fixed the Back button reopening a deleted run and failed loads having no Try again. #9838
-* Recipe Builder - Fixed recipes going live with a step that can never run. #9836
-* Recipe Builder - Fixed repeater fields with a multi-select column losing their saved rows on the next save. #9834
-* Webhooks - Fixed slow recipes causing incoming webhooks to time out and send the same event twice. #9832
-* Zoom - Fixed settings reloading without an error when a connection fails. #9786
-
-**Under the hood:**
-
-* Automator MCP - Improved the Connect your AI links. #9673
-* Core - Improved admin page load speed by running the plan and credits check after the page loads. #9780
-
-= 8.1.1 [2026-11-28] =
-
-**Fixes and improvements:**
-
-* Dashboard - The site registration notice now appears only when registration is needed or has a problem, and can be dismissed. #9751
-* Debug - Fixed the Logs switch turning itself off after saving settings, preventing debug logs from being collected. #9725
-* Logs - Fixed the Logs page showing no logs on sites with plain permalinks. #9752
-* Recipe Builder - Fixed dependent dropdowns and fields not loading in several integrations, including Zoom Webinars, Formidable Forms and Notion. #9719
-* Recipe Builder - Locked triggers and actions now display their actual status and can be switched off if live, allowing recipes to be published or run. #9743
-* Run as - Fixed importing a recipe that creates a new user failing or losing its run-as setting. #9727
-* Settings - Updated the Delete all data description to clarify that deleting Automator Pro also removes loop history, queued loops and scheduled actions. #9772
-* Tokens - The User IP address token now returns the visitor's IP address instead of the server's IP address in background actions. #9729
-
-= 8.1.0 [2026-11-23] =
-
-**New Feature:**
-
-* Logs - Introduced a redesigned Logs page with improved navigation, filtering and visibility into recipe runs, triggers, actions and app events #8091
-* Recipe Builder - Added a welcome screen for empty recipes with three ways to start #7897
-
-**New Integration:**
-
-* [Asgaros Forum](https://automatorplugin.com/integration/asgaros-forum/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7540
-* [Contact Form CFDB7](https://automatorplugin.com/integration/contact-form-cfdb7/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7543
-* [Favorites](https://automatorplugin.com/integration/favorites/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7544
-* [MainWP](https://automatorplugin.com/integration/mainwp/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #8468
-* [Masteriyo LMS](https://automatorplugin.com/integration/masteriyo-lms/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7549
-* [Sensei LMS](https://automatorplugin.com/integration/sensei-lms/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7557
-* [SportsPress](https://automatorplugin.com/integration/sportspress/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7560
-* [UsersWP](https://automatorplugin.com/integration/userswp/?utm_source=wp-repo&utm_medium=readme&utm_content=changelog) #7562
-
-**New Triggers:**
-
-* Asgaros Forum - A topic is approved #7574
-* Asgaros Forum - A user is added to a usergroup #8725
-* Asgaros Forum - A user reacts to a post with a reaction #7575
-* Asgaros Forum - A user replies to a topic in a forum #7576
-* Asgaros Forum - A user submits a topic in a forum #7577
-* Contact Form CFDB7 - An entry is saved for a form #7586
-* Easy Digital Downloads - A user receives a refund for an order paid with a payment gateway #9667
-* Favorites - A user clears all their favourites #8722
-* Favorites - A user favourites a post #7589
-* Favorites - A user unfavourites a post #8723
-* MainWP - A child site is added #8605
-* MainWP - A child site is removed #8601
-* MainWP - A plugin, theme or translation is updated on a child site #8603
-* MainWP - WordPress core is updated on a child site #8602
-* Masteriyo LMS - A user completes a course #7621
-* Masteriyo LMS - A user completes a lesson in a course #7620
-* Masteriyo LMS - A user enrolls in a course #7622
-* Masteriyo LMS - A user fails a quiz #7618
-* Masteriyo LMS - A user passes a quiz #7619
-* Masteriyo LMS - A user registers #7617
-* Masteriyo LMS - A user starts a quiz #8740
-* Sensei LMS - A user completes a course #7633
-* Sensei LMS - A user completes a lesson in a course #7632
-* Sensei LMS - A user is enrolled in a course #7634
-* Sensei LMS - A user submits a quiz #7683
-* SportsPress - A new event is created #7672
-* SportsPress - A new player is created #7671
-* SportsPress - A new team is created #7670
-* SportsPress - An event is updated #7669
-* UsersWP - A user activates their email #7658
-* UsersWP - A user changes their password #7657
-* UsersWP - A user deletes their account #7656
-* UsersWP - A user logs in #7661
-* UsersWP - A user registers #7662
-* UsersWP - A user updates their profile #7660
-
-**New Actions:**
-
-* Asgaros Forum - Add the user to a usergroup #7571
-* Asgaros Forum - Create a reply to a topic #7572
-* Asgaros Forum - Create a topic in a forum #7573
-* Asgaros Forum - Remove the user from a usergroup #8724
-* Contact Form CFDB7 - Delete an entry #7587
-* Contact Form CFDB7 - Mark an entry as read #7588
-* Masteriyo LMS - Enroll the user in a course #7616
-* Masteriyo LMS - Mark a course complete for the user #7615
-* Sensei LMS - Enroll the user in a course #7684
-* Sensei LMS - Mark a lesson complete for the user #7681
-* Sensei LMS - Unenroll the user from a course #7682
-* SportsPress - Create an event #7668
-* SportsPress - Update the results of an event #8737
-* UsersWP - Update the user's profile fields #7659
-
-**New Token:**
-
-* Easy Digital Downloads - A customer purchases a download - License key #9594
-
-**Updated:**
-
-* Automator MCP - Improved REST API discovery to help AI apps identify supported operations and available parameters. #9702
-* Automator MCP - Improved error messages and guidance for invalid requests, unavailable tools and failed operations. #9703
-* Logs - App events - Added a new tab to view incoming app events, their processing status and associated recipe runs. #9612
-* Template Library - Redesigned template previews and added a post-import setup screen showing recipe requirements. #9600
-* Template Library - Search now supports combined filters and includes integration names and recipe steps. #9599
-* Template Library - Updated to use the latest template feed, with improved previews and recipe requirement indicators. #9598
-
-**Fixed:**
-
-* App Platform - Fixed an incorrect site copy notice appearing after restoring a site from a backup. #9646
-* Automator MCP - Database Access - Enhanced protection of sensitive credentials and restricted data. #9704
-* Automator MCP - Database Access - Fixed an issue where certain database queries could bypass configured redaction rules. #9697
-* Automator MCP - Database Access - Improved query accuracy, table pagination and retrieval of large values. #9705
-* Automator MCP - Media Uploads - Improved upload guidance and removed unsupported methods. #9707
-* Automator MCP - REST API - Improved request validation and restricted access to potentially destructive operations. #9706
-* Automator MCP - Site Connections - Improved handling of temporary license verification failures and previously connected sites. #9708
-* Core - Deleting a recipe now correctly removes its associated schema metadata. #9607
-* File Uploads - Fixed Media Library file uploads failing on sites using a CDN or proxy that compresses files, such as Cloudflare. #9709
-* FluentCRM - Add or update a contact - Fixed field values and Update settings being lost when field labels change. #9654
-* Google Sheets, Asana and GitHub - Fixed settings links in field descriptions not being clickable in the recipe builder. #9710
-* Recipe Builder - Corrected license restriction messages to clarify that existing live recipes continue running license-locked items. #9394
-* Recipe Builder - Fixed an issue where saved values in repeater fields with on/off settings disappeared when reopening an action. #9649
-* Recipe Logs - Action details now display output tokens returned by app actions, alongside their input values. #9640
-* Telegram - Connection - Fixed an issue preventing users from disconnecting and reconnecting with a new bot token when the existing token is invalid. #8904
-* WPForms - Name field tokens now correctly display First name and Last name when no name format is specified. #9596
-
-**Under the hood:**
-
-* Core - Bug fixes and improvements. #9439 #9628 #9674 #9676 #9678
-* Logs - Failed action dialog header, list view by default, and how long ago a run finished. #9699
 
 [View the full changelog.](https://automatorplugin.com/plugin-changelog/uncanny-automator/?utm_source=wp-repo&utm_medium=readme&utm_content=view-full-changelog)
 

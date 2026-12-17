@@ -34,9 +34,20 @@ class Add_Restrict_Content_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'function' => 'rcp_get_membership_levels' ) );
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return function_exists( 'rcp_get_membership_levels' );
+		return self::dependency()->is_met();
 	}
 }

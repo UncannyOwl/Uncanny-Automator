@@ -25,6 +25,7 @@ use Uncanny_Automator\App\Recipe_Builder\Field\Services\Field_Validation_Service
 use Uncanny_Automator\App\Recipe_Builder\Field\Services\Utilities\Custom_Value_Resolver;
 use WP_Error;
 use Uncanny_Automator\App\Events\Dispatcher;
+use Uncanny_Automator\Recipe\App_Action;
 
 /**
  * Class Action_Executor
@@ -389,6 +390,13 @@ class Action_Executor {
 	 * Modern actions (App_Action, Abstract Action, Trait-based) all have process_action().
 	 * Signature: process_action($user_id, $action_data, $recipe_id, $args, $parsed)
 	 *
+	 * An app action runs as one run outside a recipe ({@see App_Action::run_outside_recipe()}),
+	 * named by this run's `execution_id`: it owns its integration's caller while it runs, as in a
+	 * recipe, so its writes carry Idempotency-Keys of this run.
+	 *
+	 * @since 7.0.0
+	 * @since 8.3.0 An app action runs as a run outside a recipe.
+	 *
 	 * @param object $action  Action instance.
 	 * @param array  $fields  Field values.
 	 * @param int    $user_id User ID.
@@ -411,7 +419,11 @@ class Action_Executor {
 			}
 
 			// Invoke with standard 5-param signature.
-			$result = $method->invoke( $action, $user_id, $action_data, 0, array(), $fields );
+			$process = static function () use ( $method, $action, $user_id, $action_data, $fields ) {
+				return $method->invoke( $action, $user_id, $action_data, 0, array(), $fields );
+			};
+
+			$result = $action instanceof App_Action ? $action->run_outside_recipe( $action_data['execution_id'], $process ) : $process();
 
 			return $this->build_response( $action, $result );
 
@@ -509,7 +521,8 @@ class Action_Executor {
 			'ID'           => 0,
 			'meta'         => $fields,
 			'agent_mode'   => true,
-			'execution_id' => wp_generate_uuid4(), // Unique ID to prevent race conditions.
+			// One per run: it names the run (an app action's write keys) and keeps concurrent runs' errors apart.
+			'execution_id' => wp_generate_uuid4(),
 		);
 
 		// Legacy actions need from_llm flag in action_data for error capture.

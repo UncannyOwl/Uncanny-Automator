@@ -163,8 +163,7 @@ class Automator_Tooltip_48hr {
 			return;
 		}
 
-		$tooltips_visibility[ self::RESHOWN_KEY ] = time();
-		update_user_meta( $user_id, 'automator_tooltips_visibility', $tooltips_visibility );
+		Automator_Tooltip_Notification::set_visibility( $user_id, self::RESHOWN_KEY, time(), true );
 	}
 
 	/**

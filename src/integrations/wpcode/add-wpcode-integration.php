@@ -35,12 +35,26 @@ class Add_Wpcode_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of(
+			array( 'class' => 'WPCode' ),
+			array( 'class' => 'WPCode_Premium' )
+		);
+	}
+
+	/**
 	 * Method plugin_active
 	 *
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return class_exists( 'WPCode' ) || class_exists( 'WPCode_Premium' );
+		return self::dependency()->is_met();
 	}
 
 }

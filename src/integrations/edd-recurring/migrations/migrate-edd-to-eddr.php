@@ -118,9 +118,13 @@ class EDD_To_EDDR_Migration extends Migration {
 	 * Reset migration status (for testing purposes)
 	 */
 	public function reset_migration() {
-		$migrations = automator_get_option( self::OPTION_NAME, array() );
-		unset( $migrations[ $this->name ] );
-		automator_update_option( self::OPTION_NAME, $migrations );
+		$name = $this->name;
+		self::change_stamps(
+			static function ( array $migrations ) use ( $name ) {
+				unset( $migrations[ $name ] );
+				return $migrations;
+			}
+		);
 	}
 
 	/**

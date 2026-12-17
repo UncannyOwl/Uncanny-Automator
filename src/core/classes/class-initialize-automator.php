@@ -146,8 +146,8 @@ class Initialize_Automator extends Set_Up_Automator {
 		do_action( 'automator_add_integration' );
 
 		// Pro/addons may have hooked automator_item_map during automator_add_integration.
-		// Invalidate the early-cached item map so load_recipe_parts() picks up the merged map.
-		Recipe_Manifest::get_instance()->invalidate_item_map();
+		// Build the item map again only if they did, so load_recipe_parts() reads the merged map.
+		Recipe_Manifest::get_instance()->refresh_item_map();
 
 		// Phase 3: Register legacy integrations.
 		try {

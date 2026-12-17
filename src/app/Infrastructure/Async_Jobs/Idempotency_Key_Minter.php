@@ -93,4 +93,76 @@ final class Idempotency_Key_Minter {
 
 		return self::PREFIX . substr( $digest, 0, 32 );
 	}
+
+	/**
+	 * Mint the upload key of one loop item.
+	 *
+	 * The loop's items share one recipe run and one action, so `<run>:<act>`
+	 * would give every item the same key and the platform would refuse the
+	 * second upload as a collision with a different body (422). The key adds
+	 * what names the item: the loop, its process, the user and the entity.
+	 * The same item sent again carries the same key.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int    $recipe_log_id Authoritative run identifier.
+	 * @param int    $action_id     Recipe-builder action ID.
+	 * @param int    $loop_id       The loop item's id.
+	 * @param string $process       The loop's process (filter id).
+	 * @param int    $user_id       The loop's user.
+	 * @param int    $entity_id     The loop's entity.
+	 *
+	 * @return string `iak_<32-hex>`.
+	 */
+	public function mint_for_loop_upload( int $recipe_log_id, int $action_id, int $loop_id, string $process, int $user_id, int $entity_id ): string {
+
+		$payload = sprintf( '%d:%d:loop:%d:%s:%d:%d', $recipe_log_id, $action_id, $loop_id, $process, $user_id, $entity_id );
+
+		return self::PREFIX . substr( hash( 'sha256', $payload ), 0, 32 );
+	}
+
+	/**
+	 * Mint the upload key of a run outside a recipe (one run of an action the
+	 * Agent started). The run's own id names it, so a retry inside the run
+	 * carries the same key and the next run another.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $execution_id The run's id.
+	 *
+	 * @return string `iak_<32-hex>`.
+	 */
+	public function mint_for_outside_recipe_upload( string $execution_id ): string {
+
+		$digest = hash( 'sha256', 'upload:outside:' . $execution_id );
+
+		return self::PREFIX . substr( $digest, 0, 32 );
+	}
+
+	/**
+	 * The run and action numbers a run outside a recipe signs its source link
+	 * and source token with.
+	 *
+	 * The file link and the platform's source token both carry a positive run
+	 * and action number, and the link's verifier refuses 0. A run outside a
+	 * recipe has neither, so both are derived from its id: positive 28-bit
+	 * numbers, the same for the same id, and covered by the link's signature
+	 * like any others, so verification is as strict as for a recipe.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $execution_id The run's id.
+	 *
+	 * @return array{run: int, act: int}
+	 */
+	public function outside_recipe_upload_ids( string $execution_id ): array {
+
+		$run = hexdec( substr( hash( 'sha256', 'upload:run:' . $execution_id ), 0, 7 ) );
+		$act = hexdec( substr( hash( 'sha256', 'upload:act:' . $execution_id ), 0, 7 ) );
+
+		return array(
+			'run' => 1 + (int) $run,
+			'act' => 1 + (int) $act,
+		);
+	}
 }

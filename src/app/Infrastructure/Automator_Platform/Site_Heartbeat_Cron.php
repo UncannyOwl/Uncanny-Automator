@@ -92,6 +92,26 @@ final class Site_Heartbeat_Cron {
 		add_filter( 'cron_schedules', array( $this, 'ensure_interval' ) );
 		add_action( 'init', array( $this, 'schedule_event' ) );
 		add_action( self::CRON_HOOK, array( $this, 'ping' ) );
+		// Before the take-overs' own admin check (priority 10), so they read this build's listing in the same load.
+		add_action( 'admin_init', array( $this, 'refresh_outdated_capabilities' ), 5 );
+	}
+
+	/**
+	 * An administrator's admin load reads the capability listing again when an
+	 * older build cached it, instead of waiting for the next heartbeat
+	 * ({@see Capability_Discovery::refresh_if_outdated()}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function refresh_outdated_capabilities(): void {
+
+		if ( wp_doing_ajax() || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		( $this->capabilities ?? new Capability_Discovery() )->refresh_if_outdated();
 	}
 
 	/**

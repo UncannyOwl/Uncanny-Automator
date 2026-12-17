@@ -35,9 +35,20 @@ class Add_Masterstudy_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'constant' => 'STM_LMS_FILE' ) );
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return defined( 'STM_LMS_FILE' );
+		return self::dependency()->is_met();
 	}
 }

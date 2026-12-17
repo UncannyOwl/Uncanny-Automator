@@ -62,6 +62,15 @@ final class Automator_Integration_Registry_Bridge implements Integration_Registr
 	/**
 	 * @inheritDoc
 	 */
+	public function get_platform_slug( string $code ): string {
+		$helpers = \Uncanny_Automator\Integration::helpers_for( $code );
+
+		return $helpers instanceof \Uncanny_Automator\App_Integrations\App_Helpers ? (string) $helpers->get_platform_slug() : '';
+	}
+
+	/**
+	 * @inheritDoc
+	 */
 	public function get_active_integrations(): array {
 		$integrations = \Automator()->get_integrations();
 

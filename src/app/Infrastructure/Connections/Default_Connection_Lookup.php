@@ -193,6 +193,21 @@ final class Default_Connection_Lookup {
 	}
 
 	/**
+	 * The default account, when its connection was revoked (the vendor no
+	 * longer accepts the account it was on): the row a new sign-in of the same
+	 * account restores ({@see Connection::is_revoked()}). Null in every other
+	 * state.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Connection|null
+	 */
+	public function revoked_connection(): ?Connection {
+
+		return self::STATE_INACTIVE === $this->state && null !== $this->connection && $this->connection->is_revoked() ? $this->connection : null;
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function is_found(): bool {

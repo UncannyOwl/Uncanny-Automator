@@ -4,28 +4,37 @@ declare( strict_types=1 );
 namespace Uncanny_Automator\App\Infrastructure\Connections;
 
 use Uncanny_Automator\App\Events\Dispatcher;
+use Uncanny_Automator\App\Events\Dtos\Connection_Revoked;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Request;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Response;
 
 /**
  * What a platform answer does to the stored connection it was made with —
- * decided by the answer's `error.type`, never by its status alone and never by
- * its description (platform answers contract 4.3 and 4.8).
+ * decided by the answer's `error.type`, and for `CONNECTION_INACTIVE` by its
+ * `error.reason` too; never by its status alone and never by its description
+ * (platform answers contract 4.3 and 4.8, platform #1314).
  *
  *  | Class ({@see Platform_Failure})  | error.type                         | Stored row                     |
  *  |----------------------------------|------------------------------------|--------------------------------|
  *  | identity_revoked                 | IDENTITY_REVOKED                   | marked revoked                 |
+ *  | connection_out_of_sync           | CONNECTION_INACTIVE with reason    | marked revoked                 |
+ *  |                                  | `revoked_at_vendor`                |                                |
  *  | scope_insufficient               | SCOPE_INSUFFICIENT                 | needs re-authorization (scopes |
  *  |                                  |                                    | merged into metadata)          |
  *  | connection_out_of_sync           | CONNECTION_NOT_FOUND,              | untouched; one                 |
  *  |                                  | CONNECTION_SIGNATURE_INVALID,      | `automator_platform_connection |
- *  |                                  | CONNECTION_INACTIVE                | _out_of_sync` action names it  |
+ *  |                                  | CONNECTION_INACTIVE (any other     | _out_of_sync` action names it  |
+ *  |                                  | reason, or none)                   |                                |
  *  | anything else                    |                                    | untouched                      |
  *
- * `IDENTITY_REVOKED` is the one answer that means the vendor account itself is
- * no longer authorized, so it is the one that marks the row. The three
- * `CONNECTION_*` answers mean "the stored row and the platform disagree": the
+ * The vendor account itself is no longer authorized in two answers, so they
+ * are the two that mark the row revoked. `IDENTITY_REVOKED` goes to the site
+ * whose own call met the vendor's refusal; every other site's connection on
+ * that account goes down with it, and its call is answered
+ * `CONNECTION_INACTIVE` with the reason `revoked_at_vendor`
+ * ({@see Inactive_Reason}). Any other `CONNECTION_*` answer means "the stored
+ * row and the platform disagree": the
  * platform's list of this site's connections decides, so the row is left as it
  * is and the action asks connection sync (built separately) to repair it. The
  * hook fires inside Client::send(), before the answer reaches the caller: when
@@ -50,9 +59,11 @@ final class Connection_Error_Handler {
 
 	/**
 	 * Fires once per platform answer that says the stored row and the
-	 * platform disagree about a connection (contract 4.3). The row is not
-	 * changed; a listener — connection sync — asks the platform's list and
-	 * repairs or retires it.
+	 * platform disagree about a connection (contract 4.3), bar a
+	 * `CONNECTION_INACTIVE` the vendor's refusal of the account explains,
+	 * which marks the row revoked instead. The row is not changed; a
+	 * listener — connection sync — asks the platform's list and repairs or
+	 * retires it.
 	 *
 	 * Arguments:
 	 *  1. Connection $connection The local row the request was made with, as
@@ -61,7 +72,8 @@ final class Connection_Error_Handler {
 	 *  2. string     $type       The answer's `error.type`:
 	 *                            `CONNECTION_NOT_FOUND`,
 	 *                            `CONNECTION_SIGNATURE_INVALID` or
-	 *                            `CONNECTION_INACTIVE`.
+	 *                            `CONNECTION_INACTIVE` (with any reason but
+	 *                            `revoked_at_vendor`, or none).
 	 *
 	 * Not fired when the site holds no row for the request's `connection_id`:
 	 * there is nothing local to name.
@@ -152,14 +164,34 @@ final class Connection_Error_Handler {
 			case Platform_Failure::KIND_SCOPE_INSUFFICIENT:
 				return $this->require_reauth( $response, $connection_id );
 			case Platform_Failure::KIND_CONNECTION_OUT_OF_SYNC:
-				return $this->name_out_of_sync( $failure, $connection_id );
+				return self::is_revoked_at_vendor( $failure ) ? $this->revoke( $connection_id ) : $this->name_out_of_sync( $failure, $connection_id );
 			default:
 				return self::EFFECT_NONE;
 		}
 	}
 
 	/**
-	 * IDENTITY_REVOKED: the vendor account is no longer authorized.
+	 * Whether a connection answer says the vendor refused the account: a
+	 * `CONNECTION_INACTIVE` whose `error.reason` is `revoked_at_vendor`. The
+	 * contract gives the reason to that type only.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Platform_Failure $failure A connection_out_of_sync failure.
+	 *
+	 * @return bool
+	 */
+	private static function is_revoked_at_vendor( Platform_Failure $failure ): bool {
+
+		return 'CONNECTION_INACTIVE' === $failure->type() && Inactive_Reason::from_wire( $failure->reason() )->is_revoked_at_vendor();
+	}
+
+	/**
+	 * IDENTITY_REVOKED, or CONNECTION_INACTIVE with the reason
+	 * `revoked_at_vendor`: the vendor account is no longer authorized. A row
+	 * that goes revoked is announced (`connection_revoked`); one already
+	 * revoked (a late answer to a job sent before) keeps the time it was
+	 * revoked, and nothing is announced again.
 	 *
 	 * @param string $connection_id The connection.
 	 *
@@ -172,7 +204,9 @@ final class Connection_Error_Handler {
 			return self::EFFECT_NONE;
 		}
 
-		$this->registry->mark_revoked( $connection->id() );
+		if ( ! $connection->is_revoked() && $this->registry->mark_revoked( $connection->id() ) ) {
+			Dispatcher::dispatch( 'connection_revoked', new Connection_Revoked( $connection->integration(), $connection->connection_id() ) );
+		}
 
 		return self::EFFECT_REVOKED;
 	}

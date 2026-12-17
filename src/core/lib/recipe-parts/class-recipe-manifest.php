@@ -52,6 +52,35 @@ class Recipe_Manifest {
 	private $item_map = null;
 
 	/**
+	 * The plugins whose item maps make up the current item map: each one's folder and its map
+	 * as it was included. A map is a constant array, so keeping it costs no memory.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var array<int, array{0: string, 1: array}>
+	 */
+	private $item_map_sources = array();
+
+	/**
+	 * What each item map file returned, by path: a file is included once per request,
+	 * however often the merged map is built.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var array<string, array>
+	 */
+	private $item_map_files = array();
+
+	/**
+	 * The automator_item_map callbacks the current item map was built with.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var array|null
+	 */
+	private $item_map_filters = null;
+
+	/**
 	 * Directory name → integration code mapping (lazy-loaded from item map).
 	 *
 	 * @var array|null
@@ -124,13 +153,33 @@ class Recipe_Manifest {
 			return $this->manifest;
 		}
 
-		$raw                    = automator_get_option( self::OPTION_KEY, false );
+		// The warmed options cache answers a request that finds a current manifest: no query of its own.
+		$cached = $this->unwrap( automator_get_option( self::OPTION_KEY, false ) );
+		if ( null !== $cached ) {
+			$this->manifest         = $cached;
+			$this->manifest_existed = true;
+			$this->build_integration_lookup();
+			return $this->manifest;
+		}
+
+		// Missing or stale: the database says what the rebuild started from.
+		try {
+			$stored = automator_options()->get_stored_value_strictly( self::OPTION_KEY );
+		} catch ( \RuntimeException $unread ) {
+			// The database did not answer: serve a build from the recipes and leave the stored one alone.
+			$this->manifest         = $this->full_rebuild();
+			$this->manifest_existed = true;
+			$this->build_integration_lookup();
+			return $this->manifest;
+		}
+
+		$raw                    = null === $stored ? false : Automator_Option_Formatter::format_value( $stored, null, null, self::OPTION_KEY );
 		$data                   = $this->unwrap( $raw );
 		$this->manifest_existed = ( null !== $data );
 		$this->manifest         = ( null !== $data ) ? $data : $this->full_rebuild();
 
 		if ( null === $data ) {
-			automator_update_option( self::OPTION_KEY, $this->wrap( $this->manifest ) );
+			$this->save_if_unchanged( $this->wrap( $this->manifest ), $stored );
 		}
 
 		$this->build_integration_lookup();
@@ -181,14 +230,70 @@ class Recipe_Manifest {
 	}
 
 	/**
-	 * Invalidate the cached item map so the next get_item_map() call
-	 * re-includes the file and re-applies filters (picking up Pro/addon maps).
+	 * Invalidate the cached item map so the next get_item_map() call builds it
+	 * again and re-applies filters (picking up Pro/addon maps).
 	 *
 	 * @return void
 	 */
 	public function invalidate_item_map() {
 		$this->item_map           = null;
 		$this->directory_code_map = null;
+		$this->item_map_filters   = null;
+	}
+
+	/**
+	 * Invalidate the cached item map only when the automator_item_map callbacks
+	 * changed since it was built: a filter added or removed. Building it again
+	 * with the same callbacks gives the same map.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function refresh_item_map() {
+
+		if ( null === $this->item_map || $this->item_map_filters === $this->item_map_filters_now() ) {
+			return;
+		}
+
+		$this->invalidate_item_map();
+	}
+
+	/**
+	 * What an item map file returns, included once per request.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $map_file A plugin's vendor/composer/autoload_item_map.php.
+	 *
+	 * @return array The map; empty when the file is missing or returns no array.
+	 */
+	public function load_item_map_file( $map_file ) {
+
+		$map_file = (string) $map_file;
+
+		if ( ! array_key_exists( $map_file, $this->item_map_files ) ) {
+			$map                               = is_file( $map_file ) ? include $map_file : array();
+			$this->item_map_files[ $map_file ] = is_array( $map ) ? $map : array();
+		}
+
+		return $this->item_map_files[ $map_file ];
+	}
+
+	/**
+	 * The callbacks hooked to automator_item_map now.
+	 *
+	 * Compared with ===, which holds each callback's own object, so a callback
+	 * replaced by another is a change even when WordPress reuses its id.
+	 *
+	 * @return array
+	 */
+	private function item_map_filters_now() {
+		global $wp_filter;
+
+		return isset( $wp_filter['automator_item_map'] ) && $wp_filter['automator_item_map'] instanceof \WP_Hook
+			? $wp_filter['automator_item_map']->callbacks
+			: array();
 	}
 
 	/**
@@ -202,11 +307,93 @@ class Recipe_Manifest {
 			return $this->item_map;
 		}
 
-		$map_file       = UA_ABSPATH . 'vendor/composer/autoload_item_map.php';
-		$this->item_map = file_exists( $map_file ) ? include $map_file : array();
-		$this->item_map = apply_filters( 'automator_item_map', $this->item_map );
+		$this->item_map_sources = array();
+		$this->item_map_filters = $this->item_map_filters_now();
+
+		$map_file = UA_ABSPATH . 'vendor/composer/autoload_item_map.php';
+		$item_map = $this->load_item_map_file( $map_file );
+
+		$this->register_item_map_source( $map_file, $item_map );
+
+		$this->item_map = apply_filters( 'automator_item_map', $item_map );
 
 		return $this->item_map;
+	}
+
+	/**
+	 * Record a plugin's item map as part of the item map being built.
+	 *
+	 * The generator writes each file relative to the plugin's own folder, so the map stays a
+	 * constant array that opcache serves without copying. Whoever merges a plugin's map
+	 * through automator_item_map registers it here first, so its files can be resolved.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $map_file The plugin's vendor/composer/autoload_item_map.php.
+	 * @param mixed  $map      The map that file returned.
+	 *
+	 * @return void
+	 */
+	public function register_item_map_source( $map_file, $map ) {
+
+		if ( ! is_array( $map ) || empty( $map ) ) {
+			return;
+		}
+
+		$this->item_map_sources[] = array( dirname( (string) $map_file, 3 ), $map );
+	}
+
+	/**
+	 * The absolute path of an item's file.
+	 *
+	 * A file an older generator wrote as an absolute path is returned as it is. A relative file
+	 * resolves against the folder of the plugin whose map holds the item the merged map kept
+	 * (same key, class and file), which is the path the map held before it became constant.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $integration_code Integration code, e.g. WC.
+	 * @param string $type             Item type: triggers, actions, conditions or loop_filters.
+	 * @param string $composite_key    The item's key in the map.
+	 *
+	 * @return string The absolute path, or '' when the map does not list the item or no
+	 *                registered plugin holds it.
+	 */
+	public function resolve_item_file( $integration_code, $type, $composite_key ) {
+
+		$item_map = $this->get_item_map();
+		$entry    = $item_map[ $integration_code ][ $type ][ $composite_key ] ?? null;
+		$file     = is_array( $entry ) && isset( $entry['file'] ) && is_string( $entry['file'] ) ? $entry['file'] : '';
+
+		if ( '' === $file || self::names_absolute_path( $file ) ) {
+			return $file;
+		}
+
+		foreach ( $this->item_map_sources as list( $root, $source ) ) {
+
+			$held = $source[ $integration_code ][ $type ][ $composite_key ] ?? null;
+
+			if ( is_array( $held ) && ( $held['file'] ?? null ) === $file && ( $held['class'] ?? null ) === ( $entry['class'] ?? null ) ) {
+				return $root . '/' . $file;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Whether a path is absolute: a Unix root, a Windows drive or UNC path, or a stream URL.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $path The path.
+	 *
+	 * @return bool
+	 */
+	private static function names_absolute_path( $path ) {
+		return '/' === $path[0]
+			|| '\\' === $path[0]
+			|| 1 === preg_match( '#^([a-zA-Z]:[\\\\/]|[a-zA-Z][a-zA-Z0-9+.-]*://)#', $path );
 	}
 
 	/**
@@ -717,6 +904,27 @@ class Recipe_Manifest {
 		}
 
 		return is_array( $raw['data'] ) ? $raw['data'] : null;
+	}
+
+	/**
+	 * Store a rebuilt value only while the database still holds what the rebuild started from.
+	 *
+	 * A rebuild walks the recipes for as long as it takes; a newer one that finished meanwhile is kept, never
+	 * overwritten by this older walk.
+	 *
+	 * @param mixed       $value The rebuilt value.
+	 * @param string|null $raw   The stored value the rebuild started from; null when nothing was stored.
+	 *
+	 * @return void
+	 */
+	private function save_if_unchanged( $value, $raw ) {
+
+		if ( null === $raw ) {
+			automator_options()->add_option( self::OPTION_KEY, $value, true, false );
+			return;
+		}
+
+		automator_options()->update_option_if_unchanged( self::OPTION_KEY, $value, $raw );
 	}
 
 	/**

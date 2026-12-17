@@ -58,13 +58,14 @@ class Get_Response_Api_Caller extends Api_Caller {
 			//     re-passes it as $response['error'] = '<message string>'. This
 			//     is the common path (e.g. "API is available in paid plans only").
 			//   - ARRAY: the direct path. The §9 envelope error object
-			//     {type, description, message, upstream_detail}.
+			//     {type, description, message, upstream_detail}. Its message
+			//     (else its description) is the readable text; upstream_detail
+			//     is GetResponse's raw text and is never shown.
 			if ( ! empty( $response['error'] ) ) {
 				if ( is_array( $response['error'] ) ) {
-					$platform_message = $response['error']['message'] ?? '';
-					$detail           = $response['error']['upstream_detail'] ?? ( $response['error']['description'] ?? '' );
-					if ( ! empty( $detail ) && $detail !== $platform_message ) {
-						$platform_message = trim( $platform_message . ' ' . $detail );
+					$platform_message = (string) ( $response['error']['message'] ?? '' );
+					if ( '' === $platform_message ) {
+						$platform_message = (string) ( $response['error']['description'] ?? '' );
 					}
 				} else {
 					$platform_message = (string) $response['error'];

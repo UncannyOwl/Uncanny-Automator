@@ -4,6 +4,8 @@ declare( strict_types=1 );
 // phpcs:disable WordPress.DB.PreparedSQL -- The one query runs through $wpdb->prepare(); the only interpolated token is the table name.
 namespace Uncanny_Automator\App\Infrastructure\Connections;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+
 /**
  * The Idempotency-Key of a platform write that is under way.
  *
@@ -68,36 +70,45 @@ final class Pending_Operation_Key {
 	 * @param string $body_fingerprint A hash of the request fields that can change while the operation is pending.
 	 *
 	 * @return string
+	 * @throws \RuntimeException When the stored key cannot be read or written: no key is made up, so the operation is not sent under a new one.
 	 */
 	public function key_for( string $operation, string $subject, string $body_fingerprint ): string {
 
-		$option  = $this->option( $operation, $subject );
-		$pending = automator_get_option( $option, array(), true );
+		$option = $this->option( $operation, $subject );
+		$minted = false;
+		$key    = sanitize_key( $operation ) . '_' . bin2hex( random_bytes( 16 ) );
 
-		if ( is_array( $pending )
-			&& isset( $pending['key'], $pending['fingerprint'], $pending['minted_at'] )
-			&& $body_fingerprint === $pending['fingerprint']
-			&& time() - (int) $pending['minted_at'] < self::TTL_SECONDS
-		) {
-			return (string) $pending['key'];
-		}
-
-		$this->prune();
-
-		$key = sanitize_key( $operation ) . '_' . bin2hex( random_bytes( 16 ) );
-
-		automator_update_option(
+		// Decided on the record the database holds now: a pending key another request minted is reused, so one
+		// operation never goes out under two keys, and a read that did not answer mints nothing.
+		$stored = ( new Locked_Option_Change() )->change(
 			$option,
-			array(
-				'key'         => $key,
-				'subject'     => $subject,
-				'fingerprint' => $body_fingerprint,
-				'minted_at'   => time(),
-			),
+			static function ( $pending ) use ( $body_fingerprint, $subject, $key, &$minted ) {
+				if ( is_array( $pending )
+					&& isset( $pending['key'], $pending['fingerprint'], $pending['minted_at'] )
+					&& $body_fingerprint === $pending['fingerprint']
+					&& time() - (int) $pending['minted_at'] < self::TTL_SECONDS
+				) {
+					return $pending;
+				}
+
+				$minted = true;
+
+				return array(
+					'key'         => $key,
+					'subject'     => $subject,
+					'fingerprint' => $body_fingerprint,
+					'minted_at'   => time(),
+				);
+			},
+			array(),
 			false
 		);
 
-		return $key;
+		if ( $minted ) {
+			$this->prune();
+		}
+
+		return (string) $stored['key'];
 	}
 
 	/**
@@ -111,6 +122,33 @@ final class Pending_Operation_Key {
 	public function settle( string $operation, string $subject ): void {
 
 		automator_delete_option( $this->option( $operation, $subject ) );
+	}
+
+	/**
+	 * Forget the key of an operation, only while it is the key given: an answer to an older key never ends the
+	 * retry state of a newer one for the same subject.
+	 *
+	 * @param string $operation What was done.
+	 * @param string $subject   What it was done to.
+	 * @param string $key       The key the answer was for.
+	 *
+	 * @return void
+	 */
+	private function settle_key( string $operation, string $subject, string $key ): void {
+
+		try {
+			( new Locked_Option_Change() )->change(
+				$this->option( $operation, $subject ),
+				static function ( $pending ) use ( $key ) {
+					return is_array( $pending ) && ( $pending['key'] ?? null ) === $key ? null : $pending;
+				},
+				array(),
+				false
+			);
+		} catch ( \RuntimeException $unsettled ) {
+			// The key stays: the next request for the same body reuses it, and the platform answers it again.
+			unset( $unsettled );
+		}
 	}
 
 	/**
@@ -139,6 +177,7 @@ final class Pending_Operation_Key {
 				continue;
 			}
 
+			// A key nobody could read ($pending null) ends with the rest: ending one too many is safe, one too few is not.
 			$subject = is_array( $pending ) ? ( $pending['subject'] ?? null ) : null;
 			if ( null === $subject || 0 === strpos( (string) $subject, $subject_prefix ) ) {
 				automator_delete_option( $name );
@@ -153,14 +192,22 @@ final class Pending_Operation_Key {
 	 * @param string $operation What was done.
 	 * @param string $subject   What it was done to.
 	 * @param int    $status    The answer's HTTP status, 0 when none arrived.
+	 * @param string $key       The key the request was sent with; '' settles whatever key is pending.
 	 *
 	 * @return void
 	 */
-	public function conclude( string $operation, string $subject, int $status ): void {
+	public function conclude( string $operation, string $subject, int $status, string $key = '' ): void {
 
-		if ( self::is_definitive( $status ) ) {
-			$this->settle( $operation, $subject );
+		if ( ! self::is_definitive( $status ) ) {
+			return;
 		}
+
+		if ( '' === $key ) {
+			$this->settle( $operation, $subject );
+			return;
+		}
+
+		$this->settle_key( $operation, $subject, $key );
 	}
 
 	/**
@@ -188,9 +235,20 @@ final class Pending_Operation_Key {
 	 */
 	private function prune(): void {
 
-		foreach ( $this->stored( self::PREFIX ) as $name => $pending ) {
-			if ( ! is_array( $pending ) || time() - (int) ( $pending['minted_at'] ?? 0 ) >= self::TTL_SECONDS ) {
-				automator_delete_option( $name );
+		foreach ( array_keys( $this->stored( self::PREFIX ) ) as $name ) {
+			// Judged again on the row as it is under its lock: a key minted since the listing is not an expired one.
+			try {
+				( new Locked_Option_Change() )->change(
+					$name,
+					static function ( $pending ) {
+						return ! is_array( $pending ) || time() - (int) ( $pending['minted_at'] ?? 0 ) >= self::TTL_SECONDS ? null : $pending;
+					},
+					array(),
+					false
+				);
+			} catch ( \RuntimeException $unpruned ) {
+				// Left for the next prune.
+				unset( $unpruned );
 			}
 		}
 	}
@@ -216,7 +274,13 @@ final class Pending_Operation_Key {
 
 		$stored = array();
 		foreach ( $names as $name ) {
-			$stored[ (string) $name ] = automator_get_option( (string) $name, array(), true );
+			try {
+				$stored[ (string) $name ] = automator_options()->get_option_strictly( (string) $name, array() );
+			} catch ( \RuntimeException $unread ) {
+				// Listed with no value: prune leaves it, a teardown ends it.
+				$stored[ (string) $name ] = null;
+				unset( $unread );
+			}
 		}
 
 		return $stored;

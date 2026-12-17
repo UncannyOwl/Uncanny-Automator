@@ -80,8 +80,8 @@ final class Field_Validation_Service {
 	 * Preserves the `config_validation_failed` (definitions unresolvable) and
 	 * `validation_failed` (field failure) error codes that existing consumers
 	 * (Action_Executor and its tests) depend on. Behaviour-equivalent to the
-	 * legacy Field_Validator::validate path — normalize_field_definitions is a
-	 * no-op on the grouped registry shape.
+	 * legacy Field_Validator::validate path — normalize_field_definitions keeps
+	 * every field of the grouped registry shape, empty groups included.
 	 *
 	 * @param string $code    Item code (action/trigger).
 	 * @param array  $config  Field values to validate.

@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Constant_Contact;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 use Exception;
 
 /**
@@ -13,6 +14,9 @@ use Exception;
  * @property Constant_Contact_Api_Caller $api
  */
 class CONTACT_DELETE extends \Uncanny_Automator\Recipe\App_Action {
+
+	// The write's `/v3` run tells the gate that deletes the `/v2` tokens once `/v3` is proven.
+	use App_V3_Route_Writes;
 
 	/**
 	 * Define and register the action by pushing it into the Automator object.

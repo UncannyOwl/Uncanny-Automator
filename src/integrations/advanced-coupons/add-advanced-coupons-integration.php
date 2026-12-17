@@ -34,20 +34,28 @@ class Add_Advanced_Coupons_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of(
+			array(
+				'plugin' => 'advanced-coupons-for-woocommerce-free/advanced-coupons-for-woocommerce-free.php',
+				'class'  => 'ACFWF',
+			)
+		);
+	}
+
+	/**
 	 * Checks if parent plugin is active or not.
 	 *
 	 * @return bool
 	 */
 	public function plugin_active() {
-
-		$plugin_list = get_option( 'active_plugins' );
-		$plugin      = 'advanced-coupons-for-woocommerce-free/advanced-coupons-for-woocommerce-free.php';
-
-		if ( in_array( $plugin, $plugin_list, true ) && class_exists( 'ACFWF' ) ) {
-			return true;
-		}
-
-		return false;
+		return self::dependency()->is_met();
 	}
 
 }

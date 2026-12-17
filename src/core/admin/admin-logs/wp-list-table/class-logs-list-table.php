@@ -3,6 +3,7 @@
 namespace Uncanny_Automator;
 
 use Uncanny_Automator\App\Infrastructure\Database\Database;
+use Uncanny_Automator\App\Infrastructure\License\Payment_Required_Message;
 use Uncanny_Automator_Pro\Pro_Filters;
 use WP_List_Table;
 
@@ -1057,11 +1058,7 @@ class Logs_List_Table extends WP_List_Table {
 	 */
 	public static function format_all_upgrade_links( $message, $action ) {
 
-		$link = 'https://automatorplugin.com/pricing/?utm_source=uncanny-automator&utm_medium=in-plugin&utm_content=recipe-log&utm_campaign=upgrade-to-pro';
-
-		$upgrade_link = sprintf( '<a target="_blank" href="%1$s" title="%2$s">%2$s</a>', $link, esc_html__( 'Please upgrade for unlimited app credits', 'uncanny-automator' ) );
-
-		return str_replace( '{{automator_upgrade_link}}', $upgrade_link, $message );
+		return Payment_Required_Message::as_html( (string) $message );
 	}
 
 	/**

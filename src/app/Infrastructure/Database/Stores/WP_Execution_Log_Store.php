@@ -318,6 +318,29 @@ final class WP_Execution_Log_Store implements Execution_Log_Store {
 	}
 
 	/**
+	 * {@inheritdoc}
+	 *
+	 * One multi-row INSERT: a run writes an action's sentence meta (eight rows) with one
+	 * round trip and one commit instead of eight.
+	 */
+	public function add_action_metas( int $user_id, int $action_log_id, int $action_id, array $metas ): void {
+
+		if ( empty( $metas ) ) {
+			return;
+		}
+
+		$wpdb   = $this->wpdb;
+		$values = array();
+
+		foreach ( $metas as $meta_key => $meta_value ) {
+			array_push( $values, $user_id, $action_log_id, $action_id, (string) $meta_key, (string) $meta_value );
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- count( $metas ) groups of five placeholders, five values per meta row.
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->prefix}uap_action_log_meta (user_id, automator_action_log_id, automator_action_id, meta_key, meta_value) VALUES " . implode( ', ', array_fill( 0, count( $metas ), '(%d, %d, %d, %s, %s)' ) ), ...$values ) );
+	}
+
+	/**
 	 * @param int    $action_log_id The action log ID.
 	 * @param string $meta_key      The meta key.
 	 *

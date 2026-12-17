@@ -545,7 +545,7 @@ final class Ability_Catalog {
 	 * @return array{slug:string,name:string}
 	 */
 	private function resolve_provider( string $file, string $ability_name ): array {
-		$file = wp_normalize_path( $file );
+		$file = $this->as_plugins_path( wp_normalize_path( $file ) );
 
 		if ( '' !== $file ) {
 			if ( 0 === strpos( $file, wp_normalize_path( ABSPATH . WPINC ) ) || 0 === strpos( $file, wp_normalize_path( ABSPATH . 'wp-admin' ) ) ) {
@@ -588,6 +588,105 @@ final class Ability_Catalog {
 			'slug' => $namespace,
 			'name' => ucwords( str_replace( array( '-', '_' ), ' ', $namespace ) ),
 		);
+	}
+
+	/**
+	 * The callback file as a path under WP_PLUGIN_DIR or WPMU_PLUGIN_DIR, so
+	 * the plugin folder that holds it can be read off; unchanged when no
+	 * plugin holds it.
+	 *
+	 * PHP reports a file's real path, so a plugins directory is matched by
+	 * its real path as well. A plugin folder that is a symlink lies outside
+	 * the plugins directory; WordPress records each one in `$wp_plugin_paths`
+	 * ({@see wp_register_plugin_realpath()}). Of the plugin folder the file
+	 * sits in directly and the symlinks whose target holds it, the most
+	 * specific wins, the direct folder on a tie: a symlink that points at an
+	 * ordinary plugin's folder never takes credit for that plugin's files.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $file Normalized callback file, or empty.
+	 * @return string
+	 */
+	private function as_plugins_path( string $file ): string {
+		if ( '' === $file ) {
+			return $file;
+		}
+
+		$best = array(
+			'path'  => $file,
+			'match' => 0,
+		);
+
+		foreach ( array_merge( $this->direct_plugins_paths( $file ), $this->linked_plugins_paths( $file ) ) as $candidate ) {
+			if ( $candidate['match'] > $best['match'] ) {
+				$best = $candidate;
+			}
+		}
+
+		return $best['path'];
+	}
+
+	/**
+	 * The file's path in each plugins directory it sits in, by the
+	 * directory's own path or its real path, with the length of the plugin
+	 * folder that holds it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $file Normalized callback file.
+	 * @return array<int,array{path:string,match:int}>
+	 */
+	private function direct_plugins_paths( string $file ): array {
+		$candidates = array();
+
+		foreach ( array( WP_PLUGIN_DIR, WPMU_PLUGIN_DIR ) as $plugins_dir ) {
+			$plugins_dir = trailingslashit( wp_normalize_path( $plugins_dir ) );
+			$real_dir    = realpath( $plugins_dir );
+			$forms       = array_unique( array( $plugins_dir, false === $real_dir ? $plugins_dir : trailingslashit( wp_normalize_path( $real_dir ) ) ) );
+
+			foreach ( $forms as $form ) {
+				if ( 0 !== strpos( $file, $form ) ) {
+					continue;
+				}
+
+				$relative     = substr( $file, strlen( $form ) );
+				$candidates[] = array(
+					'path'  => $plugins_dir . $relative,
+					'match' => strlen( $form ) + strlen( (string) strtok( $relative, '/' ) ) + 1,
+				);
+			}
+		}
+
+		return $candidates;
+	}
+
+	/**
+	 * The file's path through each symlinked plugin folder whose target
+	 * holds it, with the length of that target.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $file Normalized callback file.
+	 * @return array<int,array{path:string,match:int}>
+	 */
+	private function linked_plugins_paths( string $file ): array {
+		global $wp_plugin_paths;
+
+		$candidates = array();
+
+		foreach ( is_array( $wp_plugin_paths ) ? $wp_plugin_paths : array() as $dir => $real_dir ) {
+			$real_dir = trailingslashit( wp_normalize_path( (string) $real_dir ) );
+
+			if ( 0 === strpos( $file, $real_dir ) ) {
+				$candidates[] = array(
+					'path'  => trailingslashit( wp_normalize_path( (string) $dir ) ) . substr( $file, strlen( $real_dir ) ),
+					'match' => strlen( $real_dir ),
+				);
+			}
+		}
+
+		return $candidates;
 	}
 
 	/**

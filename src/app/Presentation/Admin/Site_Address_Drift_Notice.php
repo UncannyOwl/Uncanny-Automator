@@ -4,13 +4,17 @@ declare( strict_types=1 );
 namespace Uncanny_Automator\App\Presentation\Admin;
 
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Local_Site_Status;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure_Message;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Site_Registration;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Challenge_Progress;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Backoff;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Need;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Outcomes;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Wire;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Site_Address_Drift;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration_Status;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Site_Credentials_Store;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Value_Objects\Challenge_Blocker;
 use Uncanny_Automator\App\Infrastructure\Connections\Site_Copy_Record;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Action;
@@ -298,17 +302,33 @@ final class Site_Address_Drift_Notice extends Notice {
 		// finished registering. Report that instead of asking again — a second
 		// answer would contradict a decision that is already durable.
 		if ( $this->registration->is_copy_pending() ) {
-			return $this->copy_pending_message( $this->registration->is_challenge_pending() );
+			return $this->copy_pending_message( $this->registration->is_challenge_pending(), $this->last_check() );
 		}
 
 		// The platform is confirming this site — after "This site moved here",
 		// or a recovery. Same reason not to ask: the attempt in flight keeps the
 		// answer it was sent with.
 		if ( $this->registration->is_challenge_pending() ) {
-			return $this->confirming_message( $this->registration->is_move_pending(), $this->registration->is_move_without_secret_pending(), $this->registration->can_cancel_move(), (string) $this->store->registered_site_name() );
+			return $this->confirming_message( $this->registration->is_move_pending(), $this->registration->is_move_without_secret_pending(), $this->registration->can_cancel_move(), (string) $this->store->registered_site_name(), $this->last_check() );
 		}
 
 		return $this->question_message( $this->outcomes->peek_move_failure(), (string) $this->store->registered_site_name(), $this->wire->current_site_name(), $this->store->has() );
+	}
+
+	/**
+	 * What the platform's last check of this site's address got and what to
+	 * do about it, as the registration notice tells it
+	 * ({@see Platform_Failure_Message::last_check()}); '' when no check failed.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string Escaped for output.
+	 */
+	private function last_check(): string {
+
+		$check = $this->registration->last_check();
+
+		return null === $check ? '' : Platform_Failure_Message::last_check( $check );
 	}
 
 	/**
@@ -344,11 +364,26 @@ final class Site_Address_Drift_Notice extends Notice {
 			);
 		}
 
-		$previews[] = $this->copy_pending_message( true );
-		$previews[] = $this->copy_pending_message( false );
-		$previews[] = $this->confirming_message( true, true, true, $from );
-		$previews[] = $this->confirming_message( true, false, true, $from );
-		$previews[] = $this->confirming_message( false, false, false, $from );
+		$check = Platform_Failure_Message::last_check(
+			Registration_Status::of(
+				Registration_Status::UNREACHABLE,
+				array(
+					'challenge_url' => $this->wire->challenge_url(),
+					'reason'        => Challenge_Progress::OUTCOME_HTTP_STATUS,
+					'status'        => 401,
+					'blocked_by'    => Challenge_Blocker::PASSWORD_PROTECTED,
+				)
+			)
+		);
+
+		$previews[] = $this->copy_pending_message( true, '' );
+		$previews[] = $this->copy_pending_message( true, $check );
+		$previews[] = $this->copy_pending_message( false, '' );
+		$previews[] = $this->copy_pending_message( false, $check );
+		$previews[] = $this->confirming_message( true, true, true, $from, '' );
+		$previews[] = $this->confirming_message( true, false, true, $from, '' );
+		$previews[] = $this->confirming_message( true, false, true, $from, $check );
+		$previews[] = $this->confirming_message( false, false, false, $from, '' );
 
 		return $previews;
 	}
@@ -435,17 +470,31 @@ final class Site_Address_Drift_Notice extends Notice {
 	 * The copy decision is made but the copy is not registered yet — either the
 	 * platform is still confirming this site (a C1 handshake in flight) or the
 	 * last attempt failed and will be retried. Connections stay blocked
-	 * throughout, so the one thing the admin can act on is reachability.
+	 * throughout, so the one thing the admin can act on is reachability: what
+	 * the last check of this site's address got and what to do, once one
+	 * failed, as the registration notice tells it.
 	 *
-	 * @param bool $confirming Whether the platform is confirming the copy now.
+	 * @since 8.0.0
+	 * @since 8.3.0 Says what the last check got.
+	 *
+	 * @param bool   $confirming Whether the platform is confirming the copy now.
+	 * @param string $check      What the last check got and what to do, in whole sentences, escaped; '' when no check failed.
 	 *
 	 * @return Notice_Message
 	 */
-	private function copy_pending_message( bool $confirming ): Notice_Message {
+	private function copy_pending_message( bool $confirming, string $check ): Notice_Message {
 
-		$sentence = $confirming
-			? esc_html__( "We're confirming this site as a copy. Your app connections stay paused until that finishes. That usually takes under a minute. Reload this page to check.", 'uncanny-automator' )
-			: esc_html__( "This site is being registered as a copy, but we haven't been able to confirm it yet. Your app connections stay paused and we'll keep retrying. Make sure this site's REST API is reachable from the internet (security plugins, firewalls and password-protected staging sites can block it).", 'uncanny-automator' );
+		if ( $confirming ) {
+			$sentence = '' === $check
+				? esc_html__( "We're confirming this site as a copy. Your app connections stay paused until that finishes. That usually takes under a minute. Reload this page to check.", 'uncanny-automator' )
+				/* translators: %s: what the Automator App Platform's last check got and what to do, in whole sentences */
+				: sprintf( esc_html__( "We're confirming this site as a copy, but the Automator App Platform's last check failed. %s Your app connections stay paused until that finishes, and the Automator App Platform tries again on its own.", 'uncanny-automator' ), $check );
+		} else {
+			$sentence = '' === $check
+				? esc_html__( "This site is being registered as a copy, but we haven't been able to confirm it yet. Your app connections stay paused and we'll keep retrying. Make sure this site's REST API is reachable from the internet (security plugins, firewalls and password-protected staging sites can block it).", 'uncanny-automator' )
+				/* translators: %s: what the Automator App Platform's last check got and what to do, in whole sentences */
+				: sprintf( esc_html__( "This site is being registered as a copy, but we haven't been able to confirm it yet. %s Your app connections stay paused and we'll keep retrying.", 'uncanny-automator' ), $check );
+		}
 
 		return Notice_Message::info( esc_html_x( 'Confirming this site as a copy', 'Admin notice', 'uncanny-automator' ) )
 			->with_state( 'copy-pending' )
@@ -463,12 +512,19 @@ final class Site_Address_Drift_Notice extends Notice {
 	 * @param bool   $without_secret Whether that move is checked without the key.
 	 * @param bool   $can_cancel     Whether the move can still be taken back.
 	 * @param string $from           The address the site was registered at.
+	 * @param string $check          What the last check of this site's address got and what to do,
+	 *                               in whole sentences, escaped; '' when no check failed.
 	 *
 	 * @return Notice_Message
 	 */
-	private function confirming_message( bool $is_move, bool $without_secret, bool $can_cancel, string $from ): Notice_Message {
+	private function confirming_message( bool $is_move, bool $without_secret, bool $can_cancel, string $from, string $check ): Notice_Message {
 
-		if ( $without_secret ) {
+		if ( $is_move && '' !== $check ) {
+			// A move checks its new address first, without the key too: a failed
+			// check there is what holds it, not the old address.
+			/* translators: %s: what the Automator App Platform's last check got and what to do, in whole sentences */
+			$sentence = sprintf( esc_html__( "We're confirming this site at its new address, but the Automator App Platform's last check failed. %s Your app connections stay paused until that finishes, and the Automator App Platform tries again on its own.", 'uncanny-automator' ), $check );
+		} elseif ( $without_secret ) {
 			$sentence = sprintf(
 				/* translators: %s: previous site address */
 				esc_html__( 'Checking that %s no longer serves this site. This takes a few minutes; your app connections stay paused until it finishes. Reload this page to check.', 'uncanny-automator' ),
@@ -476,6 +532,9 @@ final class Site_Address_Drift_Notice extends Notice {
 			);
 		} elseif ( $is_move ) {
 			$sentence = esc_html__( "We're confirming this site at its new address. Your app connections stay paused until that finishes. That usually takes under a minute. Reload this page to check.", 'uncanny-automator' );
+		} elseif ( '' !== $check ) {
+			/* translators: %s: what the Automator App Platform's last check got and what to do, in whole sentences */
+			$sentence = sprintf( esc_html__( "We're confirming this site with the Automator App Platform, but its last check failed. %s Your app connections stay paused until that finishes, and the Automator App Platform tries again on its own.", 'uncanny-automator' ), $check );
 		} else {
 			$sentence = esc_html__( "We're confirming this site with the Automator App Platform. Your app connections stay paused until that finishes. That usually takes under a minute. Reload this page to check.", 'uncanny-automator' );
 		}

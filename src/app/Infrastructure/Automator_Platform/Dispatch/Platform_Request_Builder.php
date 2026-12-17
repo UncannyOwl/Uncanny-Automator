@@ -22,17 +22,47 @@ namespace Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch;
 final class Platform_Request_Builder {
 
 	/**
+	 * Whether an endpoint is on the Laravel platform: `vN/…` with N of 3 or
+	 * more. Such a route serves a path for each action and dedupes a write by
+	 * its `Idempotency-Key` header; `/v2` and an endpoint with no generation
+	 * prefix are the legacy Slim platform, which reads neither. A later
+	 * generation (`v4/…`) is modern without a change here.
+	 *
+	 * The one rule for every caller that asks: the shared caller for the calls
+	 * it builds, and a resend from the logs for the call it replays.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $endpoint An integration's endpoint (`v3/dropbox`) or a call's (`v3/gmail/send-email`).
+	 *
+	 * @return bool
+	 */
+	public static function is_modern_endpoint( string $endpoint ): bool {
+
+		if ( ! preg_match( '#^v(\d+)/#', $endpoint, $matches ) ) {
+			return false;
+		}
+
+		return 3 <= (int) $matches[1];
+	}
+
+	/**
 	 * @param string                    $endpoint    The integration's endpoint, e.g. `v3/dropbox`.
 	 * @param bool                      $is_modern   Whether the endpoint is /v3 or later.
 	 * @param array<string, mixed>      $body        The caller's body, with its `action` field when it names one.
 	 * @param array<string, mixed>|null $action_data The action's log context; what a resend replays.
 	 * @param Platform_Request_Options  $options     What the call asked for.
 	 *
-	 * @return array{endpoint: string, body: array<string, mixed>, action: array<string, mixed>|null, headers?: array<string, mixed>, return_vendor_errors?: true, timeout?: int}
+	 * @return array{endpoint: string, body: array<string, mixed>, action: array<string, mixed>|null, headers?: array<string, mixed>, return_vendor_errors?: true, json_body?: true, timeout?: int}
 	 */
 	public function build( string $endpoint, bool $is_modern, array $body, $action_data, Platform_Request_Options $options ): array {
 
-		if ( $is_modern ) {
+		$route = $options->route();
+
+		if ( $is_modern && null !== $route ) {
+			// The caller named the route: the body's own `action` is one of its fields.
+			$endpoint = $this->path_per_action( $endpoint, array( 'action' => $route ) );
+		} elseif ( $is_modern ) {
 			$endpoint = $this->path_per_action( $endpoint, $body );
 			unset( $body['action'] );
 		}
@@ -51,6 +81,11 @@ final class Platform_Request_Builder {
 		// Only a caller that asked gets a vendor error under `data` back as a response.
 		if ( $options->returns_vendor_errors() ) {
 			$params['return_vendor_errors'] = true;
+		}
+
+		// Only a caller that asked sends its body as JSON ({@see \Uncanny_Automator\App\Infrastructure\Automator_Platform\Request::with_json_body()}).
+		if ( $options->sends_json_body() ) {
+			$params['json_body'] = true;
 		}
 
 		$timeout = $options->timeout();

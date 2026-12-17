@@ -42,6 +42,18 @@ class Notion_App_Helpers extends App_Helpers {
 	////////////////////////////////////////////////////////////
 
 	/**
+	 * The transients Notion's people are kept in: every trip empties them (the
+	 * app's connections changed).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_transients() {
+		return array( self::PERSONS_TRANSIENT_KEY );
+	}
+
+	/**
 	 * Set class properties.
 	 *
 	 * @return void

@@ -14,7 +14,7 @@ use Uncanny_Automator\Automator_Status;
  *
  * The single place the backend materializes the recipe-log wire status
  * object. Holds the canonical code => descriptor table (the frontend
- * fixture's 21 rows + blocked-on-dependency, spec
+ * fixture's 21 rows + blocked-on-dependency + outcome-unknown, spec
  * docs/superpowers/specs/2026-07-02-recipe-log-status-projection-design.md §6)
  * and normalizes the two storage vocabularies that exist today: the
  * kebab-case strings Pro's loop tables persist (from_code) and the legacy
@@ -90,7 +90,7 @@ final class Log_Status_Registry {
 	}
 
 	/**
-	 * Frozen Automator_Status int => wire code map (13 entries).
+	 * Frozen Automator_Status int => wire code map (14 entries).
 	 *
 	 * @return array<int, string>
 	 */
@@ -109,6 +109,7 @@ final class Log_Status_Registry {
 			Automator_Status::IN_PROGRESS_WITH_ERROR => Log_Status_Code::IN_PROGRESS_WITH_ERRORS,
 			Automator_Status::FAILED                 => Log_Status_Code::FAILED,
 			Automator_Status::BLOCKED_ON_DEPENDENCY  => Log_Status_Code::BLOCKED_ON_DEPENDENCY,
+			Automator_Status::OUTCOME_UNKNOWN        => Log_Status_Code::OUTCOME_UNKNOWN,
 		);
 	}
 
@@ -189,6 +190,7 @@ final class Log_Status_Registry {
 			Log_Status_Code::CONDITION_NOT_MET       => self::row( Log_Status_Phase::TERMINAL_FAILURE, Log_Status_Appearance::NORMAL, esc_html_x( 'Not met', 'Recipe log status', 'uncanny-automator' ), 'circle-xmark', Log_Status_Tone::ERROR ),
 			Log_Status_Code::CONDITION_NOT_EVALUATED => self::row( Log_Status_Phase::WAITING, Log_Status_Appearance::MUTED, esc_html_x( 'Not evaluated', 'Recipe log status', 'uncanny-automator' ), 'circle-minus', Log_Status_Tone::MUTED ),
 			Log_Status_Code::BLOCKED_ON_DEPENDENCY   => self::row( Log_Status_Phase::WAITING, Log_Status_Appearance::MUTED, esc_html_x( 'Blocked on dependency', 'Recipe log status', 'uncanny-automator' ), 'circle-dashed', Log_Status_Tone::NEUTRAL ),
+			Log_Status_Code::OUTCOME_UNKNOWN         => self::row( Log_Status_Phase::TERMINAL_FAILURE, Log_Status_Appearance::NORMAL, esc_html_x( 'Outcome unknown', 'Recipe log status', 'uncanny-automator' ), 'circle-question', Log_Status_Tone::WARNING ),
 		);
 
 		return $table;

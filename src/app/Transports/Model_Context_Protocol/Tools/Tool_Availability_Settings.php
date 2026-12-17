@@ -9,6 +9,10 @@ declare(strict_types=1);
 
 namespace Uncanny_Automator\App\Transports\Model_Context_Protocol\Tools;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change_Busy_Exception;
+
 /**
  * Stores which MCP tools a site owner has switched off for OAuth clients.
  *
@@ -77,12 +81,13 @@ final class Tool_Availability_Settings {
 	 * @return bool Whether the requested state is saved.
 	 */
 	public function set_tool_disabled( string $name, bool $disabled ): bool {
-		$current = $this->get_disabled_tools();
-		$next    = $disabled
-			? array_merge( $current, array( $name ) )
-			: array_diff( $current, array( $name ) );
-
-		return $this->set_disabled_tools( $next );
+		return $this->change(
+			static function ( array $current ) use ( $name, $disabled ): array {
+				return $disabled
+					? array_merge( $current, array( $name ) )
+					: array_diff( $current, array( $name ) );
+			}
+		);
 	}
 
 	/**
@@ -92,13 +97,54 @@ final class Tool_Availability_Settings {
 	 * @return bool Whether the requested state is saved.
 	 */
 	public function set_disabled_tools( array $names ): bool {
-		$normalized = self::normalize( $names );
+		return $this->change(
+			static function () use ( $names ): array {
+				return $names;
+			}
+		);
+	}
 
-		if ( get_option( self::OPTION_NAME, array() ) !== $normalized && ! update_option( self::OPTION_NAME, $normalized ) ) {
+	/**
+	 * Save the set the callback returns for what the database holds now, under the option's lock.
+	 *
+	 * Two switches flipped together keep both, and a read the database did not answer saves nothing: it never
+	 * reads as "no tool is off", which would switch every disabled tool back on.
+	 *
+	 * @param callable $next Takes the stored set and returns the one to save.
+	 * @return bool Whether the requested state is saved.
+	 *
+	 * @throws Protected_Setting_Refused When an AI app tries it.
+	 */
+	private function change( callable $next ): bool {
+		Mcp_Settings_Guard::refuse_change( self::OPTION_NAME );
+
+		$decided = false;
+
+		try {
+			$saved = Locked_Option_Change::for_wordpress()->change(
+				self::OPTION_NAME,
+				static function ( $stored ) use ( $next, &$decided ): array {
+					$decided = true;
+
+					return self::normalize( $next( self::normalize( $stored ) ) );
+				},
+				array(),
+				false,
+				false
+			);
+		} catch ( Locked_Option_Change_Busy_Exception $not_saved ) {
+			return false;
+		} catch ( RuntimeException $failure ) {
+			// Once the change was decided, only a listener on the option's own hooks can throw: the write is
+			// saved, and the caller hears of the exception as it did from update_option().
+			if ( $decided ) {
+				throw $failure;
+			}
+
 			return false;
 		}
 
-		$this->disabled = $normalized;
+		$this->disabled = $saved;
 
 		return true;
 	}

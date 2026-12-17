@@ -13,8 +13,10 @@ namespace Uncanny_Automator\Recipe;
 
 use Exception;
 use Uncanny_Automator\App\Infrastructure\Async_Jobs\Idempotency_Key_Minter;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\Write_Idempotency_Key;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Local_Site_Status;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure_Message;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Warning;
 use Uncanny_Automator\App\Infrastructure\Database\Database;
 use Uncanny_Automator\App\Infrastructure\File_Serve\Allowed_Path_Policy;
 use Uncanny_Automator\App\Recipe_Runner\Background\Background_Job_Failure;
@@ -66,6 +68,54 @@ abstract class App_Action extends Action {
 	 * @var array<string, mixed>
 	 */
 	private $remembered = array();
+
+	/**
+	 * Steps the platform did not do in this run although it did the call: the
+	 * run completes with a notice listing them ({@see self::with_platform_warnings()}).
+	 *
+	 * @var array<int, Platform_Warning>
+	 */
+	private $platform_warnings = array();
+
+	/**
+	 * Whether this run's notice came from the platform's warnings, so the next
+	 * run on this shared instance starts without it.
+	 *
+	 * @var bool
+	 */
+	private $notice_from_warnings = false;
+
+	/**
+	 * How this execution reaches its writes, for their idempotency keys: the run,
+	 * a site-job retry or a background job's completion ({@see Write_Idempotency_Key}).
+	 *
+	 * @var string
+	 */
+	private $write_phase = Write_Idempotency_Key::PHASE_RUN;
+
+	/**
+	 * How many of its own calls this execution has asked a write key for.
+	 *
+	 * @var int
+	 */
+	private $write_sequence = 0;
+
+	/**
+	 * The id of the run outside a recipe this execution is ({@see self::run_outside_recipe()}); null in a recipe.
+	 *
+	 * @var string|null
+	 */
+	private $outside_recipe_run = null;
+
+	/**
+	 * The platform connection this execution's work ran with ({@see self::executing_connection_id()}): the connection
+	 * the background job being finished ran with, or the one the run's first own write was sent with. Null until one
+	 * is known; once known it is kept for the execution, so a later write sent with another connection (the default
+	 * switched meanwhile) never replaces it.
+	 *
+	 * @var string|null
+	 */
+	private $executing_connection_id = null;
 
 	/**
 	 * Override the parent method to set all dependencies from the dependencies object.
@@ -134,20 +184,148 @@ abstract class App_Action extends Action {
 	 */
 	public function do_action( $user_id, $action_data, $recipe_id, $args ) {
 
-		// A run starts clean: instances are shared across the runs of one request, so nothing remembered or
-		// accepted for a previous run may ride into this run's job.
-		$this->remembered      = array();
-		$this->accepted_job_id = null;
+		$this->start_run();
+
+		$this->owning_the_caller(
+			function () use ( $user_id, $action_data, $recipe_id, $args ) {
+				parent::do_action( $user_id, $action_data, $recipe_id, $args );
+			}
+		);
+	}
+
+	/**
+	 * Run this action once outside a recipe: one run nothing but its caller
+	 * started (one click of the Agent's "run this action", through
+	 * {@see \Uncanny_Automator\App\Application\Sub_Tooling\Action_Executor},
+	 * which runs process_action() itself and completes no row). The run is set
+	 * up as a recipe's is ({@see self::do_action()}): it starts clean and owns
+	 * the shared caller while it runs, so its writes are asked for their keys.
+	 * They are named by `$run_id` ({@see Write_Idempotency_Key::for_write_outside_recipe()}),
+	 * so every integration whose writes name keys in a recipe is protected
+	 * outside one too. With no row to wait on a job, nothing it writes goes to
+	 * the background, and a lookup is logged against nothing
+	 * ({@see self::runs_outside_recipe()}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string   $run_id  The run's id: another for every run, the same for a retry inside it.
+	 * @param callable $process Runs process_action() and returns what it returned.
+	 *
+	 * @return mixed What `$process` returns.
+	 *
+	 * @throws \InvalidArgumentException When the run has no id.
+	 */
+	public function run_outside_recipe( string $run_id, callable $process ) {
+
+		if ( '' === trim( $run_id ) ) {
+			throw new \InvalidArgumentException( 'A run outside a recipe is named by its id.' );
+		}
+
+		$this->start_run();
+		$this->outside_recipe_run = $run_id;
+
+		try {
+			return $this->owning_the_caller( $process );
+		} finally {
+			$this->outside_recipe_run = null;
+			$this->forget_the_runs_v3_write();
+		}
+	}
+
+	/**
+	 * Whether this execution is a run outside a recipe ({@see self::run_outside_recipe()}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	public function runs_outside_recipe(): bool {
+
+		return null !== $this->outside_recipe_run;
+	}
+
+	/**
+	 * A run starts clean: instances are shared across the runs of one request, so nothing remembered or accepted
+	 * for a previous run may ride into this run's job, and its writes are counted from 0.
+	 *
+	 * @return void
+	 */
+	private function start_run(): void {
+
+		$this->remembered              = array();
+		$this->accepted_job_id         = null;
+		$this->executing_connection_id = null;
+		$this->start_without_warnings();
+		$this->start_writes( Write_Idempotency_Key::PHASE_RUN );
+	}
+
+	/**
+	 * The caller sent this action's own write with `$connection_id`: the first one names the connection the
+	 * execution's work runs with, for a run that is not finishing a background job. Later writes change nothing.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $connection_id The platform connection the write carried; '' when it carried none.
+	 *
+	 * @return void
+	 */
+	public function note_write_connection( string $connection_id ): void {
+
+		if ( null === $this->executing_connection_id ) {
+			$this->executing_connection_id = $connection_id;
+		}
+	}
+
+	/**
+	 * The platform connection this execution's work ran with: for a background job's completion, the connection the
+	 * platform ran the job with; for a run, the connection its first own write was sent with. '' when neither is
+	 * known (a `/v2` write, or a job recorded with none). What the work changes on the site that belongs to an account
+	 * (a Google app's list of files the step made) is filed under this connection's account, never under whichever
+	 * connection is the default by the time the answer is read.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function executing_connection_id(): string {
+
+		return (string) $this->executing_connection_id;
+	}
+
+	/**
+	 * Run `$run` with this action bound as the owner of the shared caller, and put the previous owner back after.
+	 *
+	 * @param callable $run What runs while this action owns the caller.
+	 *
+	 * @return mixed What `$run` returns.
+	 */
+	private function owning_the_caller( callable $run ) {
 
 		$can_bind = null !== $this->api && method_exists( $this->api, 'set_owner_action' );
 		$previous = $can_bind ? $this->api->set_owner_action( $this ) : null;
 
 		try {
-			parent::do_action( $user_id, $action_data, $recipe_id, $args );
+			return $run();
 		} finally {
 			if ( $can_bind ) {
 				$this->api->set_owner_action( $previous );
 			}
+		}
+	}
+
+	/**
+	 * A run outside a recipe settles nothing, so the `/v3` write an app moving
+	 * to `/v3` kept for this action ({@see \Uncanny_Automator\App_Integrations\App_V3_Route_Caller::last_v3_write()})
+	 * is taken here: a recipe run on this instance later in the request never
+	 * reads it as its own, and the app's local-token gate is told nothing of
+	 * it, as before the run owned the caller.
+	 *
+	 * @return void
+	 */
+	private function forget_the_runs_v3_write(): void {
+
+		if ( $this->api instanceof \Uncanny_Automator\App_Integrations\App_V3_Route_Caller ) {
+			$this->api->last_v3_write( $this, true );
 		}
 	}
 
@@ -220,7 +398,8 @@ abstract class App_Action extends Action {
 
 	/**
 	 * The idempotency key the caller attaches to this action's write, or null when the write must stay synchronous:
-	 * the action is not capable, the run is a loop entity, or the policy (setting, platform capability) refuses.
+	 * the action is not capable, the run is a loop entity or outside a recipe, or the policy (setting, platform
+	 * capability) refuses.
 	 * Loop-scoped actions (action_data['loop'] set) always return null and run synchronously.
 	 * One dispatching write per run: after the platform has accepted a job, later writes in the same run return null
 	 * too, and so does every write inside process_job(), which is finishing that job.
@@ -228,7 +407,8 @@ abstract class App_Action extends Action {
 	 * @return string|null
 	 */
 	public function background_dispatch_key(): ?string {
-		if ( ! $this->is_background_capable() || isset( $this->action_data['loop'] ) ) {
+		// A run outside a recipe has no row to wait on a job: its writes stay synchronous.
+		if ( ! $this->is_background_capable() || isset( $this->action_data['loop'] ) || $this->runs_outside_recipe() ) {
 			return null;
 		}
 		// One dispatching write per run: once the platform has accepted a job, deferred() has marked the row
@@ -245,14 +425,58 @@ abstract class App_Action extends Action {
 	}
 
 	/**
-	 * The platform integration whose capabilities decide this action's dispatch: the one the caller's endpoint
+	 * The `Idempotency-Key` of this execution's next own call, asked by the caller for each one
+	 * ({@see Write_Idempotency_Key}): the run, the step, the attempt and which call it is. Every app action names
+	 * one; the caller attaches it only to the action's own call to a `/v3` (or later) route, so a `/v2` call goes out
+	 * without one.
+	 * Null as well when the action data does not name the run, step and attempt. A run outside a recipe names its
+	 * writes by its own id instead ({@see self::run_outside_recipe()}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string|null
+	 */
+	public function next_write_key(): ?string {
+
+		$sequence = $this->write_sequence++;
+
+		if ( null !== $this->outside_recipe_run ) {
+			return Write_Idempotency_Key::for_write_outside_recipe( $this->outside_recipe_run, $sequence );
+		}
+
+		return Write_Idempotency_Key::for_write( $this->get_action_data(), $this->write_phase, $sequence );
+	}
+
+	/**
+	 * Start counting an execution's writes from 0.
+	 *
+	 * @param string $phase How the execution reaches its writes, a Write_Idempotency_Key::PHASE_* constant.
+	 *
+	 * @return void
+	 */
+	private function start_writes( string $phase ): void {
+
+		$this->write_phase    = $phase;
+		$this->write_sequence = 0;
+	}
+
+	/**
+	 * The platform integration whose capabilities decide this action's dispatch: the platform slug the
+	 * integration declares (`google_drive` beside `v3/google-drive`), else the one the caller's endpoint
 	 * names (`v2/facebook` is `facebook`, which is Instagram's), or the integration code without a caller.
 	 *
 	 * @since 8.0.0
+	 * @since 8.3.0 A declared platform slug wins.
 	 *
 	 * @return string
 	 */
 	private function capability_slug(): string {
+		$declared = is_object( $this->helpers ) && method_exists( $this->helpers, 'get_declared_platform_slug' ) ? (string) $this->helpers->get_declared_platform_slug() : '';
+
+		if ( '' !== $declared ) {
+			return $declared;
+		}
+
 		$endpoint = is_object( $this->api ) && method_exists( $this->api, 'get_api_endpoint' ) ? basename( (string) $this->api->get_api_endpoint() ) : '';
 
 		return '' !== $endpoint ? $endpoint : (string) $this->get_integration();
@@ -350,7 +574,13 @@ abstract class App_Action extends Action {
 	 * so nothing retry_job() writes goes out as another background job, and owns the shared caller for the duration,
 	 * as complete_job() does.
 	 *
+	 * The retry starts with no warnings. A retry that settles the write carries the steps its calls did not do
+	 * although they did the call ({@see self::note_platform_warnings()}) in its outcome, which the job row stores and
+	 * complete_job() reads, so the step completes with the same notice a run's does. A retry that waits again carries
+	 * none: the attempt that settles reports its own.
+	 *
 	 * @since 8.0.0
+	 * @since 8.3.0 The outcome carries the warnings the retry's calls noted.
 	 *
 	 * @param array<string, mixed> $action_data The action data, with recipe_log_id, action_log_id and background_job_id.
 	 * @param array<string, mixed> $parsed      The parsed field values recorded at dispatch.
@@ -364,20 +594,25 @@ abstract class App_Action extends Action {
 		$this->maybe_parsed    = $parsed;
 		$this->remembered      = $remembered;
 		$this->accepted_job_id = (string) ( $action_data['background_job_id'] ?? '' );
-
-		$can_bind = null !== $this->api && method_exists( $this->api, 'set_owner_action' );
-		$previous = $can_bind ? $this->api->set_owner_action( $this ) : null;
+		// A site retry sends the write again: its own first write names the connection, as a run's does.
+		$this->executing_connection_id = null;
+		$this->start_without_warnings();
+		$this->start_writes( Write_Idempotency_Key::PHASE_SITE_JOB );
 
 		try {
-			return array(
-				'result'     => $this->retry_job( $parsed, $remembered ),
-				'remembered' => $this->remembered,
+			return $this->owning_the_caller(
+				function () use ( $parsed, $remembered ) {
+					$result = $this->retry_job( $parsed, $remembered );
+
+					return array(
+						'result'     => null === $result ? null : $result->with_warnings( $this->platform_warnings ),
+						'remembered' => $this->remembered,
+					);
+				}
 			);
 		} finally {
-			$this->accepted_job_id = null;
-			if ( $can_bind ) {
-				$this->api->set_owner_action( $previous );
-			}
+			$this->accepted_job_id   = null;
+			$this->platform_warnings = array();
 		}
 	}
 
@@ -436,7 +671,7 @@ abstract class App_Action extends Action {
 	 */
 	protected function settle_result( $result ) {
 		if ( null === $this->accepted_job_id ) {
-			return $result;
+			return $this->with_platform_warnings( $result );
 		}
 
 		$this->add_error(
@@ -470,6 +705,9 @@ abstract class App_Action extends Action {
 
 		$this->errors            = array();
 		$this->structured_errors = array();
+		$this->start_without_warnings();
+		$this->start_writes( Write_Idempotency_Key::PHASE_JOB );
+		$this->note_platform_warnings( Platform_Warning::list_from( $result['warnings'] ?? null ) );
 
 		$this->user_id      = $user_id;
 		$this->action_data  = $action_data;
@@ -479,6 +717,8 @@ abstract class App_Action extends Action {
 		$this->remembered   = $remembered;
 		// The job being finished is this run's one accepted job: nothing process_job() writes may dispatch another.
 		$this->accepted_job_id = (string) $action_data['background_job_id'];
+		// The work ran with the job's connection, whichever is the default now; no write process_job() makes changes it.
+		$this->executing_connection_id = (string) ( $action_data['background_connection_id'] ?? '' );
 
 		$this->action_data['maybe_parsed'] = $parsed;
 
@@ -504,11 +744,75 @@ abstract class App_Action extends Action {
 				$this->add_log_error( $e->getMessage() );
 			}
 
-			$this->complete_from_result( $outcome );
+			$this->complete_from_result( $this->with_platform_warnings( $outcome ) );
 		} finally {
 			if ( $can_bind ) {
 				$this->api->set_owner_action( $previous );
 			}
+		}
+	}
+
+	/**
+	 * The platform did the call, but not every step of it: noted by the shared
+	 * caller for this run's calls, and by complete_job() for a background job.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<int, Platform_Warning> $warnings The steps that did not happen.
+	 *
+	 * @return void
+	 */
+	public function note_platform_warnings( array $warnings ): void {
+
+		foreach ( $warnings as $warning ) {
+			if ( $warning instanceof Platform_Warning ) {
+				$this->platform_warnings[] = $warning;
+			}
+		}
+	}
+
+	/**
+	 * A run that succeeded with steps the platform did not do completes with a
+	 * notice: each step is listed in it, and the tokens the action filled stay.
+	 * Any other result is left as it is.
+	 *
+	 * @param mixed $result What process_action() or process_job() returned.
+	 *
+	 * @return mixed True and no warnings: true. True with warnings: null with the notice set.
+	 */
+	private function with_platform_warnings( $result ) {
+
+		$warnings                = $this->platform_warnings;
+		$this->platform_warnings = array();
+
+		if ( true !== $result || array() === $warnings ) {
+			return $result;
+		}
+
+		foreach ( $warnings as $warning ) {
+			$message = Platform_Failure_Message::for_warning( $warning );
+			$this->add_error( new Action_Error( $message->error_code(), $message->text() ) );
+		}
+
+		$this->set_complete_with_notice( true );
+		$this->notice_from_warnings = true;
+
+		return null;
+	}
+
+	/**
+	 * A run starts with no warnings, and without a notice a previous run's
+	 * warnings set on this shared instance.
+	 *
+	 * @return void
+	 */
+	private function start_without_warnings(): void {
+
+		$this->platform_warnings = array();
+
+		if ( $this->notice_from_warnings ) {
+			$this->set_complete_with_notice( false );
+			$this->notice_from_warnings = false;
 		}
 	}
 
@@ -674,6 +978,14 @@ abstract class App_Action extends Action {
 			throw new Exception( esc_html__( 'Upload pre-flight: signed-URL signer unavailable.', 'uncanny-automator' ) );
 		}
 
+		// A run outside a recipe (the Agent's) has no run or action number: both come from its own id.
+		$minter = new Idempotency_Key_Minter();
+		if ( 0 === $recipe_log_id && 0 === $action_id && null !== $this->outside_recipe_run ) {
+			$ids           = $minter->outside_recipe_upload_ids( $this->outside_recipe_run );
+			$recipe_log_id = $ids['run'];
+			$action_id     = $ids['act'];
+		}
+
 		$signed_url = $signer->mint( $source, $recipe_log_id, $action_id, self::UPLOAD_SOURCE_TTL_SECONDS );
 
 		// 3. P2 + P3: size + MIME inspection.
@@ -713,8 +1025,7 @@ abstract class App_Action extends Action {
 		$vendor_body = is_array( $request['vendor_body'] ?? null ) ? $request['vendor_body'] : array();
 
 		// 5. P6: mint Idempotency-Key (bare header name).
-		$minter          = new Idempotency_Key_Minter();
-		$idempotency_key = $minter->mint_for_upload( $recipe_log_id, $action_id );
+		$idempotency_key = $this->upload_idempotency_key( $minter, $recipe_log_id, $action_id );
 
 		// 6. P7: mint X-Automator-Source-Token.
 		$exp          = time() + self::UPLOAD_SOURCE_TTL_SECONDS;
@@ -746,8 +1057,8 @@ abstract class App_Action extends Action {
 		);
 
 		$headers = array(
-			'Idempotency-Key'           => $idempotency_key,
-			'X-Automator-Source-Token'  => $source_token,
+			'Idempotency-Key'          => $idempotency_key,
+			'X-Automator-Source-Token' => $source_token,
 		);
 
 		// 8. Persist canonical bytes. JCS-sort the body's keys recursively
@@ -784,6 +1095,37 @@ abstract class App_Action extends Action {
 			'body'    => $body,
 			'headers' => $headers,
 		);
+	}
+
+	/**
+	 * The `Idempotency-Key` of this execution's upload: one per logical write.
+	 *
+	 * A recipe step is named by its run and action. A loop item shares both
+	 * with its siblings, so the loop item is named too; a run outside a recipe
+	 * is named by its own id. Each is the same on a retry of the same write.
+	 *
+	 * @param Idempotency_Key_Minter $minter        The minter.
+	 * @param int                    $recipe_log_id The run (derived outside a recipe).
+	 * @param int                    $action_id     The action (derived outside a recipe).
+	 *
+	 * @return string
+	 */
+	private function upload_idempotency_key( Idempotency_Key_Minter $minter, int $recipe_log_id, int $action_id ): string {
+
+		if ( null !== $this->outside_recipe_run ) {
+			return $minter->mint_for_outside_recipe_upload( $this->outside_recipe_run );
+		}
+
+		$action_data = is_array( $this->action_data ) ? $this->action_data : array();
+		$args        = is_array( $this->args ) ? $this->args : array();
+		$loop        = $action_data['loop'] ?? ( $args['loop'] ?? null );
+		$item        = is_array( $loop ) && is_array( $loop['loop_item'] ?? null ) ? $loop['loop_item'] : null;
+
+		if ( null === $item || ! is_scalar( $item['filter_id'] ?? null ) || '' === trim( (string) $item['filter_id'] ) || ! is_numeric( $item['id'] ?? null ) || ! is_numeric( $loop['entity_id'] ?? null ) || ! is_numeric( $loop['user_id'] ?? null ) ) {
+			return $minter->mint_for_upload( $recipe_log_id, $action_id );
+		}
+
+		return $minter->mint_for_loop_upload( $recipe_log_id, $action_id, (int) $item['id'], trim( (string) $item['filter_id'] ), (int) $loop['user_id'], (int) $loop['entity_id'] );
 	}
 
 	/**

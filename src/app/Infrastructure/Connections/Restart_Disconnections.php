@@ -3,6 +3,9 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Connections;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+
 /**
  * What a local site's restart disconnected, and which apps still need
  * connecting again (L247).
@@ -59,7 +62,7 @@ final class Restart_Disconnections {
 	 */
 	public function record(): void {
 
-		$apps = $this->recorded();
+		$apps = array();
 
 		foreach ( $this->registry->list_by_status( Connection::STATUS_ACTIVE ) as $connection ) {
 
@@ -71,10 +74,24 @@ final class Restart_Disconnections {
 			$apps[] = $connection->integration();
 		}
 
-		$apps = array_values( array_unique( $apps ) );
+		if ( array() === $apps ) {
+			return;
+		}
 
-		if ( array() !== $apps ) {
-			automator_update_option( self::OPTION, $apps, false );
+		// Added to the list the database holds now, so a restart's apps never replace another's, and a read that
+		// did not answer never writes. A failure leaves the apps off the notice only: connection sync still reads
+		// which connections are gone.
+		try {
+			( new Locked_Option_Change() )->change(
+				self::OPTION,
+				static function ( $stored ) use ( $apps ) {
+					return array_values( array_unique( array_merge( self::apps( $stored ), $apps ) ) );
+				},
+				array(),
+				false
+			);
+		} catch ( RuntimeException $unrecorded ) {
+			automator_log( 'The apps a restart disconnected were not recorded: ' . $unrecorded->getMessage(), 'Restart_Disconnections', false );
 		}
 	}
 
@@ -87,34 +104,39 @@ final class Restart_Disconnections {
 	 */
 	public function awaiting(): array {
 
-		$recorded = $this->recorded();
+		// Filtered from the list the database holds under the lock, against the connections as they are inside it: apps
+		// a restart recorded and expired meanwhile stay.
+		try {
+			$awaiting = ( new Locked_Option_Change() )->change(
+				self::OPTION,
+				function ( $stored ) {
+					$connected = array();
+					foreach ( $this->registry->list_by_status( Connection::STATUS_ACTIVE ) as $connection ) {
+						$connected[ $connection->integration() ] = true;
+					}
 
-		if ( array() === $recorded ) {
+					$recorded = self::apps( $stored );
+					$kept     = array_values( array_filter( $recorded, static fn ( string $app ): bool => ! isset( $connected[ $app ] ) ) );
+
+					return $kept === $recorded ? $stored : $kept;
+				},
+				array(),
+				false
+			);
+		} catch ( RuntimeException $unread ) {
+			// Nothing is known of what was recorded: nothing is shown, and nothing is written.
 			return array();
 		}
 
-		$connected = array();
-		foreach ( $this->registry->list_by_status( Connection::STATUS_ACTIVE ) as $connection ) {
-			$connected[ $connection->integration() ] = true;
-		}
-
-		$awaiting = array_values( array_filter( $recorded, static fn ( string $app ): bool => ! isset( $connected[ $app ] ) ) );
-
-		if ( array() === $awaiting ) {
-			automator_delete_option( self::OPTION );
-		} elseif ( $awaiting !== $recorded ) {
-			automator_update_option( self::OPTION, $awaiting, false );
-		}
-
-		return $awaiting;
+		return self::apps( $awaiting );
 	}
 
 	/**
+	 * @param mixed $stored The stored value.
+	 *
 	 * @return array<int, string>
 	 */
-	private function recorded(): array {
-
-		$stored = automator_get_option( self::OPTION, array() );
+	private static function apps( $stored ): array {
 
 		return is_array( $stored ) ? array_values( array_filter( array_map( 'strval', $stored ) ) ) : array();
 	}

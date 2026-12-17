@@ -12,7 +12,7 @@ namespace Uncanny_Automator\App\Infrastructure\Api_Log;
  * Encoded blobs are prefixed with `gz1:` so {@see decode()} can detect
  * the format and fall back to {@see automator_safe_unserialize()} for legacy
  * rows that predate this layer. Both writers (v2 `Api_Server`, v3
- * `Api_Log_Entry`, webhook `trait-webhooks`) and all readers (resend,
+ * `Api_Log_Entry`, webhook `Webhook_Action`) and all readers (resend,
  * replay, list-table debug views) route through this class so the
  * encoding choice is changed in exactly one place.
  *
@@ -101,19 +101,66 @@ final class Api_Log_Compressor {
 			return automator_safe_unserialize( $blob );
 		}
 
-		$encoded = substr( $blob, strlen( self::PREFIX ) );
-
-		$bytes = base64_decode( $encoded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- inverse of encode()
-		if ( false === $bytes ) {
-			return array();
-		}
-
-		$json = @gzuncompress( $bytes ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- corrupt blob → empty result, not a warning storm
-		if ( false === $json ) {
+		$json = self::json( $blob );
+		if ( null === $json ) {
 			return array();
 		}
 
 		$decoded = json_decode( $json, true );
 		return is_array( $decoded ) ? $decoded : array();
+	}
+
+	/**
+	 * Decode a `gz1:` blob with every JSON object kept as an object, so
+	 * encoding the result again gives the JSON that was stored: an object
+	 * whose names are `0`..`n-1` stays an object, `{}` stays `{}`. A
+	 * request first sent as JSON is replayed from this
+	 * ({@see \Uncanny_Automator\Resend_Action_Service}); {@see decode()}
+	 * reads objects as arrays, which re-encode as lists.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $blob Column value as read from the row.
+	 *
+	 * @return \stdClass|null The stored object; null for a legacy or
+	 *                        corrupt row, or one that holds no object.
+	 */
+	public static function decode_with_objects( $blob ): ?\stdClass {
+
+		if ( ! is_string( $blob ) || 0 !== strpos( $blob, self::PREFIX ) ) {
+			return null;
+		}
+
+		$json = self::json( $blob );
+		if ( null === $json ) {
+			return null;
+		}
+
+		$decoded = json_decode( $json, false );
+		return $decoded instanceof \stdClass ? $decoded : null;
+	}
+
+	/**
+	 * The JSON a `gz1:` blob holds.
+	 *
+	 * @param string $blob A `gz1:` blob.
+	 *
+	 * @return string|null Null when the blob is corrupt.
+	 */
+	private static function json( string $blob ): ?string {
+
+		$encoded = substr( $blob, strlen( self::PREFIX ) );
+
+		$bytes = base64_decode( $encoded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- inverse of encode()
+		if ( false === $bytes ) {
+			return null;
+		}
+
+		$json = @gzuncompress( $bytes ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- corrupt blob → empty result, not a warning storm
+		if ( false === $json ) {
+			return null;
+		}
+
+		return $json;
 	}
 }

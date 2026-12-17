@@ -143,15 +143,36 @@ class Gototraining_Api_Caller extends Api_Caller {
 			throw new Exception( esc_html_x( 'GoTo Training credentials have expired. Please reconnect your account.', 'GoToTraining', 'uncanny-automator' ) );
 		}
 
+		// Another request may have refreshed since these credentials were read: its pair is the one to use.
+		try {
+			$rotated = $this->credentials_rotated_since( $credentials, array( 'organizer_key', 'email' ) );
+		} catch ( \RuntimeException $unusable ) {
+			unset( $unusable );
+			throw new Exception( esc_html_x( 'The GoTo credentials could not be read or changed while they were refreshed. Please try again.', 'GoTo', 'uncanny-automator' ) );
+		}
+		if ( null !== $rotated ) {
+			return $rotated;
+		}
+
 		$token_data = $this->refresh_access_token( $credentials['refresh_token'] );
 
-		// Merge new token data with existing credentials (preserves organizer_key, user info).
-		$updated_credentials = array_merge( $credentials, $token_data );
+		// Merge the new token data onto what is stored now (preserves organizer_key, user info), written only while
+		// that is still what was read.
+		$helpers = $this->helpers;
+		try {
+			$stored = $this->store_refreshed_credentials(
+				$credentials,
+				array( 'organizer_key', 'email' ),
+				static function ( array $stored ) use ( $helpers, $token_data ) {
+					return $helpers->prepare_credentials_for_storage( array_merge( $stored, $token_data ) );
+				}
+			);
+		} catch ( \RuntimeException $unsaved ) {
+			unset( $unsaved );
+			throw new Exception( esc_html_x( 'The refreshed credentials could not be saved. Please try again.', 'GoToTraining', 'uncanny-automator' ) );
+		}
 
-		// Store updated credentials.
-		$this->helpers->store_credentials( $updated_credentials );
-
-		return $this->helpers->get_credentials();
+		return $stored;
 	}
 
 	/**

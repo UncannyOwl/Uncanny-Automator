@@ -2,6 +2,9 @@
 
 namespace Uncanny_Automator\Integrations\Slack;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+use Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
+
 /**
  * Class SLACK_SENDMESSAGE
  *
@@ -11,6 +14,11 @@ namespace Uncanny_Automator\Integrations\Slack;
  * @property Slack_Api_Caller $api
  */
 class SLACK_SENDMESSAGE extends \Uncanny_Automator\Recipe\App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup Action
@@ -78,6 +86,11 @@ class SLACK_SENDMESSAGE extends \Uncanny_Automator\Recipe\App_Action {
 		}
 
 		$response = $this->api->chat_post_message( $message, $action_data );
+
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		if ( $this->deferred( $response ) ) {
+			return true;
+		}
 
 		if ( isset( $response['data']['error'] ) ) {
 			throw new \Exception( esc_html( $response['data']['error'] ), 400 );

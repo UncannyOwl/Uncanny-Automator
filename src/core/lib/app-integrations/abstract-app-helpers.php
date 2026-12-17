@@ -51,6 +51,13 @@ abstract class App_Helpers extends Abstract_Helpers {
 	protected $api_endpoint;
 
 	/**
+	 * The app's slug on the Automator App Platform, when the config declares one.
+	 *
+	 * @var string
+	 */
+	protected $platform_slug = '';
+
+	/**
 	 * Credentials option name.
 	 *
 	 * @var string
@@ -93,6 +100,7 @@ abstract class App_Helpers extends Abstract_Helpers {
 		$this->set_integration( $config['integration'] ?? '' );
 		$this->set_name( $config['name'] ?? '' );
 		$this->set_api_endpoint( $config['api_endpoint'] ?? '' );
+		$this->set_platform_slug( $config['platform_slug'] ?? '' );
 		$this->set_settings_id( $config['settings_id'] ?? '' );
 
 		// Normalize settings ID for option names (convert dashes to underscores).
@@ -215,6 +223,115 @@ abstract class App_Helpers extends Abstract_Helpers {
 	 */
 	public function get_api_endpoint() {
 		return $this->api_endpoint;
+	}
+
+	/**
+	 * Set the app's slug on the Automator App Platform.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $platform_slug The platform slug, for example `google_docs`. Empty to use the route prefix.
+	 *
+	 * @return void
+	 */
+	public function set_platform_slug( $platform_slug ) {
+		$this->platform_slug = strtolower( (string) $platform_slug );
+	}
+
+	/**
+	 * Whether a platform delivery came on the connection the app's trigger intent goes on
+	 * ({@see App_Trigger_Intent::delivered_on_connection()}). An app without a trigger intent has no connection its
+	 * triggers watch, so no delivery is its triggers'.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $connection_id The connection id the delivery came on.
+	 *
+	 * @return bool
+	 */
+	public function delivered_on_trigger_connection( $connection_id ) {
+		$intent = $this->new_trigger_intent();
+
+		return null !== $intent && $intent->delivered_on_connection( $connection_id );
+	}
+
+	/**
+	 * The app's trigger intent, for an app whose triggers the platform delivers; null for any other app.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return App_Trigger_Intent|null
+	 */
+	protected function new_trigger_intent() {
+		return null;
+	}
+
+	/**
+	 * The app's slug on the Automator App Platform: the `{slug}` of
+	 * `/app/v1/oauth/{slug}/start` and the `integration` of its connections in
+	 * `GET /app/v1/connections`.
+	 *
+	 * An app whose platform slug differs from its route prefix declares it as
+	 * `platform_slug` in its config (`google_docs` beside `v3/google-docs`).
+	 * Otherwise the slug is the route prefix without its version (`v3/dropbox`
+	 * is `dropbox`).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function get_platform_slug() {
+
+		if ( '' !== $this->get_declared_platform_slug() ) {
+			return $this->get_declared_platform_slug();
+		}
+
+		return strtolower( (string) preg_replace( '#^v\d+/#', '', (string) $this->get_api_endpoint() ) );
+	}
+
+	/**
+	 * The transients the app keeps its pickers' remote options in (accounts,
+	 * lists, tags, fields), each as passed to `set_transient()`. The app's
+	 * integration files them with the app's picker caches when it loads, so
+	 * every trip empties them: the app's connections changed, one of its
+	 * events was delivered, or a call was refused for its account. Options
+	 * kept through `save_app_option()` file themselves and are not listed.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_transients() {
+		return array();
+	}
+
+	/**
+	 * The Automator options the app keeps its pickers' remote options in
+	 * outside `save_app_option()`, each as passed to `automator_update_option()`.
+	 * Filed and emptied like {@see get_picker_cache_transients()}. Only options
+	 * that hold nothing but remote options belong here: every trip deletes them.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_options() {
+		return array();
+	}
+
+	/**
+	 * The platform slug the app's config declares as `platform_slug`, or an
+	 * empty string when it declares none. Code that already has its own way
+	 * to find the slug (the action's capability lookup) uses this, so only a
+	 * declared slug changes what it finds.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function get_declared_platform_slug() {
+
+		return $this->platform_slug;
 	}
 
 	/**
@@ -586,7 +703,7 @@ abstract class App_Helpers extends Abstract_Helpers {
 		$transient_key = $this->get_account_info_transient_key();
 
 		$cached = get_transient( $transient_key );
-		if ( false !== $cached ) {
+		if ( false !== $cached && $this->is_account_info_current() ) {
 			return $cached;
 		}
 
@@ -611,7 +728,8 @@ abstract class App_Helpers extends Abstract_Helpers {
 				: array();
 
 			if ( ! empty( $envelope ) ) {
-				set_transient( $transient_key, $envelope, 7 * DAY_IN_SECONDS );
+				$sent = method_exists( $this->api, 'last_sent_connection_id' ) ? (string) $this->api->last_sent_connection_id() : '';
+				$this->remember_account_info( $envelope, $sent, 7 * DAY_IN_SECONDS );
 				return $envelope;
 			}
 		} catch ( \Exception $e ) {
@@ -662,6 +780,83 @@ abstract class App_Helpers extends Abstract_Helpers {
 	}
 
 	/**
+	 * The transient that keeps which connection the cached account info was read through, beside it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function get_account_info_connection_key() {
+
+		return $this->get_account_info_transient_key() . '_connection';
+	}
+
+	/**
+	 * Cache the account info read through the connection `$connection_id`, and which connection that was. A read
+	 * that can't say which connection it went through keeps no connection: it is read as before.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array  $info          The account info.
+	 * @param string $connection_id The connection the read went through, '' when unknown.
+	 * @param int    $ttl           Seconds to keep it.
+	 *
+	 * @return void
+	 */
+	protected function remember_account_info( $info, string $connection_id, int $ttl ) {
+
+		set_transient( $this->get_account_info_transient_key(), $info, $ttl );
+
+		if ( '' === $connection_id ) {
+			delete_transient( $this->get_account_info_connection_key() );
+			return;
+		}
+
+		set_transient( $this->get_account_info_connection_key(), $connection_id, $ttl );
+	}
+
+	/**
+	 * The connection the cached account info was read through, '' when the site doesn't know it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function account_info_connection_id(): string {
+
+		$connection_id = get_transient( $this->get_account_info_connection_key() );
+
+		return is_string( $connection_id ) ? $connection_id : '';
+	}
+
+	/**
+	 * Whether the cached account info is the account of the connection the app's calls go with now: once another
+	 * connection is the default (a sign-in as another account after a revoke, a chosen default), the info read
+	 * through the earlier one is another account's and is read again. Info cached without its connection is read
+	 * as it is.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	private function is_account_info_current(): bool {
+
+		$read_through = get_transient( $this->get_account_info_connection_key() );
+
+		if ( ! is_string( $read_through ) ) {
+			return true;
+		}
+
+		try {
+			$credentials = $this->get_credentials();
+		} catch ( \Exception $e ) {
+			return false;
+		}
+
+		return is_array( $credentials ) && (string) ( $credentials['connection_id'] ?? '' ) === $read_through;
+	}
+
+	/**
 	 * Clear the cached account-info envelope.
 	 *
 	 * Call on disconnect, reconnect, or any flow that invalidates the
@@ -673,6 +868,7 @@ abstract class App_Helpers extends Abstract_Helpers {
 	 */
 	public function clear_account_info_cache() {
 		delete_transient( $this->get_account_info_transient_key() );
+		delete_transient( $this->get_account_info_connection_key() );
 	}
 
 	/**

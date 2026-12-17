@@ -2,8 +2,15 @@
 declare(strict_types=1);
 namespace Uncanny_Automator\App\Infrastructure\Database;
 
+use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Account_Adoption_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Account_Adoption_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Picker_Cache_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Picker_Cache_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Vendor_Field_Label_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Vendor_Field_Label_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Action_Error_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Log_List_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Page_Builder_Content_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Action_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Mcp_Database_Boundary_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Api_Log_Store;
@@ -20,6 +27,7 @@ use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Recipe_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Recipe_Trigger_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Platform_Inbox_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Run_Snapshot_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Trigger_Intent_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\User_Selector_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Block_Modifier_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Action_Error_Store;
@@ -38,7 +46,9 @@ use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Recipe_Legacy_Meta_S
 use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Recipe_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Recipe_Trigger_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Platform_Inbox_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Page_Builder_Content_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Run_Snapshot_Store;
+use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Trigger_Intent_Store;
 use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_User_Selector_Store;
 use Uncanny_Automator\App\Recipe_Builder\Trigger\Registry\Trigger_Registry;
 use Uncanny_Automator\App\Recipe_Builder\Trigger\Registry\WP_Trigger_Registry;
@@ -52,6 +62,41 @@ use Uncanny_Automator\App\Recipe_Builder\Trigger\Registry\WP_Trigger_Registry;
  * @since 7.0.0
  */
 final class Database {
+
+	/** @var Account_Adoption_Store|null */
+	private static $account_adoption_store = null;
+
+	/** Durable account-adoption intents. @since 8.3.0 */
+	public static function get_account_adoption_store(): Account_Adoption_Store {
+		if ( null === self::$account_adoption_store ) {
+			global $wpdb;
+			self::$account_adoption_store = new WP_Account_Adoption_Store( $wpdb );
+		}
+		return self::$account_adoption_store;
+	}
+
+	/** @var Picker_Cache_Store|null */
+	private static $picker_cache_store = null;
+
+	/** Which caches hold each app's picker options, and each app's latest purge. @since 8.3.0 */
+	public static function get_picker_cache_store(): Picker_Cache_Store {
+		if ( null === self::$picker_cache_store ) {
+			global $wpdb;
+			self::$picker_cache_store = new WP_Picker_Cache_Store( $wpdb );
+		}
+		return self::$picker_cache_store;
+	}
+
+	/** @var Vendor_Field_Label_Store|null */
+	private static $vendor_field_label_store = null;
+
+	/** The readable names of each app's fields, per connection and field list. @since 8.3.0 */
+	public static function get_vendor_field_label_store(): Vendor_Field_Label_Store {
+		if ( null === self::$vendor_field_label_store ) {
+			self::$vendor_field_label_store = new WP_Vendor_Field_Label_Store();
+		}
+		return self::$vendor_field_label_store;
+	}
 
 	/** @var Hosted_Read_Credential_Option_Store|null */
 	private static $hosted_read_credential_option_store = null;
@@ -84,6 +129,9 @@ final class Database {
 
 	/** @var WP_Run_Snapshot_Store|null */
 	private static $run_snapshot_store = null;
+
+	/** @var Page_Builder_Content_Store|null */
+	private static $page_builder_content_store = null;
 
 	/** @var WP_Platform_Inbox_Store|null */
 	private static $platform_inbox_store = null;
@@ -146,6 +194,17 @@ final class Database {
 	public static function get_mcp_database_boundary_store(): Mcp_Database_Boundary_Store {
 		global $wpdb;
 		return new WP_Mcp_Database_Boundary_Store( $wpdb );
+	}
+
+	/**
+	 * Fresh trigger-intent journal store for the current site's database.
+	 *
+	 * @since 8.3.0
+	 * @return Trigger_Intent_Store
+	 */
+	public static function get_trigger_intent_store(): Trigger_Intent_Store {
+		global $wpdb;
+		return new WP_Trigger_Intent_Store( $wpdb );
 	}
 
 	/**
@@ -255,6 +314,20 @@ final class Database {
 			self::$log_list_store = new WP_Log_List_Store( $wpdb, self::get_action_error_store() );
 		}
 		return self::$log_list_store;
+	}
+
+	/**
+	 * Whether the site holds Page Builder content.
+	 *
+	 * @since 8.3.0
+	 * @return Page_Builder_Content_Store
+	 */
+	public static function get_page_builder_content_store(): Page_Builder_Content_Store {
+		if ( null === self::$page_builder_content_store ) {
+			global $wpdb;
+			self::$page_builder_content_store = new WP_Page_Builder_Content_Store( $wpdb );
+		}
+		return self::$page_builder_content_store;
 	}
 
 	/**

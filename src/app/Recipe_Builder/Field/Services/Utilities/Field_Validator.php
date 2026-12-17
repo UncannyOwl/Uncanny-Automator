@@ -116,16 +116,11 @@ class Field_Validator {
 		// perform_comprehensive_validation expects: array( array( $field, $field, ... ) ).
 		$configuration_fields = $this->normalize_field_definitions( $field_definitions );
 
-		// Nothing the author declared means nothing to validate against, and the
-		// caller's keys were never checked against a schema before. "Definitions
-		// are non-empty" stopped being that question once the registry began
-		// appending the universal custom-label field to every item — without
-		// this, a fieldless action went from unvalidated to strictly validated
-		// and started rejecting its own caller's config.
-		if ( ! $this->declares_author_fields( $configuration_fields ) ) {
-			return true;
-		}
-
+		// An item that declares no fields of its own validates like every other
+		// item: its empty config passes (the empty-config check asks
+		// declares_author_fields()), and a key it does not declare is refused.
+		// Field values share the item's post meta, so an unchecked key such as
+		// `code` would overwrite the item's own identity.
 		return $this->perform_comprehensive_validation( $configuration_fields, $config, $component_code, $component_type, $partial );
 	}
 
@@ -199,44 +194,95 @@ class Field_Validator {
 	}
 
 	/**
-	 * Normalize flat field definitions into grouped structure.
+	 * Normalize field definitions into the grouped structure the walkers expect.
 	 *
 	 * Field definitions may come as:
-	 * - Already grouped: array( array( $field1, $field2, ... ), array( ... ) )
+	 * - Grouped: array( array( $field1, $field2, ... ), ... ), or groups keyed by
+	 *   their code, which is how Field_Registry_Service returns an item's fields:
+	 *   array( 'META' => array( $field1, ... ), CUSTOM_LABEL => array( $label ) ).
 	 * - Flat list: array( $field1, $field2, ... )
 	 * - Keyed by option_code: array( 'CODE' => $field, ... )
 	 *
-	 * Returns the grouped structure that perform_comprehensive_validation expects.
+	 * A field has properties of its own (an option_code, a label, an input type);
+	 * a group holds fields, and an empty group is still a group. A group's key
+	 * names the group and never becomes a field's option_code: an action with no
+	 * fields arrives as an empty group keyed by its meta, and that declares
+	 * nothing. Validation reads no meaning into groups, so every field comes back
+	 * in one group, and an entry without an option_code is left out.
 	 *
 	 * @since 7.2.0
+	 * @since 8.3.0 Reads empty groups and groups keyed by their code as groups.
 	 *
 	 * @param array $definitions Raw field definitions.
 	 * @return array Grouped field definitions.
 	 */
 	private function normalize_field_definitions( array $definitions ): array {
 
-		// Check if already in grouped format (array of arrays of fields).
-		$first = reset( $definitions );
-		if ( is_array( $first ) && isset( $first[0] ) && is_array( $first[0] ) && isset( $first[0]['option_code'] ) ) {
-			return $definitions;
-		}
-
-		// Flat list or keyed by option_code — wrap in single group.
 		$fields = array();
-		foreach ( $definitions as $key => $field ) {
-			if ( ! is_array( $field ) ) {
+
+		foreach ( $definitions as $key => $entry ) {
+			if ( ! is_array( $entry ) ) {
 				continue;
 			}
-			// Keyed by option_code without option_code in the definition — inject it.
-			if ( is_string( $key ) && ! isset( $field['option_code'] ) ) {
-				$field['option_code'] = $key;
+
+			if ( $this->is_field_group( $entry ) ) {
+				foreach ( $entry as $field ) {
+					if ( $this->is_field( $field ) ) {
+						$fields[] = $field;
+					}
+				}
+				continue;
 			}
-			if ( isset( $field['option_code'] ) ) {
-				$fields[] = $field;
+
+			// Keyed by option_code without option_code in the definition — inject it.
+			if ( is_string( $key ) && ! isset( $entry['option_code'] ) ) {
+				$entry['option_code'] = $key;
+			}
+
+			if ( $this->is_field( $entry ) ) {
+				$fields[] = $entry;
 			}
 		}
 
 		return array( $fields );
+	}
+
+	/**
+	 * Whether an entry of the field definitions is a group of fields.
+	 *
+	 * A field has properties of its own: an option_code, or a named value such
+	 * as its label or input type. A group holds fields, so it has neither; an
+	 * empty array is an empty group.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $entry An entry of the field definitions.
+	 * @return bool
+	 */
+	private function is_field_group( array $entry ): bool {
+		if ( isset( $entry['option_code'] ) ) {
+			return false;
+		}
+
+		foreach ( $entry as $key => $value ) {
+			if ( is_string( $key ) && ! is_array( $value ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether a value is a field definition: an array with a string option_code.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $value A value from the field definitions.
+	 * @return bool
+	 */
+	private function is_field( $value ): bool {
+		return is_array( $value ) && isset( $value['option_code'] ) && is_string( $value['option_code'] );
 	}
 
 	/**
@@ -322,6 +368,10 @@ class Field_Validator {
 		$unknown_fields = array_filter(
 			$unknown_fields,
 			function ( $field ) use ( $valid_field_codes, $companion_suffixes ) {
+				// PHP turns a numeric key into an int; it is never a companion.
+				if ( ! is_string( $field ) ) {
+					return true;
+				}
 				foreach ( $companion_suffixes as $suffix ) {
 					if ( Str::ends_with( $field, $suffix ) ) {
 						$base_field = substr( $field, 0, -strlen( $suffix ) );
@@ -515,10 +565,15 @@ class Field_Validator {
 			}
 		}
 
-		// URL validation.
+		// URL validation: a full URL, so a path such as /thank-you/ is refused with what to enter instead.
 		if ( 'url' === $input_type ) {
 			if ( ! empty( $value ) && ! filter_var( $value, FILTER_VALIDATE_URL ) ) {
-				$errors[] = sprintf( '"%s" must be a valid URL', $field_label );
+				// Only the label is escaped: escaping the sentence would turn its quotes into &quot; in the REST message.
+				$errors[] = sprintf(
+					/* translators: %s Field label. */
+					_x( '"%s" must be a full URL that starts with https://, such as https://example.com/page/', 'Field validator error', 'uncanny-automator' ), // phpcs:ignore Uncanny_Automator.Strings.AutoContextTranslation.MissingContext -- Plain text sent as JSON; only the label is escaped.
+					esc_html( $field_label )
+				);
 			}
 		}
 
@@ -533,7 +588,7 @@ class Field_Validator {
 		if ( in_array( $input_type, array( 'text', 'textarea' ), true ) ) {
 			if ( ! empty( $value ) ) {
 				$max_length = 'text' === $input_type ? 255 : 8000; // Reasonable defaults.
-				if ( is_string( $value ) && strlen( $value ) > $max_length ) {
+				if ( is_string( $value ) && mb_strlen( $value, 'UTF-8' ) > $max_length ) {
 					$errors[] = sprintf( '"%s" must not exceed %d characters', $field_label, $max_length );
 				}
 			}
@@ -883,9 +938,10 @@ class Field_Validator {
 	/**
 	 * Whether the component declares any field of its author's own.
 	 *
-	 * Everything except {@see Custom_Item_Name_Field::FIELD_CODE}, which
+	 * Any field except {@see Custom_Item_Name_Field::FIELD_CODE}, which
 	 * {@see Field_Registry_Service} appends to every item and block modifier so
-	 * the builder can render a label for it.
+	 * the builder can render a label for it. An entry without an option_code is
+	 * not a field.
 	 *
 	 * @param array $configuration_fields Grouped field definitions.
 	 * @return bool True when at least one declared field is not the custom label.
@@ -893,10 +949,7 @@ class Field_Validator {
 	private function declares_author_fields( array $configuration_fields ): bool {
 		foreach ( $configuration_fields as $field_group ) {
 			foreach ( (array) $field_group as $field ) {
-				if ( ! is_array( $field ) ) {
-					continue;
-				}
-				if ( Custom_Item_Name_Field::FIELD_CODE !== ( $field['option_code'] ?? '' ) ) {
+				if ( $this->is_field( $field ) && Custom_Item_Name_Field::FIELD_CODE !== $field['option_code'] ) {
 					return true;
 				}
 			}
@@ -949,12 +1002,11 @@ class Field_Validator {
 			}
 		}
 
-		$result = array_unique( $field_codes );
+		// Whitelist special fields that are not in schema but allowed. The registry already declares the
+		// custom label on every item, so each code is listed once.
+		$field_codes[] = Custom_Item_Name_Field::FIELD_CODE;
+		$field_codes[] = 'added_by_llm';
 
-		// Whitelist special fields that are not in schema but allowed.
-		$result[] = Custom_Item_Name_Field::FIELD_CODE;
-		$result[] = 'added_by_llm';
-
-		return $result;
+		return array_values( array_unique( $field_codes ) );
 	}
 }

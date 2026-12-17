@@ -127,7 +127,10 @@ final class Completion_Poll {
 	 *  - 401 VERIFICATION_ERROR / 404 → the completion proof failed, or the
 	 *          attempt is unknown, expired or bound elsewhere. Can never become
 	 *          a 200 — abandon the attempt on the ten-minute window
-	 *          ({@see abandon_attempt()}).
+	 *          ({@see abandon_attempt()}). A 404 after an earlier completion
+	 *          for the same attempt also owes a recovery register
+	 *          ({@see Reverification_Ledger::mark_recovery_owed()}): that
+	 *          completion may have landed and its secret was never received.
 	 *  - 410 → the secret this attempt set out to replace changed, or a row
 	 *          appeared this attempt did not create. Can never become a 200,
 	 *          but a fresh register now turns into a recovery — retire the
@@ -181,7 +184,11 @@ final class Completion_Poll {
 		// From here the platform may complete the attempt whatever we read
 		// back; a move must not be cancelled until an answer says it did not
 		// ({@see \Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Site_Registration::can_cancel_move()}).
-		$this->challenge->mark_completion_sent();
+		$sent_before = false;
+		if ( ! $this->challenge->mark_completion_sent( $attempt['attempt_id'], $sent_before ) ) {
+			// Nothing would show the completion may have gone out: it is not sent, and the next tick tries again.
+			return false;
+		}
 
 		$response = (array) $this->http->post(
 			$this->wire->complete_url(),
@@ -206,7 +213,7 @@ final class Completion_Poll {
 			// idempotent, so the next tick redeems the same winner).
 			$secret = isset( $payload['signing_secret'] ) ? (string) $payload['signing_secret'] : '';
 			if ( '' === $secret ) {
-				$this->challenge->record_poll();
+				$this->challenge->record_poll( $attempt['attempt_id'] );
 				return false;
 			}
 
@@ -215,12 +222,12 @@ final class Completion_Poll {
 			// whose ten-minute window must outlive a successful recovery
 			// ({@see \Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Site_Registration::reverify()}).
 			// The registration settles, so the refusal ladder starts again.
-			$this->backoff->forget_refusals();
 
-			// Persist FIRST, then read it back. The attempt is the ONLY thing
-			// that lets us re-poll /complete, so it must survive until the secret
-			// is durably stored — clearing it before a failed write would strand
-			// the site with no secret and no way to retry.
+			// Persist FIRST, before anything else, and then read it back: the platform cleared its previous
+			// secret when it issued this one, so every signature the site makes from here is checked against it
+			// alone. The attempt is the ONLY thing that lets us repeat /complete (same answer, same secret, while
+			// the attempt lives), so it must survive until the secret is durably stored. This holds for an answer
+			// to an attempt that has since been replaced too: the secret is the platform's, whichever attempt won.
 			$this->recorder->persist_registration( $payload, $this->wire->callback_url() );
 
 			if ( $secret !== (string) $this->store->signing_secret() ) {
@@ -228,27 +235,29 @@ final class Completion_Poll {
 				// re-redeem the (idempotent) winner within the completion window.
 				// Compared against the redeemed secret, not emptiness: a copy still
 				// holds the secret it inherited until this write lands.
-				$this->challenge->record_poll();
+				$this->challenge->record_poll( $attempt['attempt_id'] );
 				return false;
 			}
 
-			$this->challenge->clear_attempt();
+			$this->backoff->forget_refusals();
+			// Only the attempt this completion was sent for: a newer attempt that replaced it stays.
+			$this->challenge->end_attempt( $attempt['attempt_id'] );
 			return true;
 		}
 
 		if ( 410 === $status ) {
-			$this->retire_superseded_attempt();
+			$this->retire_superseded_attempt( $attempt['attempt_id'] );
 			return false;
 		}
 
 		$type = $answer->type();
 		if ( ( 400 === $status && 'VALIDATION_ERROR' === $type ) || ( 409 === $status && 'SITE_IS_LOCAL' === $type ) ) {
 			if ( $answer->is_unresolved_host() && ! $this->challenge->is_move() ) {
-				$this->retry_unresolved_host( $answer, $status );
+				$this->retry_unresolved_host( $answer, $status, $attempt['attempt_id'] );
 				return false;
 			}
 
-			$this->refuse_host( $answer, $status, $type );
+			$this->refuse_host( $answer, $status, $type, $attempt['attempt_id'] );
 			return false;
 		}
 
@@ -256,12 +265,31 @@ final class Completion_Poll {
 		// move without the secret, the old address is still a live site
 		// (SITE_STILL_LIVE) or never answered clearly (OLD_ADDRESS_UNDETERMINED).
 		if ( 409 === $status ) {
-			$this->refuse_completion( $answer, $type );
+			$this->refuse_completion( $answer, $type, $attempt['attempt_id'] );
 			return false;
 		}
 
 		if ( 404 === $status || ( 401 === $status && 'VERIFICATION_ERROR' === $answer->type() ) ) {
-			$this->abandon_attempt( (string) $status, $status );
+			// A 404 after an earlier completion for this attempt: that one may have landed with its answer lost, and
+			// the platform cannot hand the secret out again. The site may hold none for a row that has one, so a
+			// recovery register (a new attempt id) is owed. Owed whether or not this attempt is still on file: the
+			// earlier completion landed, or it did not, whichever attempt now stands. A 404 with none sent before
+			// only ends the attempt.
+			// Saved and read back BEFORE the attempt ends: the attempt is the only other trace of the debt. When the
+			// write does not stick the attempt stays, and the next poll finds out again.
+			if ( 404 === $status && $sent_before && ! $this->ledger->mark_recovery_owed() ) {
+				$this->challenge->record_poll( $attempt['attempt_id'] );
+				return false;
+			}
+
+			// 404: the platform no longer knows the attempt, which expired on its side: told like an attempt that
+			// aged out here.
+			if ( 404 === $status ) {
+				$this->abandon_unproven( $attempt['attempt_id'], '404', 404 );
+				return false;
+			}
+
+			$this->abandon_attempt( $attempt['attempt_id'], (string) $status, $status );
 			return false;
 		}
 
@@ -270,13 +298,14 @@ final class Completion_Poll {
 		// instead of polling until it expires.
 		$progress = $answer->challenge_progress();
 		if ( null !== $progress && $progress->is_over() ) {
-			$this->abandon_attempt( '' !== $progress->last_outcome() ? $progress->last_outcome() : 'expired', $progress->last_http_status(), $progress );
+			$this->abandon_attempt( $attempt['attempt_id'], '' !== $progress->last_outcome() ? $progress->last_outcome() : 'expired', $progress->last_http_status(), $progress );
 			return false;
 		}
 
-		// A 4xx (425 not yet proven, 429, the license middleware's 401) says the
-		// platform did not complete the attempt. A 5xx or no answer does not.
-		$this->challenge->record_poll( $answer->retry_after(), 400 <= $status && $status < 500, $progress );
+		// 425 (not yet proven), 429, the license middleware's 401, a 5xx or no answer: the request that got it
+		// wrote nothing, or nobody knows, and none of them says anything about another request: a completion
+		// of this attempt can still land. The attempt stays, with its completion flag, and is repeated.
+		$this->challenge->record_poll( $attempt['attempt_id'], $answer->retry_after(), $progress );
 
 		return false;
 	}
@@ -298,10 +327,13 @@ final class Completion_Poll {
 	 *
 	 * @return void
 	 */
-	private function refuse_host( Register_Answer $answer, int $status, string $type ): void {
+	private function refuse_host( Register_Answer $answer, int $status, string $type, string $attempt_id ): void {
+
+		if ( null === $this->challenge->end_attempt( $attempt_id ) ) {
+			return;
+		}
 
 		$this->outcomes->record_host_refusal( $status, $type, $answer->description(), $answer->reason() );
-		$this->challenge->clear_attempt();
 
 		Dispatcher::action( 'automator_platform_site_register_host_refused', $answer->to_array() );
 		automator_log( 'The Automator platform refused this site\'s address when it confirmed it (' . $status . ' ' . $type . '): ' . $answer->description() . ' Registration waits until the site\'s address changes.', 'Platform_Site_Registration', true );
@@ -324,9 +356,12 @@ final class Completion_Poll {
 	 *
 	 * @return void
 	 */
-	private function retry_unresolved_host( Register_Answer $answer, int $status ): void {
+	private function retry_unresolved_host( Register_Answer $answer, int $status, string $attempt_id ): void {
 
-		$this->challenge->clear_attempt();
+		if ( null === $this->challenge->end_attempt( $attempt_id ) ) {
+			return;
+		}
+
 		$this->backoff->stamp_refusal_backoff( $answer->retry_after() );
 		$this->outcomes->record_unresolved_host( $answer, $this->wire->challenge_url() );
 
@@ -348,9 +383,12 @@ final class Completion_Poll {
 	 *
 	 * @return void
 	 */
-	private function refuse_completion( Register_Answer $answer, string $type ): void {
+	private function refuse_completion( Register_Answer $answer, string $type, string $attempt_id ): void {
 
-		$this->drop_attempt( $this->outcomes->move_refusal( $type ), $answer->message() );
+		if ( null === $this->drop_attempt( $attempt_id, $this->outcomes->move_refusal( $type ), $answer->message() ) ) {
+			return;
+		}
+
 		$this->backoff->stamp_refusal_backoff( $answer->retry_after() );
 		$this->outcomes->record_failure( Registration_Status::REFUSED, $answer, 409 );
 
@@ -369,13 +407,46 @@ final class Completion_Poll {
 	 *
 	 * @since 8.0.0
 	 *
+	 * @return bool Whether an expired attempt is still on file: its recovery debt could not be saved, or a
+	 *              completion was sent for it meanwhile. The tick must not register over it; the next tick tries again.
+	 */
+	public function abandon_if_expired(): bool {
+
+		$expired = $this->challenge->expired_attempt_id();
+		if ( null === $expired ) {
+			return false;
+		}
+
+		$this->abandon_unproven( $expired, 'expired', 0, true );
+
+		return null !== $this->challenge->expired_attempt_id();
+	}
+
+	/**
+	 * Give up on an attempt that expired, here or on the platform's side (a
+	 * completion answered 404), without proving. What the platform last said
+	 * its check of this site's address got is why the attempt never proved:
+	 * the admin is told that, with who blocked it, and `$reason` only when no
+	 * check of this site's address failed.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $attempt_id            The attempt the answer, or the expiry, is about.
+	 * @param string $reason                'expired', or the completion status ('404').
+	 * @param int    $status                The completion status; 0 when none.
+	 * @param bool   $owes_recovery_if_sent Whether a completion already sent for the attempt owes a recovery register.
+	 *
 	 * @return void
 	 */
-	public function abandon_if_expired(): void {
+	private function abandon_unproven( string $attempt_id, string $reason, int $status, bool $owes_recovery_if_sent = false ): void {
 
-		if ( $this->challenge->attempt_expired() ) {
-			$this->abandon_attempt( 'expired' );
+		$last_check = $this->challenge->last_progress();
+		if ( null !== $last_check && $last_check->has_failed_check() ) {
+			$this->abandon_attempt( $attempt_id, $last_check->last_outcome(), $last_check->last_http_status(), $last_check, $owes_recovery_if_sent );
+			return;
 		}
+
+		$this->abandon_attempt( $attempt_id, $reason, $status, null, $owes_recovery_if_sent );
 	}
 
 	/**
@@ -400,26 +471,50 @@ final class Completion_Poll {
 	 * of its check of this site's address ({@see Registration_Door::after_unproven()}),
 	 * and a change is logged with the two addresses the next register gives.
 	 *
+	 * @param string                  $attempt_id The attempt the answer, or the expiry, is about.
 	 * @param string                  $reason   'expired'; the completion status ('401' / '404');
 	 *                                          or what the challenge's last try came to, when the
 	 *                                          platform said no try is coming
-	 *                                          ({@see Challenge_Progress::is_over()}).
+	 *                                          ({@see Challenge_Progress::is_over()}) or the attempt
+	 *                                          expired, here or on the platform's side, after a
+	 *                                          failed check of this site's address
+	 *                                          ({@see abandon_unproven()}).
 	 * @param int                     $status   The completion status, or the last try's HTTP
 	 *                                          status; 0 when none.
-	 * @param Challenge_Progress|null $progress The answer that said no try is coming; null
-	 *                                          reads what the last poll kept on the attempt.
+	 * @param Challenge_Progress|null $progress The check `$reason` is read from (the answer that
+	 *                                          said no try is coming, or the last failed check of
+	 *                                          an attempt that aged out), whose blocker and
+	 *                                          redirect target are recorded with it; null when
+	 *                                          the reason is not a check's, and the last poll's
+	 *                                          progress is read for the door alone.
+	 * @param bool                    $owes_recovery_if_sent Whether a completion already sent for the attempt owes a recovery register.
 	 *
 	 * @return void
 	 */
-	private function abandon_attempt( string $reason, int $status = 0, ?Challenge_Progress $progress = null ): void {
+	private function abandon_attempt( string $attempt_id, string $reason, int $status = 0, ?Challenge_Progress $progress = null, bool $owes_recovery_if_sent = false ): void {
 
 		// Read before the attempt that kept it is dropped.
 		$last_check = $progress ?? $this->challenge->last_progress();
-		$tried_at   = $this->wire->challenge_url();
+		$tried_at   = '' !== $this->challenge->challenge_url() ? $this->challenge->challenge_url() : $this->wire->challenge_url();
+		$blocker    = null !== $progress ? $progress->last_blocked_by() : null;
+		$target     = null !== $progress ? $progress->last_redirect_to() : null;
 
-		$this->drop_attempt( 'unconfirmed' );
+		// A completion was sent and the attempt aged out without an answer: it may have landed, its answer lost, and
+		// the platform's own window closes at about the same time. The debt is saved and read back BEFORE the attempt
+		// ends; when it does not stick the attempt stays, and the next tick tries again. An attempt with no completion
+		// sent is ended only while that is still so: a poll that stamps one first keeps it for the next tick.
+		$sent = $owes_recovery_if_sent && $this->challenge->completion_sent_for( $attempt_id );
+		if ( $sent && ! $this->ledger->mark_recovery_owed() ) {
+			return;
+		}
+
+		// An attempt that is no longer on file (replaced, or ended by another answer) is not backed off.
+		if ( null === $this->drop_attempt( $attempt_id, 'unconfirmed', '', $owes_recovery_if_sent && ! $sent ) ) {
+			return;
+		}
 		$this->schedule->sync();
 		$this->backoff->stamp_refusal_backoff();
+		$this->outcomes->note_unproven( $this->challenge->now() );
 		$this->outcomes->record_failure(
 			Registration_Status::UNREACHABLE,
 			new Register_Answer(),
@@ -427,6 +522,8 @@ final class Completion_Poll {
 			array(
 				'challenge_url' => $tried_at,
 				'reason'        => $reason,
+				'blocked_by'    => null !== $blocker ? $blocker->code() : '',
+				'redirect_to'   => null !== $target ? $target->url() : '',
 			)
 		);
 
@@ -476,9 +573,11 @@ final class Completion_Poll {
 	 *
 	 * @return void
 	 */
-	private function retire_superseded_attempt(): void {
+	private function retire_superseded_attempt( string $attempt_id ): void {
 
-		$this->drop_attempt( 'superseded' );
+		if ( null === $this->drop_attempt( $attempt_id, 'superseded' ) ) {
+			return;
+		}
 
 		if ( $this->ledger->is_attempt_superseded() ) {
 			$this->backoff->hold_refusal_backoff();
@@ -497,17 +596,26 @@ final class Completion_Poll {
 	 *
 	 * @since 8.0.0
 	 *
+	 * Ends only the attempt the answer is about; one that replaced it is left as it is.
+	 *
+	 * @param string $attempt_id   The attempt the answer is about.
 	 * @param string $move_failure The reason, should the attempt be a move.
 	 * @param string $description  The platform's description of it, if any.
+	 * @param bool   $unless_sent  Keep the attempt when a completion was sent for it.
 	 *
-	 * @return void
+	 * @return array<string, mixed>|null The record that was ended. Null: that attempt was not on file, and nothing else about the answer applies.
 	 */
-	private function drop_attempt( string $move_failure, string $description = '' ): void {
+	private function drop_attempt( string $attempt_id, string $move_failure, string $description = '', bool $unless_sent = false ): ?array {
 
-		if ( $this->challenge->is_move() ) {
+		$ended = $this->challenge->end_attempt( $attempt_id, $unless_sent );
+		if ( null === $ended ) {
+			return null;
+		}
+
+		if ( true === ( $ended['move'] ?? false ) ) {
 			$this->outcomes->fail_move( $move_failure, $description );
 		}
 
-		$this->challenge->clear_attempt();
+		return $ended;
 	}
 }

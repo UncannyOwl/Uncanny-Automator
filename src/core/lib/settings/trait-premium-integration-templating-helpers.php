@@ -54,6 +54,109 @@ trait Premium_Integration_Templating_Helpers {
 	}
 
 	/**
+	 * Output a settings table whose rows are split into collapsible groups, as the app settings list draws them
+	 * (`layout="groups"`): each group's heading, an optional sentence that holds for all its rows, whether it starts
+	 * open, its optional tone, and the ids of its rows.
+	 *
+	 * `$columns` is `[ { key, header } ]`; `$data` is the list's rows, `[ { id, description?, columns: { key: {
+	 * options: [ { type, data } ] } } } ]`, a row's `description` being the sentence about that row alone; `$groups`
+	 * is `[ { id, heading, description?, open, tone?, rows: [ row id ] } ]`; `tone` is `attention` for a group whose
+	 * rows need attention, drawn (with its rows' notes) as such, and left out for a plain group. Cell types: `text`,
+	 * `icon`, `button`, `chip` (`label`, `color`, `tooltip?`) and `recipes` (`recipes: [ { id, title, url, use } ]`,
+	 * `total`, `more_url?`).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $columns The columns to display.
+	 * @param array $data    The rows.
+	 * @param array $groups  The groups, each with the ids of the rows it holds.
+	 *
+	 * @return void - Outputs HTML directly
+	 */
+	public function output_grouped_settings_table( array $columns, array $data, array $groups ) {
+		?>
+		<div class="uap-settings-table">
+			<uap-app-integration-settings-list
+				columns='<?php echo esc_attr( wp_json_encode( $columns ) ); ?>'
+				data='<?php echo esc_attr( wp_json_encode( $data ) ); ?>'
+				layout="groups"
+				groups='<?php echo esc_attr( wp_json_encode( $groups ) ); ?>'
+				show-headings="yes"
+			>
+			</uap-app-integration-settings-list>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Output a setting as one row: its control (a switch) and nothing else.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param callable $control Prints the control.
+	 *
+	 * @return void
+	 */
+	public function output_setting_row( callable $control ) {
+		?>
+		<div class="uap-settings-setting">
+			<div class="uap-settings-setting__control">
+				<?php call_user_func( $control ); ?>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Output the header of an item list: its title with how many items it holds, a sentence about it, and its
+	 * buttons (a picker, a refresh).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $args {
+	 *     The header.
+	 *
+	 *     @type string        $title       The list's title.
+	 *     @type int|null      $count       How many items it holds; none shown when null.
+	 *     @type string        $description A sentence about the list; may hold the tags a settings paragraph takes.
+	 *     @type callable|null $buttons     Prints the list's buttons.
+	 * }
+	 *
+	 * @return void
+	 */
+	public function output_cohort_header( array $args ) {
+		$args = wp_parse_args(
+			$args,
+			array(
+				'title'       => '',
+				'count'       => null,
+				'description' => '',
+				'buttons'     => null,
+			)
+		);
+		?>
+		<div class="uap-settings-cohort-header">
+			<div class="uap-settings-cohort-header__text">
+				<div class="uap-settings-cohort-header__title">
+					<?php echo esc_html( $args['title'] ); ?>
+					<?php if ( null !== $args['count'] ) : ?>
+						<uas-chip size="sm" color="neutral" label="<?php echo esc_attr( (string) (int) $args['count'] ); ?>"></uas-chip>
+					<?php endif; ?>
+				</div>
+				<?php if ( '' !== (string) $args['description'] ) : ?>
+					<div class="uap-settings-cohort-header__description"><?php echo wp_kses( $args['description'], $this->filter_content_kses_args() ); ?></div>
+				<?php endif; ?>
+			</div>
+			<?php if ( is_callable( $args['buttons'] ) ) : ?>
+				<div class="uap-settings-cohort-header__buttons">
+					<?php call_user_func( $args['buttons'] ); ?>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
 	 * Output an automator_action submit button with consistent styling and behavior
 	 *
 	 * @param string $action The action value to submit
@@ -225,7 +328,8 @@ trait Premium_Integration_Templating_Helpers {
 	}
 
 	/**
-	 * Output a switch
+	 * Output a switch. `data-save-action` names the settings action the switch posts the moment it is toggled,
+	 * instead of waiting for Save settings; the switch turns back when the action is refused.
 	 *
 	 * @param array $args The switch configuration
 	 *
@@ -241,6 +345,7 @@ trait Premium_Integration_Templating_Helpers {
 			'required'           => false,
 			'disabled'           => false,
 			'data-state-control' => '',
+			'data-save-action'   => '',
 			'helper'             => '',
 		);
 
@@ -255,6 +360,7 @@ trait Premium_Integration_Templating_Helpers {
 			<?php echo $args['required'] ? 'required' : ''; ?>
 			<?php echo $args['disabled'] ? 'disabled' : ''; ?>
 			<?php echo ! empty( $args['data-state-control'] ) ? 'data-state-control="' . esc_attr( $args['data-state-control'] ) . '"' : ''; ?>
+			<?php echo ! empty( $args['data-save-action'] ) ? 'data-save-action="' . esc_attr( $args['data-save-action'] ) . '"' : ''; ?>
 			<?php echo ! empty( $args['helper'] ) ? 'helper="' . esc_attr( $args['helper'] ) . '"' : ''; ?>
 		></uo-field-input-switch>
 		<?php
@@ -365,6 +471,20 @@ trait Premium_Integration_Templating_Helpers {
 			// translators: %s: Integration name
 			esc_html_x( 'Connect %s account', 'Integration settings', 'uncanny-automator' ),
 			$this->get_name()
+		);
+	}
+
+	/**
+	 * The connect button's arguments, beside its label: `output_action_button()`'s
+	 * `color`, `class`, `brand` and the rest.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array
+	 */
+	public function get_connect_button_args() {
+		return array(
+			'color' => 'primary',
 		);
 	}
 
@@ -513,7 +633,7 @@ trait Premium_Integration_Templating_Helpers {
 				'class' => array(),
 			),
 			'li'            => array(),
-			'uas-button'     => array(
+			'uas-button'    => array(
 				'type'                      => array(),
 				'name'                      => array(),
 				'value'                     => array(),
@@ -528,7 +648,7 @@ trait Premium_Integration_Templating_Helpers {
 				'confirmation-content'      => array(),
 				'confirmation-button-label' => array(),
 			),
-			'uas-icon'       => array(
+			'uas-icon'      => array(
 				'code'       => array(),
 				'brand'      => array(),
 				'size'       => array(),

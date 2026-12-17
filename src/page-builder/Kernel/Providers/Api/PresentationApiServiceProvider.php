@@ -32,6 +32,7 @@ use UncannyPageBuilder\Domain\Concurrency\SourceGenerationStoreInterface;
 use UncannyPageBuilder\Domain\EditorLock\EditorLockStoreInterface;
 use UncannyPageBuilder\Domain\Publishing\PageSourceSnapshotRepositoryInterface;
 use UncannyPageBuilder\Infrastructure\Persistence\DatabaseSectionRepository;
+use UncannyPageBuilder\Infrastructure\WordPress\WordPressCallbackBoundary;
 use UncannyPageBuilder\Kernel\Container;
 use UncannyPageBuilder\Kernel\Contracts\ServiceProviderInterface;
 use UncannyPageBuilder\Presentation\Api\ControlController;
@@ -170,23 +171,26 @@ final class PresentationApiServiceProvider implements ServiceProviderInterface
 
     public function boot(Container $container): void
     {
-        $controllers = [
-            $container->typed(LayoutController::class),
-            $container->typed(SectionController::class),
-            $container->typed(GlobalPartController::class),
-            $container->typed(DesignStandardsController::class),
-            $container->typed(ShellModeController::class),
-            $container->typed(ShellController::class),
-            $container->typed(MediaController::class),
-            $container->typed(EditorStateController::class),
-            $container->typed(ControlController::class),
-            $container->typed(StaticExportController::class),
-        ];
+        // The controllers serve only REST requests. They are built when
+        // WordPress registers routes, so a page view does not construct them.
+        $callbacks = new WordPressCallbackBoundary();
+        add_action('rest_api_init', $callbacks->action('rest_api_init.presentation_routes', static function () use ($container): void {
+            $controllers = [
+                $container->typed(LayoutController::class),
+                $container->typed(SectionController::class),
+                $container->typed(GlobalPartController::class),
+                $container->typed(DesignStandardsController::class),
+                $container->typed(ShellModeController::class),
+                $container->typed(ShellController::class),
+                $container->typed(MediaController::class),
+                $container->typed(EditorStateController::class),
+                $container->typed(ControlController::class),
+                $container->typed(StaticExportController::class),
+            ];
 
-        add_action('rest_api_init', static function () use ($controllers): void {
             foreach ($controllers as $controller) {
                 $controller->registerRoutes();
             }
-        });
+        }));
     }
 }

@@ -3,6 +3,7 @@ namespace Uncanny_Automator;
 
 use Uncanny_Automator\App\Infrastructure\Api_Log\Api_Log_Compressor;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\Platform_Dispatch_Guard;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\Platform_Request_Builder;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\Refused_Before_Sending_Exception;
 use Uncanny_Automator\Webhooks\Response_Validator;
 
@@ -104,7 +105,36 @@ class Resend_Action_Service {
 			return null;
 		}
 
+		if ( ! empty( $params['json_body'] ) ) {
+			$params['body'] = $this->json_body_as_sent( $api_request->params, $params['body'] ?? array() );
+		}
+
 		return $params;
+	}
+
+	/**
+	 * The body of a request first sent as JSON, with its objects kept, so the
+	 * resend sends the JSON the first call sent. A decode that reads objects
+	 * as arrays turns an object whose names are `0`..`n-1` (Sheets' row by
+	 * column names, under headers `0`, `1`) into a list. The body stays an
+	 * array at its top, as every replay step reads it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $raw     The row's `params` column.
+	 * @param mixed $decoded The body as decode_api_log_value() read it.
+	 *
+	 * @return mixed The body with its objects kept; $decoded for a row that keeps none.
+	 */
+	private function json_body_as_sent( $raw, $decoded ) {
+
+		$stored = Api_Log_Compressor::decode_with_objects( $raw );
+
+		if ( null === $stored || ! isset( $stored->body ) || ! $stored->body instanceof \stdClass ) {
+			return $decoded;
+		}
+
+		return get_object_vars( $stored->body );
 	}
 
 	/**
@@ -125,9 +155,9 @@ class Resend_Action_Service {
 
 		if ( empty( $api_request ) || empty( $api_request->params ) ) {
 			return array(
-				'ok' => false,
-				'outcome' => 'skipped',
-				'message' => 'No API log to resend',
+				'ok'         => false,
+				'outcome'    => 'skipped',
+				'message'    => 'No API log to resend',
 				'api_log_id' => 0,
 			);
 		}
@@ -175,18 +205,26 @@ class Resend_Action_Service {
 		// body is replaced with the live one before the request is re-fired.
 		$params['resend'] = true;
 
-		// Platform-mediated replays (v2 + v3): the replay re-executes
-		// because no Idempotency-Key HEADER is sent (the platform's
-		// IdempotencyKey middlewares key on the header and no-op when it
-		// is absent). The fresh body key below is belt-and-suspenders —
-		// it shifts V2AsyncDispatch's (license_id, idempotency_key) dedup
-		// identity if the stored body carried one — and we carry
-		// X-Automator-Resend for ops correlation.
+		// A resend is a new attempt, so it carries a fresh key of its own,
+		// never the original call's: the logged request keeps no headers.
+		// In the body it shifts V2AsyncDispatch's (license_id,
+		// idempotency_key) dedup identity if the stored body carried one.
+		// X-Automator-Resend is for ops correlation.
 		if ( isset( $params['body'] ) && is_array( $params['body'] ) ) {
 			$params['body']['idempotency_key'] = 'iak_resend_' . wp_generate_password( 24, false, false );
 
 			$headers           = isset( $params['headers'] ) && is_array( $params['headers'] ) ? $params['headers'] : array();
 			$params['headers'] = array_merge( $headers, array( 'X-Automator-Resend' => '1' ) );
+
+			// Every logged call is an action's own call. On /v3 and later the
+			// platform protects a write by its Idempotency-Key header: the same
+			// key and body within 24 hours replay the first outcome, a duplicate
+			// in flight is refused. A fresh key never replays an earlier answer,
+			// so the write still runs, and the resend is protected while it
+			// does, whatever the app. /v2 reads no header, so it gets none.
+			if ( Platform_Request_Builder::is_modern_endpoint( (string) $params['endpoint'] ) ) {
+				$params['headers']['Idempotency-Key'] = $params['body']['idempotency_key'];
+			}
 		}
 
 		try {
@@ -195,9 +233,9 @@ class Resend_Action_Service {
 			automator_log( $e->getMessage(), 'resend_action', false );
 			$this->record_retry( $action_log_id, $api_log_id, Automator_Status::get_class_name( Automator_Status::COMPLETED_WITH_ERRORS ), $e->getMessage() );
 			return array(
-				'ok' => false,
-				'outcome' => 'failed',
-				'message' => $e->getMessage(),
+				'ok'         => false,
+				'outcome'    => 'failed',
+				'message'    => $e->getMessage(),
 				'api_log_id' => $api_log_id,
 			);
 		}
@@ -216,9 +254,9 @@ class Resend_Action_Service {
 		);
 
 		return array(
-			'ok' => true,
-			'outcome' => 'resent',
-			'message' => $message,
+			'ok'         => true,
+			'outcome'    => 'resent',
+			'message'    => $message,
 			'api_log_id' => $api_log_id,
 		);
 	}
@@ -280,9 +318,9 @@ class Resend_Action_Service {
 		} catch ( \Exception $e ) {
 			$this->record_retry( (int) $api_request->item_log_id, $api_log_id, Automator_Status::get_class_name( Automator_Status::COMPLETED_WITH_ERRORS ), $e->getMessage() );
 			return array(
-				'ok' => false,
-				'outcome' => 'failed',
-				'message' => $e->getMessage(),
+				'ok'         => false,
+				'outcome'    => 'failed',
+				'message'    => $e->getMessage(),
 				'api_log_id' => $api_log_id,
 			);
 		}
@@ -301,9 +339,9 @@ class Resend_Action_Service {
 		);
 
 		return array(
-			'ok' => true,
-			'outcome' => 'resent',
-			'message' => $message,
+			'ok'         => true,
+			'outcome'    => 'resent',
+			'message'    => $message,
 			'api_log_id' => $api_log_id,
 		);
 	}
@@ -320,10 +358,10 @@ class Resend_Action_Service {
 		$inserted = $wpdb->insert(
 			$wpdb->prefix . 'uap_api_log_response',
 			array(
-				'api_log_id' => (int) $api_log_id,
+				'api_log_id'  => (int) $api_log_id,
 				'item_log_id' => (int) $item_log_id,
-				'result' => (string) $result,
-				'message' => (string) $message,
+				'result'      => (string) $result,
+				'message'     => (string) $message,
 			),
 			array( '%d', '%d', '%s', '%s' )
 		);

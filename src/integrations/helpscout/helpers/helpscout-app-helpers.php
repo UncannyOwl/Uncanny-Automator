@@ -22,6 +22,18 @@ class Helpscout_App_Helpers extends App_Helpers {
 	const TRANSIENT_EXPIRES_TIME = 3600; // 1 hour in seconds.
 
 	/**
+	 * The transients Help Scout's mailboxes are kept in: every trip empties them (the
+	 * app's connections changed).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_transients() {
+		return array( self::TRANSIENT_MAILBOXES . '_any', self::TRANSIENT_MAILBOXES . '_not_any' );
+	}
+
+	/**
 	 * Set properties - NO constructor allowed!
 	 *
 	 * @return void

@@ -17,10 +17,11 @@ class Google_Calendar_Integration extends App_Integration {
 	 */
 	public static function get_config() {
 		return array(
-			'integration'  => 'GOOGLE_CALENDAR',
-			'name'         => 'Google Calendar',
-			'api_endpoint' => 'v2/google-calendar',
-			'settings_id'  => 'google-calendar',
+			'integration'   => 'GOOGLE_CALENDAR',
+			'name'          => 'Google Calendar',
+			'api_endpoint'  => 'v2/google-calendar',
+			'settings_id'   => 'google-calendar',
+			'platform_slug' => 'google_calendar',
 		);
 	}
 
@@ -59,10 +60,20 @@ class Google_Calendar_Integration extends App_Integration {
 		new GCALENDAR_ADDEVENT( $this->dependencies );
 		new GCALENDAR_ADDATTENDEE( $this->dependencies );
 		new GCALENDAR_REMOVEATTENDEE( $this->dependencies );
+
+		// Triggers.
+		new Google_Calendar_Event_Created( $this->dependencies );
+		new Google_Calendar_Event_Updated( $this->dependencies );
+		new Google_Calendar_Event_Cancelled( $this->dependencies );
+		new Google_Calendar_Guest_Replied( $this->dependencies );
 	}
 
 	/**
-	 * Register hooks.
+	 * Register hooks: the actions' recipe UI endpoints; the take-over of the
+	 * site's `/v2` sign-in for the triggers; the triggers' turn of each event
+	 * the platform delivers into its trigger's hook; the list of watched
+	 * calendars kept equal to the live triggers; and the deletion of a
+	 * taken-over site's `/v2` grant once its calls are proven on `/v3`.
 	 *
 	 * @return void
 	 */
@@ -70,14 +81,32 @@ class Google_Calendar_Integration extends App_Integration {
 		// Recipe UI endpoints.
 		add_action( 'wp_ajax_automator_google_calendar_get_calendar_options', array( $this->helpers, 'ajax_get_calendar_options' ) );
 		add_action( 'wp_ajax_automator_google_calendar_get_event_options', array( $this->helpers, 'ajax_get_event_options' ) );
+
+		// Takes the existing Calendar sign-in over for the triggers, so it never signs in again.
+		( new Google_Calendar_Account_Adoption() )->register();
+
+		// Turns each Calendar event the platform delivers into its trigger's hook.
+		( new Google_Calendar_Event_Fanout() )->register();
+
+		// Keeps the platform's list of watched calendars equal to the live triggers.
+		( new Google_Calendar_Trigger_Intent() )->register();
+
+		// Deletes the local /v2 grant once Calendar is proven on /v3.
+		$this->helpers->local_token_retirement()->register();
 	}
 
 	/**
-	 * Check if the app is connected
+	 * Check if the app is connected: by the `/v2` sign-in, as before; once
+	 * the gate deleted it, by the site's own `google_calendar` connection.
 	 *
 	 * @return bool
 	 */
 	protected function is_app_connected() {
+		$route = $this->helpers->route();
+		if ( ! $route->has_local_token() ) {
+			return null !== $route->connection();
+		}
+
 		$credentials = $this->helpers->get_credentials();
 		if ( ! is_array( $credentials ) || ! isset( $credentials['access_token'] ) ) {
 			return false;

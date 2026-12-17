@@ -11,10 +11,15 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Http;
  * `/app/v1`:
  *
  *  - `GET  /connections`               this site's connections (§3.4)
+ *  - `GET  /connections/available`     the accounts an app can join without
+ *                                      a consent screen
  *  - `POST /connections/bind-existing` attach to an account on offer (§3.3)
  *  - `POST /connections/adopt`         bind to the account of a credential
  *                                      the site already holds (Facebook Lead
  *                                      Ads signed delivery design, §6.1)
+ *  - `POST /connections/adoption/{operation_id}/cancel` fence account adoption,
+ *                                      and say whether its connection is
+ *                                      detached ({@see Adoption_Cancel_Result})
  *  - `GET  /sites/sharing`             the site's sharing switch (§3.1)
  *  - `POST /sites/sharing`             set it (§3.1)
  *
@@ -29,6 +34,19 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Http;
  * @since 8.0.0
  */
 final class Platform_Connections_Api {
+
+	/**
+	 * The answers to an adoption cancel that applied nothing, by status: the error type the platform sends with each
+	 * (platform issue #1545). A typed 4xx refuses the request; a 503 FAILED_DEPENDENCY is a dependency that was away.
+	 *
+	 * @since 8.3.0
+	 */
+	private const CANCEL_APPLIED_NOTHING = array(
+		400 => 'VALIDATION_ERROR',
+		401 => 'SITE_NOT_REGISTERED',
+		404 => 'RESOURCE_NOT_FOUND',
+		503 => 'FAILED_DEPENDENCY',
+	);
 
 	/**
 	 * Collaborator with Platform_Http's `get()` / `post()` shape; tests inject a
@@ -72,6 +90,47 @@ final class Platform_Connections_Api {
 	}
 
 	/**
+	 * The accounts an app can join without a consent screen: the accounts this
+	 * site holds for another app of the same account (another Google app), and
+	 * those another site of the license shares, minus the ones already
+	 * connected to this app.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $integration The app being connected, for example `google_slides`.
+	 *
+	 * @return Available_Accounts_Result
+	 */
+	public function available( string $integration ): Available_Accounts_Result {
+
+		$response = (array) $this->http->get( $this->url( '/connections/available' ) . '?integration=' . rawurlencode( $integration ) );
+		$status   = $this->status( $response );
+
+		if ( 200 === $status && isset( $response['data'] ) && is_array( $response['data'] ) ) {
+			$accounts = array();
+			foreach ( $response['data'] as $entry ) {
+				$account = Available_Account::from_entry( $entry );
+				if ( null !== $account ) {
+					$accounts[] = $account;
+				}
+			}
+
+			return Available_Accounts_Result::listed( $accounts );
+		}
+
+		$error_type = $this->error_type( $response );
+
+		if ( 409 === $status && 'SITE_IS_LOCAL' === $error_type ) {
+			return Available_Accounts_Result::not_listed( Available_Accounts_Result::OUTCOME_SITE_IS_LOCAL, $status );
+		}
+
+		return Available_Accounts_Result::not_listed(
+			$this->is_typed_refusal( $status, $error_type ) ? Available_Accounts_Result::OUTCOME_REFUSED : Available_Accounts_Result::OUTCOME_UNAVAILABLE,
+			$status
+		);
+	}
+
+	/**
 	 * Attach this site to an account another site of the same account put on
 	 * offer. Repeating it for an account this site already holds answers the
 	 * same connection and changes nothing.
@@ -112,29 +171,40 @@ final class Platform_Connections_Api {
 	 * Adopting the same credential again from this site answers the same
 	 * connection.
 	 *
-	 * The idempotency key is the caller's to give: what makes two adoptions
-	 * the same request is the credential, and only the integration knows
-	 * which of its fields identify it.
+	 * The caller retains both identifiers until the local result is durable.
+	 * An account operation's UUID outlives the HTTP replay cache; it must not
+	 * be replaced automatically after a conflict or a lost successful reply.
+	 * Only a stale answer (409 ADOPTION_STALE) asks for a fresh operation.
 	 *
 	 * @since 8.0.0
 	 *
 	 * @param string               $integration     The integration slug.
 	 * @param array<string, mixed> $credentials     The credential, in the shape the integration's adopter reads.
-	 * @param string               $label           The account as this site names it.
+	 * @param string               $label           The account as this site names it; '' leaves it out of the body, as the route asks.
 	 * @param string               $idempotency_key Sent as the `Idempotency-Key` header.
+	 * @param string|null          $operation_id    Durable account-adoption UUID, retained across retries and local save failures. Null keeps the legacy adopter contract.
+	 * @param int|null             $timeout_seconds A caller with a deadline bounds the request; null takes the transport's default.
 	 *
 	 * @return Adopt_Result
 	 */
-	public function adopt( string $integration, array $credentials, string $label, string $idempotency_key ): Adopt_Result {
+	public function adopt( string $integration, array $credentials, string $label, string $idempotency_key, ?string $operation_id = null, ?int $timeout_seconds = null ): Adopt_Result {
+
+		$body = array(
+			'integration' => $integration,
+			'credentials' => $credentials,
+		);
+		if ( '' !== $label ) {
+			$body['label'] = $label;
+		}
+		if ( null !== $operation_id ) {
+			$body['operation_id'] = $operation_id;
+		}
 
 		$response = (array) $this->http->post(
 			$this->url( '/connections/adopt' ),
-			array(
-				'integration' => $integration,
-				'credentials' => $credentials,
-				'label'       => $label,
-			),
-			array( 'Idempotency-Key' => $idempotency_key )
+			$body,
+			array( 'Idempotency-Key' => $idempotency_key ),
+			$timeout_seconds
 		);
 
 		$status = $this->status( $response );
@@ -143,12 +213,87 @@ final class Platform_Connections_Api {
 			$data       = isset( $response['data'] ) && is_array( $response['data'] ) ? $response['data'] : array();
 			$connection = Platform_Connection::from_adoption( $integration, $data );
 
-			return null !== $connection
+			return null !== $connection && ( null === $operation_id || '' !== $connection->identity_id() )
 				? Adopt_Result::adopted( $connection )
 				: Adopt_Result::not_adopted( Adopt_Result::OUTCOME_UNAVAILABLE, $status );
 		}
 
-		return Adopt_Result::not_adopted( $this->adopt_refusal( $status, $this->error_type( $response ) ), $status );
+		$type   = $this->error_type( $response );
+		$reason = $this->error_reason( $response );
+		$retry  = $response['retryAfter'] ?? 0;
+		$retry  = is_int( $retry ) ? $retry : 0;
+		if ( null !== $operation_id ) {
+			if ( 409 === $status && 'CONFLICT' === $type ) {
+				return Adopt_Result::not_adopted( Adopt_Result::OUTCOME_WITHDRAWN, $status, 0, $type, $reason );
+			}
+			if ( 409 === $status && in_array( $type, array( 'IDENTITY_REVOKED', 'SITE_IS_LOCAL' ), true ) ) {
+				return Adopt_Result::not_adopted( Adopt_Result::OUTCOME_RECONNECT_REQUIRED, $status, 0, $type, $reason );
+			}
+			if ( 409 === $status && 'ADOPTION_STALE' === $type ) {
+				return Adopt_Result::not_adopted( Adopt_Result::OUTCOME_STALE, $status, 0, $type, $reason );
+			}
+			if ( 400 === $status && 'VALIDATION_ERROR' === $type ) {
+				return Adopt_Result::not_adopted( Adopt_Result::OUTCOME_INVALID, $status, 0, $type, $reason );
+			}
+		}
+
+		return Adopt_Result::not_adopted( $this->adopt_refusal( $status, $type ), $status, $retry, $type, $reason );
+	}
+
+	/**
+	 * Fence an account adoption, including one whose successful answer was lost.
+	 * Keep cancellation owed until this exact operation is acknowledged. No
+	 * idempotency header: every retry must reach the platform's current fence.
+	 *
+	 * @since 8.3.0
+	 * @param string $integration The app, not its shared account slug.
+	 * @param string $operation_id The original adoption UUID.
+	 * @return Adoption_Cancel_Result Whether the platform acknowledged this cancellation, and whether it detached the adoption's connection.
+	 */
+	public function cancel_adoption( string $integration, string $operation_id ): Adoption_Cancel_Result {
+		$response = (array) $this->http->post(
+			$this->url( '/connections/adoption/' . rawurlencode( $operation_id ) . '/cancel' ),
+			array( 'integration' => $integration )
+		);
+
+		$status = $this->status( $response );
+
+		if ( 200 !== $status ) {
+			return $this->cancel_refusal( $status, $this->error_type( $response ) );
+		}
+
+		if ( ( $response['data']['operation_id'] ?? null ) !== $operation_id
+			|| true !== ( $response['data']['cancelled'] ?? null ) ) {
+			return Adoption_Cancel_Result::not_acknowledged();
+		}
+
+		return Adoption_Cancel_Result::acknowledged( true === ( $response['data']['connection_detached'] ?? null ) );
+	}
+
+	/**
+	 * What a cancel answer other than 200 says (the platform's cancel contract, platform issue #1545): only the typed
+	 * answers it names applied nothing ({@see self::CANCEL_APPLIED_NOTHING}), and a typed 409 CONFLICT says the site's
+	 * registration changed. Every other answer can't say whether the cancel committed: a 500 can name its request
+	 * after the commit landed, and a proxy's 502, 503 or 504 or a timeout names none.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int    $status     The answer's status, 0 for none.
+	 * @param string $error_type The answer's error.type, '' for none.
+	 *
+	 * @return Adoption_Cancel_Result
+	 */
+	private function cancel_refusal( int $status, string $error_type ): Adoption_Cancel_Result {
+
+		if ( 409 === $status && 'CONFLICT' === $error_type ) {
+			return Adoption_Cancel_Result::registration_changed();
+		}
+
+		if ( '' !== $error_type && ( self::CANCEL_APPLIED_NOTHING[ $status ] ?? null ) === $error_type ) {
+			return Adoption_Cancel_Result::refused();
+		}
+
+		return Adoption_Cancel_Result::not_acknowledged();
 	}
 
 	/**
@@ -287,6 +432,25 @@ final class Platform_Connections_Api {
 		}
 
 		return isset( $response['data']['error']['type'] ) && is_string( $response['data']['error']['type'] ) ? $response['data']['error']['type'] : '';
+	}
+
+	/**
+	 * The envelope's `error.reason`, top level or under `data`, '' when absent
+	 * or not text.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<string, mixed> $response A decoded answer.
+	 *
+	 * @return string
+	 */
+	private function error_reason( array $response ): string {
+
+		if ( isset( $response['error']['reason'] ) && is_string( $response['error']['reason'] ) ) {
+			return $response['error']['reason'];
+		}
+
+		return isset( $response['data']['error']['reason'] ) && is_string( $response['data']['error']['reason'] ) ? $response['data']['error']['reason'] : '';
 	}
 
 	/**

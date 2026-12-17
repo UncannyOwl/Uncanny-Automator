@@ -64,7 +64,7 @@ abstract class Abstract_Resolver {
 	public function __construct( Dependency_Context $context ) {
 		$this->context = $context;
 		$this->setup();
-		$this->init_scenario_service();
+		$this->scenario = $this->create_scenario();
 	}
 
 	/**
@@ -80,24 +80,18 @@ abstract class Abstract_Resolver {
 	}
 
 	/**
-	 * Initialize scenario service.
+	 * The scenario this resolver presents its dependencies with.
 	 *
-	 * Automatically instantiates the corresponding scenario class
-	 * based on the resolver's namespace and class name.
+	 * A resolver with scenarios names its class here. Guessing the class from
+	 * the resolver's name asked every autoloader on the site for a class that
+	 * mostly does not exist, on every page load.
 	 *
-	 * @return void
+	 * @since 8.3.0
+	 *
+	 * @return Abstract_Scenario|null
 	 */
-	private function init_scenario_service() {
-		// Get the resolver's class name (e.g., "Plugin_Resolver")
-		$resolver_class = get_class( $this );
-
-		// Replace "_Resolver" with "_Scenario" to get scenario class name
-		$scenario_class = str_replace( '_Resolver', '_Scenario', $resolver_class );
-
-		// Instantiate scenario with context if the class exists
-		if ( class_exists( $scenario_class ) ) {
-			$this->scenario = new $scenario_class( $this->context );
-		}
+	protected function create_scenario() {
+		return null;
 	}
 
 	/**

@@ -2,6 +2,8 @@
 
 namespace Uncanny_Automator\Integrations\Slack;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+
 /**
  * Class SLACK_CREATECHANNEL
  *
@@ -11,6 +13,8 @@ namespace Uncanny_Automator\Integrations\Slack;
  * @property Slack_Api_Caller $api
  */
 class SLACK_CREATECHANNEL extends \Uncanny_Automator\Recipe\App_Action {
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup Action
@@ -95,6 +99,42 @@ class SLACK_CREATECHANNEL extends \Uncanny_Automator\Recipe\App_Action {
 
 		$response = $this->api->conversations_create( $channel_name, $action_data );
 
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		if ( $this->deferred( $response ) ) {
+			return true;
+		}
+
+		$this->hydrate_channel( $response );
+
+		return true;
+	}
+
+	/**
+	 * Finish a create the platform took as a background job: the channel it
+	 * made is the job's answer, in the shape of the plain one.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $response    The sync-shaped envelope.
+	 * @param array $parsed      The parsed field values recorded at dispatch.
+	 * @param array $action_data The action data.
+	 *
+	 * @return bool
+	 */
+	protected function process_job( array $response, array $parsed, array $action_data ): bool {
+		$this->hydrate_channel( $response );
+
+		return true;
+	}
+
+	/**
+	 * The new channel's id, as its token.
+	 *
+	 * @param mixed $response The answer: Slack's under `data` on `/v2` and on `/v3`.
+	 *
+	 * @return void
+	 */
+	private function hydrate_channel( $response ) {
 		if ( isset( $response['data']['channel']['id'] ) ) {
 			$this->hydrate_tokens(
 				array(
@@ -102,7 +142,5 @@ class SLACK_CREATECHANNEL extends \Uncanny_Automator\Recipe\App_Action {
 				)
 			);
 		}
-
-		return true;
 	}
 }

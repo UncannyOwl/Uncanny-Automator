@@ -6,6 +6,7 @@ use Exception;
 use Uncanny_Automator\Integration;
 use stdClass;
 use ReflectionClass;
+use Composer\Autoload\ClassLoader;
 
 /**
  * Abstract class layer for app integrations.
@@ -164,6 +165,9 @@ abstract class App_Integration extends Integration {
 		// Set the connected status.
 		$this->set_connected( $app_connected );
 
+		// File the app's picker transients, so every trip empties them.
+		$this->register_picker_caches();
+
 		// Allow child classes to register custom dependencies.
 		$this->register_dependencies();
 
@@ -181,6 +185,34 @@ abstract class App_Integration extends Integration {
 		 * @param App_Integration $integration The app integration instance.
 		 */
 		do_action( 'automator_app_integration_initialized_' . $this->get_integration(), $this );
+	}
+
+	/**
+	 * File the transients and options the app keeps its pickers' remote
+	 * options in with the site's picker caches, under the app's platform slug.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	protected function register_picker_caches() {
+		$transients = $this->helpers->get_picker_cache_transients();
+		$options    = $this->helpers->get_picker_cache_options();
+
+		if ( empty( $transients ) && empty( $options ) ) {
+			return;
+		}
+
+		$caches = \Uncanny_Automator\App\Infrastructure\automator_picker_caches();
+		$slug   = (string) $this->helpers->get_platform_slug();
+
+		if ( ! empty( $transients ) ) {
+			$caches->register( $slug, $transients );
+		}
+
+		if ( ! empty( $options ) ) {
+			$caches->register_options( $slug, $options );
+		}
 	}
 
 	/**
@@ -394,7 +426,7 @@ abstract class App_Integration extends Integration {
 	 */
 	protected function get_webhooks_instance( $is_connected = null ) {
 		$webhooks_class = $this->get_integration_class_name( 'Webhooks' );
-		if ( ! class_exists( $webhooks_class ) ) {
+		if ( ! $this->has_component_class( $webhooks_class ) ) {
 			return null;
 		}
 		if ( null === $is_connected ) {
@@ -412,6 +444,66 @@ abstract class App_Integration extends Integration {
 	 */
 	protected function get_load_arguments() {
 		return null !== $this->dependencies ? array( $this->dependencies ) : array();
+	}
+
+	/**
+	 * Whether this integration ships the component class it names.
+	 *
+	 * A component class lives beside its integration, so only the Composer
+	 * loader that serves the integration's own class is asked. class_exists()
+	 * ran every autoloader on the site for each app without the component, on
+	 * every page load. An integration that no Composer loader serves (an
+	 * add-on with an autoloader of its own) is asked through class_exists().
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $class_name Fully qualified component class name.
+	 *
+	 * @return bool
+	 */
+	protected function has_component_class( $class_name ) {
+		if ( class_exists( $class_name, false ) ) {
+			return true;
+		}
+
+		$loader = $this->own_class_loader();
+
+		if ( null === $loader ) {
+			return class_exists( $class_name );
+		}
+
+		$file = $loader->findFile( $class_name );
+
+		return false !== $file && is_file( $file );
+	}
+
+	/**
+	 * The Composer loader that serves this integration's own class.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return ClassLoader|null Null when no Composer loader serves it.
+	 */
+	private function own_class_loader() {
+		if ( ! method_exists( ClassLoader::class, 'getRegisteredLoaders' ) ) {
+			return null;
+		}
+
+		$own_file = ( new ReflectionClass( $this ) )->getFileName();
+
+		foreach ( ClassLoader::getRegisteredLoaders() as $vendor_dir => $loader ) {
+			if ( 0 !== strpos( $own_file, dirname( $vendor_dir ) . DIRECTORY_SEPARATOR ) ) {
+				continue;
+			}
+
+			$found = $loader->findFile( static::class );
+
+			if ( false !== $found && realpath( $found ) === $own_file ) {
+				return $loader;
+			}
+		}
+
+		return null;
 	}
 
 	/**

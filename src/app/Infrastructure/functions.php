@@ -29,6 +29,8 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Site_Heartbeat_Cron;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Site_Identity_Service;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Source_Url_Token;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Webhooks\Integrations_Webhook_Controller;
+use Uncanny_Automator\App\Infrastructure\Cache\Picker_Caches;
+use Uncanny_Automator\App\Infrastructure\Cache\Vendor_Field_Labels;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Adoption;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Error_Handler;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Registry;
@@ -37,6 +39,7 @@ use Uncanny_Automator\App\Infrastructure\Connections\Platform_Connections_Api;
 use Uncanny_Automator\App\Infrastructure\Connections\Credential_Lift_Observer;
 use Uncanny_Automator\App\Infrastructure\Connections\Disconnect_Service;
 use Uncanny_Automator\App\Infrastructure\Connections\Reconnect_Service;
+use Uncanny_Automator\App\Infrastructure\Connections\Google_Picked_Files;
 use Uncanny_Automator\App\Infrastructure\Connections\Legacy_Upgrade_Observer;
 use Uncanny_Automator\App\Infrastructure\Database\Database;
 use Uncanny_Automator\App\Infrastructure\Webhooks\Response_Closer;
@@ -494,6 +497,61 @@ function automator_connection_error_handler( ?Connection_Error_Handler $override
 }
 
 /**
+ * The transients each app keeps its pickers' remote options in, and their purge.
+ *
+ * One per request: an app registers its transients on it when its integration
+ * loads, and every trip ({@see \Uncanny_Automator\App\Infrastructure\Cache\Picker_Cache_Trips})
+ * purges through it.
+ *
+ * @since 8.3.0
+ *
+ * @param Picker_Caches|null $override Optional override for testing.
+ * @param bool               $reset    Reset the cached instance.
+ * @return Picker_Caches|null
+ */
+function automator_picker_caches( ?Picker_Caches $override = null, bool $reset = false ): ?Picker_Caches {
+	static $instance = null;
+	if ( $reset ) {
+		$instance = null;
+		return null;
+	}
+	if ( null !== $override ) {
+		$instance = $override;
+		return $instance;
+	}
+	if ( null === $instance ) {
+		$instance = new Picker_Caches();
+	}
+	return $instance;
+}
+
+/**
+ * The readable names of each app's fields, for tokens: remember what a read
+ * gave, look a key up, fall back to the key. No picker-cache trip empties it.
+ *
+ * @since 8.3.0
+ *
+ * @param Vendor_Field_Labels|null $override Optional override for testing.
+ * @param bool                     $reset    Reset the cached instance.
+ * @return Vendor_Field_Labels|null
+ */
+function automator_vendor_field_labels( ?Vendor_Field_Labels $override = null, bool $reset = false ): ?Vendor_Field_Labels {
+	static $instance = null;
+	if ( $reset ) {
+		$instance = null;
+		return null;
+	}
+	if ( null !== $override ) {
+		$instance = $override;
+		return $instance;
+	}
+	if ( null === $instance ) {
+		$instance = new Vendor_Field_Labels();
+	}
+	return $instance;
+}
+
+/**
  * Get the Credential_Lift_Observer instance (MVP plan C.1, Contract H).
  *
  * Listens on `automator_platform_response`; on `X-Automator-Credentials-Lifted: 1`
@@ -870,5 +928,35 @@ function automator_file_serve_controller( ?File_Serve_Controller $override = nul
 			new Allowed_Path_Policy()
 		);
 	}
+	return $instance;
+}
+
+/**
+ * The list of Google files the site's Google apps can reach, per Google account.
+ *
+ * @since 8.3.0
+ *
+ * @param Google_Picked_Files|null $override Optional override for testing.
+ * @param bool                     $reset    Reset the cached instance.
+ *
+ * @return Google_Picked_Files
+ */
+function automator_google_picked_files( ?Google_Picked_Files $override = null, bool $reset = false ): Google_Picked_Files {
+
+	static $instance = null;
+
+	if ( $reset ) {
+		$instance = null;
+	}
+
+	if ( null !== $override ) {
+		$instance = $override;
+		return $instance;
+	}
+
+	if ( null === $instance ) {
+		$instance = new Google_Picked_Files();
+	}
+
 	return $instance;
 }

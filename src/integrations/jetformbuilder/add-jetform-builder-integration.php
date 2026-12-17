@@ -24,11 +24,22 @@ class Add_Jetform_Builder_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'function' => 'jet_form_builder_init' ) );
+	}
+
+	/**
 	 * Method plugin_active
 	 *
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return function_exists( 'jet_form_builder_init' );
+		return self::dependency()->is_met();
 	}
 }

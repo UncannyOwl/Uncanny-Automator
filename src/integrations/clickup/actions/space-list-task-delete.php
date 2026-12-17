@@ -3,6 +3,9 @@
 namespace Uncanny_Automator\Integrations\ClickUp;
 
 use Exception;
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+use Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
 
 /**
  * Action: Delete a task.
@@ -13,6 +16,11 @@ use Exception;
  * @property ClickUp_Api_Caller $api
  */
 class Space_List_Task_Delete extends \Uncanny_Automator\Recipe\App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup the action.
@@ -69,17 +77,20 @@ class Space_List_Task_Delete extends \Uncanny_Automator\Recipe\App_Action {
 		$task_id = sanitize_text_field( $parsed[ $this->get_action_meta() ] ?? '' );
 
 		if ( empty( absint( str_replace( '#', '', $task_id ) ) ) ) {
-			throw new Exception(
+			throw Action_Error_Exception::validation_failed(
 				esc_html_x( 'Client error: Task ID is empty. Check token value if using token for the Task ID field.', 'ClickUp', 'uncanny-automator' )
 			);
 		}
 
-		$this->api->api_request(
-			array(
-				'action'  => 'task_delete',
-				'task_id' => $task_id,
-			),
-			$action_data
+		// A /v3 write the platform takes as a job waits for it; its completion finishes the step.
+		$this->deferred(
+			$this->api->api_request(
+				array(
+					'action'  => 'task_delete',
+					'task_id' => $task_id,
+				),
+				$action_data
+			)
 		);
 
 		return true;

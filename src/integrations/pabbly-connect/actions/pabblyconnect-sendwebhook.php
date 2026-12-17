@@ -1,39 +1,28 @@
 <?php
 
-namespace Uncanny_Automator;
+namespace Uncanny_Automator\Integrations\Pabbly_Connect;
+
+use Uncanny_Automator\Recipe\Webhook_Action;
 
 /**
  * Class PABBLYCONNECT_SENDWEBHOOK
  *
+ * Pabbly Connect's send-webhook action. Sending and logging are inherited from Webhook_Action.
+ *
  * @package Uncanny_Automator
  */
-class PABBLYCONNECT_SENDWEBHOOK {
-
-	use Recipe\Actions;
-
-	use Recipe\Webhooks;
+class PABBLYCONNECT_SENDWEBHOOK extends Webhook_Action {
 
 	/**
-	 * Set up Automator action constructor.
-	 */
-	public function __construct() {
-
-		$this->setup_action();
-	}
-
-	/**
-	 * Setting up Webhook trigger
+	 * Set up the action.
 	 *
 	 * @return void
 	 */
 	protected function setup_action() {
 
 		$this->set_integration( 'PABBLYCONNECT' );
-
 		$this->set_action_code( 'PBCNCTSENDWEBHOOK' );
-
 		$this->set_action_meta( 'PBCNCTWEBHOOK' );
-
 		$this->set_author( 'Uncanny Automator' );
 
 		$this->set_support_link(
@@ -45,28 +34,18 @@ class PABBLYCONNECT_SENDWEBHOOK {
 
 		$this->set_requires_user( false );
 
-		/* translators: Action - Uncanny Automator */
 		$this->set_sentence(
 			sprintf(
-			/* translators: Trigger sentence */
-				esc_attr_x( 'Send data to Pabbly Connect {{webhook:%1$s}}', 'Pabbly Connect', 'uncanny-automator' ),
+				/* translators: %1$s: the webhook */
+				esc_html_x( 'Send data to Pabbly Connect {{webhook:%1$s}}', 'Pabbly Connect', 'uncanny-automator' ),
 				$this->get_action_meta()
 			)
 		);
 
-		/* translators: Action - Uncanny Automator */
 		$this->set_readable_sentence(
-			esc_attr_x( 'Send data to Pabbly Connect {{webhook}}', 'Pabbly Connect', 'uncanny-automator' )
-		);
-
-		$this->set_options_group(
-			Automator()->send_webhook->fields->options_group(
-				$this->get_action_meta()
-			)
+			esc_html_x( 'Send data to Pabbly Connect {{webhook}}', 'Pabbly Connect', 'uncanny-automator' )
 		);
 
 		$this->set_background_processing( true );
-
-		$this->register_action();
 	}
 }

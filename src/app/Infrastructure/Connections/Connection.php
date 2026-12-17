@@ -57,6 +57,17 @@ final class Connection {
 	 */
 	public const METADATA_NOT_ON_PLATFORM = 'not_on_platform';
 
+	/**
+	 * Metadata on a `revoked` row: when this site marked it revoked, as a unix
+	 * time ({@see Connection_Registry::mark_revoked()}). The platform keeps a
+	 * revoked connection restorable for 30 days, and connection sync watches
+	 * for the restore that long ({@see Connection_Sync}). A row switched back
+	 * on sheds it.
+	 *
+	 * @since 8.3.0
+	 */
+	public const METADATA_REVOKED_AT = 'revoked_at';
+
 	public const PLATFORM_VERSION_V2 = 'v2';
 	public const PLATFORM_VERSION_V3 = 'v3';
 
@@ -261,6 +272,33 @@ final class Connection {
 	 */
 	public function is_revoked(): bool {
 		return self::STATUS_REVOKED === $this->status;
+	}
+	/**
+	 * When this site marked the row revoked ({@see METADATA_REVOKED_AT}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return int A unix time; 0 when the row recorded none (it is not
+	 *             revoked, or was revoked before the time was kept).
+	 */
+	public function revoked_at(): int {
+
+		$at = $this->metadata[ self::METADATA_REVOKED_AT ] ?? 0;
+
+		return is_int( $at ) && 0 < $at ? $at : 0;
+	}
+	/**
+	 * When the row last changed, as a unix time; 0 when it is not known.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return int
+	 */
+	public function updated_timestamp(): int {
+
+		$at = '' === $this->updated_at ? false : strtotime( $this->updated_at . ' UTC' );
+
+		return false === $at ? 0 : $at;
 	}
 	/**
 	 * Whether the platform no longer holds this connection

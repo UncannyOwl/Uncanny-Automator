@@ -32,11 +32,22 @@ class Add_Studiocart_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'class' => 'NCS_Cart' ) );
+	}
+
+	/**
 	 * Check if Studiocart is active
 	 *
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return class_exists( 'NCS_Cart' );
+		return self::dependency()->is_met();
 	}
 }

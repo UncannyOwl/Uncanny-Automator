@@ -62,6 +62,16 @@ class Automator_Functions {
 	 * @access   public
 	 */
 	public $all_integrations = array();
+
+	/**
+	 * Builds the integrations the registrar left unloaded, the first time a reader lists
+	 * every integration. Null once run, or when none were left unloaded.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var callable|null
+	 */
+	private $inactive_integrations_loader = null;
 	/**
 	 * Collection of active integrations
 	 *
@@ -431,11 +441,49 @@ class Automator_Functions {
 	 * @return string
 	 */
 	public function get_integration_name_by_code( $integration_code ) {
+
+		if ( ! isset( $this->all_integrations[ $integration_code ] ) ) {
+			$this->load_inactive_integrations();
+		}
+
 		if ( isset( $this->all_integrations[ $integration_code ] ) ) {
 			return $this->all_integrations[ $integration_code ]['name'];
 		}
 
 		return '';
+	}
+
+	/**
+	 * Hand over the loader that builds the integrations left unloaded because their plugin
+	 * is not active. It runs once, when a reader first lists every integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param callable $loader Builds the inactive integrations and stores their name and icon.
+	 *
+	 * @return void
+	 */
+	public function defer_inactive_integrations( callable $loader ) {
+		$this->inactive_integrations_loader = $loader;
+	}
+
+	/**
+	 * Run the deferred loader once.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	private function load_inactive_integrations() {
+
+		if ( null === $this->inactive_integrations_loader ) {
+			return;
+		}
+
+		$loader                             = $this->inactive_integrations_loader;
+		$this->inactive_integrations_loader = null;
+
+		call_user_func( $loader );
 	}
 
 	/**
@@ -661,6 +709,8 @@ class Automator_Functions {
 	 * @return mixed|null
 	 */
 	public function get_all_integrations() {
+		$this->load_inactive_integrations();
+
 		return $this->all_integrations;
 	}
 

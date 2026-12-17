@@ -354,20 +354,19 @@ final class Automator_Abilities {
 				return false;
 			}
 		}
-		foreach ( array( 'execute_callback', 'permission_callback' ) as $property ) {
-			try {
-				$reflection = new ReflectionProperty( WP_Ability::class, $property );
-			} catch ( \ReflectionException $error ) {
-				return false;
-			}
-			if ( PHP_VERSION_ID < 80100 ) {
-				$reflection->setAccessible( true );
-			}
-			if ( $entry[ $property ] !== $reflection->getValue( $ability ) ) {
-				return false;
-			}
+		// The execute callback is the trust anchor: it runs authorized_context()
+		// itself, so it refuses whatever the permission check answered. Another
+		// plugin may wrap the permission callback, and on WordPress 7.1 filter its
+		// result; either can only add refusals, which then stand.
+		try {
+			$reflection = new ReflectionProperty( WP_Ability::class, 'execute_callback' );
+		} catch ( \ReflectionException $error ) {
+			return false;
 		}
-		return true;
+		if ( PHP_VERSION_ID < 80100 ) {
+			$reflection->setAccessible( true );
+		}
+		return $entry['execute_callback'] === $reflection->getValue( $ability );
 	}
 
 	/** Preserve MCP scope, or use the authenticated WordPress caller's native permissions. */

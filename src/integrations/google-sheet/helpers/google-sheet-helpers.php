@@ -2,6 +2,11 @@
 namespace Uncanny_Automator\Integrations\Google_Sheet;
 
 use Uncanny_Automator\App_Integrations\App_Helpers;
+use Uncanny_Automator\App_Integrations\App_Local_Token;
+use Uncanny_Automator\App_Integrations\App_V3_Route;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Helpers;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Capability_Discovery;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Exception;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -12,8 +17,25 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Class Google_Sheet_Helpers
  *
  * @property Google_Sheet_Api_Caller $api
+ *
+ * @method Google_Sheet_Route route()
  */
 class Google_Sheet_Helpers extends App_Helpers {
+
+	use App_V3_Route_Helpers;
+
+	/**
+	 * The trigger intent: its connection is the one the Google Sheets row triggers watch, so
+	 * an event another connection delivered runs none of them
+	 * ({@see App_Helpers::delivered_on_trigger_connection()}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Google_Sheet_Trigger_Intent
+	 */
+	protected function new_trigger_intent() {
+		return new Google_Sheet_Trigger_Intent();
+	}
 
 	/**
 	 * The uap_options table key for selecting the integration options.
@@ -73,6 +95,48 @@ class Google_Sheet_Helpers extends App_Helpers {
 	 */
 	const HASH_STRING = 'Uncanny Automator Pro Google Sheet Integration';
 
+	/**
+	 * The set-up check of the row triggers' key columns; built on first use, set by tests.
+	 *
+	 * @var Google_Sheet_Key_Check|null
+	 */
+	private $key_check = null;
+
+	/**
+	 * Which Google Sheets connection the site holds, and where its calls go.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return App_V3_Route
+	 */
+	protected function new_route(): App_V3_Route {
+		return new Google_Sheet_Route();
+	}
+
+	/**
+	 * The `/v2` grant, as the gate that deletes it once Sheets is proven on
+	 * `/v3` sees it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return App_Local_Token
+	 */
+	protected function new_local_token(): App_Local_Token {
+		return new Google_Sheet_Local_Token( $this, $this->api );
+	}
+
+	/**
+	 * The cached account info goes with the rest: Sheets keeps it in a transient of its own.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function clear_account_info_cache() {
+		parent::clear_account_info_cache();
+		delete_transient( self::RESOURCE_OWNER_KEY );
+	}
+
 	//
 	// Abstract overrides
 	//
@@ -87,38 +151,70 @@ class Google_Sheet_Helpers extends App_Helpers {
 		$this->set_credentials_option_name( self::OPTION_KEY );
 	}
 
+	/** Retain the local grant for /v2 actions while owing its optional account adoption. @since 8.3.0 */
+	public function store_credentials( $credentials ) {
+		$result = parent::store_credentials( $credentials );
+		( new Google_Sheet_Account_Adoption() )->request();
+		return $result;
+	}
+
+	/** Fence a late adoption before validation cleanup or explicit disconnect erases credentials. @since 8.3.0 */
+	public function delete_credentials() {
+		( new Google_Sheet_Account_Adoption() )->before_credentials_removed();
+		return parent::delete_credentials();
+	}
+
 	/**
-	 * Method get_account_info - Override to use transients.
+	 * Method get_account_info - Override to use transients. An account that
+	 * can't be read is an empty one.
 	 *
 	 * @return array The user info.
 	 */
 	public function get_account_info() {
-		$user_info = array(
-			'avatar_uri' => '',
-			'name'       => '',
-			'email'      => '',
-		);
+		try {
+			return $this->read_account_info();
+		} catch ( Exception $e ) {
+			return array(
+				'avatar_uri' => '',
+				'name'       => '',
+				'email'      => '',
+			);
+		}
+	}
 
+	/**
+	 * The connected account: as cached, else read now and cached. Unlike
+	 * get_account_info(), a read that fails throws, so the settings page can
+	 * say why.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array The user info.
+	 * @throws Exception When the account can't be read.
+	 */
+	public function read_account_info() {
 		$saved_user_info = get_transient( self::RESOURCE_OWNER_KEY );
 
 		if ( false !== $saved_user_info ) {
 			return $saved_user_info;
 		}
 
-		try {
-			$user = $this->api->get_user_info();
+		$user_info = array(
+			'avatar_uri' => '',
+			'name'       => '',
+			'email'      => '',
+		);
 
-			if ( empty( $user['data'] ) ) {
-				return $user_info;
-			}
+		$user = $this->api->get_user_info();
 
-			$user_info['name']       = $user['data']['name'];
-			$user_info['avatar_uri'] = $user['data']['picture'];
-			$user_info['email']      = $user['data']['email'];
-			$this->store_account_info( $user_info );
-		} catch ( Exception $e ) {
+		if ( empty( $user['data'] ) ) {
 			return $user_info;
 		}
+
+		$user_info['name']       = $user['data']['name'];
+		$user_info['avatar_uri'] = $user['data']['picture'];
+		$user_info['email']      = $user['data']['email'];
+		$this->store_account_info( $user_info );
 
 		return $user_info;
 	}
@@ -157,6 +253,197 @@ class Google_Sheet_Helpers extends App_Helpers {
 	}
 
 	/**
+	 * The linked spreadsheets the row triggers offer: those picked to watch
+	 * ({@see is_picked_to_watch()}), or every one while the grant holds
+	 * Google's full Drive access, which gets change notices for every file.
+	 * Google sends the platform change notices only for a spreadsheet the
+	 * signed-in user picked through the platform's picker, so a row trigger on
+	 * any other runs only at the platform's background recheck.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array Rows of get_spreadsheets().
+	 */
+	public function get_watchable_spreadsheets() {
+
+		$spreadsheets = $this->get_spreadsheets();
+
+		if ( $this->has_generic_drive_scope() ) {
+			return $spreadsheets;
+		}
+
+		return array_values( array_filter( $spreadsheets, array( $this, 'is_picked_to_watch' ) ) );
+	}
+
+	/**
+	 * Whether a linked spreadsheet was picked through the platform's picker
+	 * ({@see picked_to_watch()}). One linked with the released picker, in the
+	 * shape Google's in-page Picker saved it, has no mark.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $spreadsheet One linked row.
+	 *
+	 * @return bool
+	 */
+	public function is_picked_to_watch( $spreadsheet ) {
+		return is_array( $spreadsheet ) && true === ( $spreadsheet['watchable'] ?? null );
+	}
+
+	/**
+	 * A linked row marked as picked through the platform's picker, and when.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $spreadsheet One linked row.
+	 * @param int   $now         When it was picked, as a Unix time.
+	 *
+	 * @return array
+	 */
+	public function picked_to_watch( array $spreadsheet, $now ) {
+		$spreadsheet['watchable']    = true;
+		$spreadsheet['watchable_at'] = (int) $now;
+
+		return $spreadsheet;
+	}
+
+	/**
+	 * Mark one linked spreadsheet as picked to watch, when it isn't yet; the
+	 * list is written only when a row changes.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $spreadsheet_id The spreadsheet's id.
+	 * @param int    $now            When, as a Unix time.
+	 *
+	 * @return void
+	 */
+	public function mark_picked_to_watch( $spreadsheet_id, $now ) {
+		$this->change_marks(
+			function ( array $linked ) use ( $spreadsheet_id, $now ) {
+				foreach ( $linked as $index => $spreadsheet ) {
+					if ( is_array( $spreadsheet ) && (string) ( $spreadsheet['id'] ?? '' ) === (string) $spreadsheet_id && ! $this->is_picked_to_watch( $spreadsheet ) ) {
+						$linked[ $index ] = $this->picked_to_watch( $spreadsheet, $now );
+					}
+				}
+				return $linked;
+			}
+		);
+	}
+
+	/**
+	 * Take the "picked to watch" mark off one linked spreadsheet: the platform
+	 * said it was never picked (`sheets_not_picked`). The rest of the entry is
+	 * kept; the list is written only when a row changes.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $spreadsheet_id The spreadsheet's id.
+	 *
+	 * @return void
+	 */
+	public function unmark_picked_to_watch( $spreadsheet_id ) {
+		$this->change_marks(
+			function ( array $linked ) use ( $spreadsheet_id ) {
+				foreach ( $linked as $index => $spreadsheet ) {
+					if ( is_array( $spreadsheet ) && (string) ( $spreadsheet['id'] ?? '' ) === (string) $spreadsheet_id && $this->is_picked_to_watch( $spreadsheet ) ) {
+						unset( $linked[ $index ]['watchable'], $linked[ $index ]['watchable_at'] );
+					}
+				}
+				return $linked;
+			}
+		);
+	}
+
+	/**
+	 * Change the watch marks under the list's lock. The list is written only when a row changes. A mark that cannot
+	 * be saved (the list unreadable or busy) is skipped: the settings page that asked for it is drawn all the same,
+	 * and the next load asks again.
+	 *
+	 * @param callable $change Takes the stored list and returns it with the marks changed.
+	 *
+	 * @return void
+	 */
+	private function change_marks( callable $change ) {
+		try {
+			$this->change_spreadsheets( $change );
+		} catch ( \RuntimeException $unsaved ) {
+			unset( $unsaved );
+		}
+	}
+
+	/**
+	 * The email of the account a sign-in just gave, read through that sign-in's
+	 * own `/v2` grant whatever the `/v3` row says (seen live, 2026-11-21: after a
+	 * revoke, the revoked row sent the read to `/v3`, which refused it on the
+	 * site), '' when it can't be read.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function signed_in_email() {
+		return $this->api->on_route(
+			false,
+			function () {
+				return $this->connected_email();
+			}
+		);
+	}
+
+	/**
+	 * The email of the Google account Sheets is connected to, '' when it is not
+	 * connected: by the `/v2` grant, or on the shared Google account by the
+	 * site's own connection.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function connected_email() {
+
+		try {
+			$connected = $this->route()->is_shared_account() ? null !== $this->route()->connection() : ! empty( $this->get_credentials() );
+			if ( ! $connected ) {
+				return '';
+			}
+		} catch ( Exception $e ) {
+			return '';
+		}
+
+		$account = $this->get_account_info();
+
+		return is_array( $account ) && is_string( $account['email'] ?? null ) ? strtolower( trim( $account['email'] ) ) : '';
+	}
+
+	/**
+	 * Change the linked list from what the database holds now, under the option's lock.
+	 *
+	 * Every writer of the list changes it here: the picker save, a removal, the restore after a sign-in and the watch
+	 * marks. A read the database did not answer is never taken for an empty list, and a change another request made
+	 * between the read and the write is not lost.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param callable $change Takes the stored list and returns the new one.
+	 *
+	 * @return array The list now stored.
+	 * @throws \RuntimeException When the list could not be read, the lock stayed held or the write was not kept; nothing was written.
+	 */
+	public function change_spreadsheets( callable $change ) {
+
+		return (array) ( new Locked_Option_Change() )->change(
+			self::SPREADSHEETS_OPTIONS_KEY,
+			static function ( $stored ) use ( $change ) {
+				return $change( is_array( $stored ) ? $stored : array() );
+			},
+			array(),
+			false,
+			false
+		);
+	}
+
+	/**
 	 * Store spreadsheets.
 	 *
 	 * @param array $spreadsheets The spreadsheets to store.
@@ -187,7 +474,7 @@ class Google_Sheet_Helpers extends App_Helpers {
 	////////////////////////////////////////////////////////////
 
 	/**
-	 * Fetch spreadsheets for the top-level select.
+	 * Fetch spreadsheets for the actions' top-level select: every linked one.
 	 *
 	 * @param Remote_Data_Request $request The remote-data request.
 	 *
@@ -195,26 +482,93 @@ class Google_Sheet_Helpers extends App_Helpers {
 	 */
 	protected function remote_data_get_spreadsheets( $request ): array {
 		try {
-			$spreadsheets = $this->get_spreadsheets();
-			$options      = array(
-				array(
-					'text'  => esc_html_x( 'Please select a spreadsheet', 'Google Sheets', 'uncanny-automator' ),
-					'value' => '',
-				),
-			);
-
-			foreach ( $spreadsheets as $spreadsheet ) {
-				$options[] = array(
-					'value' => $spreadsheet['id'],
-					'text'  => $spreadsheet['name'],
-				);
-			}
-
-			return $this->remote_data_success( $options );
-
+			return $this->remote_data_success( $this->spreadsheet_options( $this->get_spreadsheets(), $request ) );
 		} catch ( Exception $e ) {
 			return $this->remote_data_error( $e->getMessage() );
 		}
+	}
+
+	/**
+	 * Fetch spreadsheets for the row triggers' top-level select: the ones
+	 * picked to watch ({@see get_watchable_spreadsheets()}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Remote_Data_Request $request The remote-data request.
+	 *
+	 * @return array
+	 */
+	protected function remote_data_get_watchable_spreadsheets( $request ): array {
+		try {
+			return $this->remote_data_success( $this->spreadsheet_options( $this->get_watchable_spreadsheets(), $request ) );
+		} catch ( Exception $e ) {
+			return $this->remote_data_error( $e->getMessage() );
+		}
+	}
+
+	/**
+	 * The Spreadsheet select's options: the prompt, each spreadsheet, then the
+	 * item's own saved spreadsheet when the list doesn't hold it.
+	 *
+	 * @param array                    $spreadsheets The rows to offer.
+	 * @param Remote_Data_Request|null $request      The remote-data request.
+	 *
+	 * @return array
+	 */
+	private function spreadsheet_options( array $spreadsheets, $request ) {
+		$options = array(
+			array(
+				'text'  => esc_html_x( 'Please select a spreadsheet', 'Google Sheets', 'uncanny-automator' ),
+				'value' => '',
+			),
+		);
+
+		foreach ( $spreadsheets as $spreadsheet ) {
+			$options[] = array(
+				'value' => $spreadsheet['id'],
+				'text'  => $spreadsheet['name'],
+			);
+		}
+
+		$saved = $this->saved_spreadsheet_option( $request, array_column( $spreadsheets, 'id' ) );
+		if ( null !== $saved ) {
+			$options[] = $saved;
+		}
+
+		return $options;
+	}
+
+	/**
+	 * The spreadsheet the item being edited saved, when the list offered doesn't
+	 * hold it (Disconnect empties the linked list, and the row triggers offer
+	 * only the spreadsheets picked to watch), under the name the builder saved
+	 * or else its id: a saved trigger or action never opens without its own
+	 * spreadsheet, and its worksheet and columns load from it as before.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Remote_Data_Request|null $request The remote-data request.
+	 * @param string[]                 $listed  The ids already offered.
+	 *
+	 * @return array{value: string, text: string}|null
+	 */
+	private function saved_spreadsheet_option( $request, array $listed ) {
+		$item = null !== $request ? $request->get_item_id() : 0;
+		if ( 0 === $item ) {
+			return null;
+		}
+
+		$id = (string) get_post_meta( $item, 'GSSPREADSHEET', true );
+		if ( '' === $id || in_array( $id, $listed, true ) ) {
+			return null;
+		}
+
+		$name = sanitize_text_field( (string) get_post_meta( $item, 'GSSPREADSHEET_readable', true ) );
+
+		return array(
+			'value' => $id,
+			'text'  => '' !== $name ? $name : $id,
+		);
 	}
 
 	/**
@@ -316,6 +670,90 @@ class Google_Sheet_Helpers extends App_Helpers {
 		return $this->remote_data_success( $fields );
 	}
 
+	/**
+	 * The headers of the worksheet's first row, for the row triggers' key column
+	 * and watched columns. Each header is its own value, exactly as written: the
+	 * platform matches header text byte for byte. A column with no header is left
+	 * out, because nothing can name it; two columns with one header are refused,
+	 * because the platform could not tell them apart.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Remote_Data_Request $request The remote-data request.
+	 *
+	 * @return array
+	 */
+	protected function remote_data_get_column_headers( $request ): array {
+		$spreadsheet_id = $request->get_field_value( 'GSSPREADSHEET' );
+		$worksheet_id   = $request->get_field_value( 'GSWORKSHEET' );
+
+		if ( '' === $spreadsheet_id ) {
+			return $this->remote_data_error( esc_html_x( 'Please select a spreadsheet', 'Google Sheets', 'uncanny-automator' ) );
+		}
+
+		if ( '' === $worksheet_id ) {
+			return $this->remote_data_error( esc_html_x( 'Please select a worksheet', 'Google Sheets', 'uncanny-automator' ) );
+		}
+
+		try {
+			$headers = $this->api->get_header_row( $spreadsheet_id, $this->calculate_hash( $worksheet_id ) );
+		} catch ( Exception $e ) {
+			return $this->remote_data_error( $e->getMessage() );
+		}
+
+		$options = array();
+		foreach ( $headers as $header ) {
+			if ( '' === $header ) {
+				continue;
+			}
+			if ( isset( $options[ $header ] ) ) {
+				return $this->remote_data_error(
+					sprintf(
+						/* translators: %s: A column header */
+						esc_html_x( 'Two columns in row 1 are named “%s”. Give each a different name in the sheet, then choose the columns again.', 'Google Sheets', 'uncanny-automator' ),
+						esc_html( $header )
+					)
+				);
+			}
+			$options[ $header ] = array(
+				'value' => $header,
+				'text'  => $header,
+			);
+		}
+
+		if ( array() === $options ) {
+			return $this->remote_data_error( esc_html_x( 'Row 1 of this worksheet has no column names. Name the columns in row 1, then choose them here.', 'Google Sheets', 'uncanny-automator' ) );
+		}
+
+		return $this->remote_data_success( array_values( $options ) );
+	}
+
+	/**
+	 * The set-up check of a row trigger's key columns, for the read-only Key
+	 * check field: what refuses the key is the field's error, anything else its
+	 * value, as plain text (Google_Sheet_Key_Check::verdict()). It runs when the
+	 * key columns change.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Remote_Data_Request $request The remote-data request.
+	 *
+	 * @return array
+	 */
+	protected function remote_data_get_key_check( $request ): array {
+		$values  = $request->get_values();
+		$verdict = $this->key_check()->verdict( array_intersect_key( $values, array_flip( array( 'GSSPREADSHEET', 'GSWORKSHEET', 'GSKEYCOLUMNS', 'GSWATCHEDCOLUMNS' ) ) ) );
+
+		if ( '' !== $verdict['refusal'] ) {
+			return $this->remote_data_error( $verdict['refusal'] );
+		}
+
+		return array(
+			'success' => true,
+			'value'   => wp_specialchars_decode( $verdict['note'], ENT_QUOTES ),
+		);
+	}
+
 	//
 	// Scopes
 	//
@@ -395,7 +833,7 @@ class Google_Sheet_Helpers extends App_Helpers {
 	 */
 	public function has_generic_drive_scope() {
 		$scopes = $this->get_client_scopes();
-		return is_array( $scopes ) && in_array( 'https://www.googleapis.com/auth/drive', $scopes, true );
+		return is_array( $scopes ) && in_array( self::LEGACY_SCOPE_DRIVE, $scopes, true );
 	}
 
 	//
@@ -497,32 +935,62 @@ class Google_Sheet_Helpers extends App_Helpers {
 	//
 
 	/**
-	 * Get spreadsheet field configuration.
+	 * The actions' Spreadsheet field: every linked spreadsheet.
 	 *
 	 * @return array
 	 */
 	public function get_spreadsheet_field() {
-		// The builder renders a description as Markdown, so the link is a Markdown link.
-		$description = sprintf(
+		return $this->spreadsheet_field(
+			/* translators: 1: Opens the link to the settings page. 2: Closes it. */
 			esc_html_x(
-				"If you don't see your spreadsheet or haven't selected any files yet, please go to the %1\$ssettings page%2\$s to add them.",
+				'Not listed? Pick it on the %1$ssettings page%2$s.',
 				'Google Sheets',
 				'uncanny-automator'
 			),
-			'[',
-			'](' . esc_url( $this->get_settings_page_url() ) . ')'
+			'spreadsheets'
 		);
+	}
 
+	/**
+	 * The row triggers' Spreadsheet field: the spreadsheets picked to watch
+	 * ({@see get_watchable_spreadsheets()}), and the item's own saved one.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array
+	 */
+	public function get_watchable_spreadsheet_field() {
+		return $this->spreadsheet_field(
+			/* translators: 1: Opens the link to the settings page. 2: Closes it. */
+			esc_html_x(
+				"Don't see it? Pick it with Select new sheet(s) on the %1\$ssettings page%2\$s.",
+				'Google Sheets',
+				'uncanny-automator'
+			),
+			'watchable_spreadsheets'
+		);
+	}
+
+	/**
+	 * The Spreadsheet field, its description linking to the settings page.
+	 *
+	 * @param string $description Escaped, with %1$s and %2$s around the link text.
+	 * @param string $segment     The remote-data segment of its options.
+	 *
+	 * @return array
+	 */
+	private function spreadsheet_field( $description, $segment ) {
 		return array(
 			'option_code'           => 'GSSPREADSHEET',
 			'label'                 => esc_html_x( 'Spreadsheet', 'Google Sheets', 'uncanny-automator' ),
-			'description'           => $description,
+			// The builder renders a description as Markdown, so the link is a Markdown link.
+			'description'           => sprintf( $description, '[', '](' . esc_url( $this->get_settings_page_url() ) . ')' ),
 			'input_type'            => 'select',
 			'required'              => true,
 			'options'               => array(),
 			'supports_custom_value' => false,
 			'options_show_id'       => false,
-			'remote_data'           => $this->remote_data_load_config( 'spreadsheets' ),
+			'remote_data'           => $this->remote_data_load_config( $segment ),
 		);
 	}
 
@@ -542,6 +1010,200 @@ class Google_Sheet_Helpers extends App_Helpers {
 			'supports_custom_value' => false,
 			'remote_data'           => $this->remote_data_parent_config( 'worksheets', array( 'GSSPREADSHEET' ) ),
 		);
+	}
+
+	/**
+	 * Key columns field of the row triggers: one to three headers whose values
+	 * together tell rows apart, stored as a JSON list. Its tokens are built from
+	 * the choice, so the field offers none of its own.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array
+	 */
+	public function get_key_columns_field() {
+		return array(
+			'option_code'              => 'GSKEYCOLUMNS',
+			'label'                    => esc_html_x( 'Key columns', 'Google Sheets', 'uncanny-automator' ),
+			'description'              => esc_html_x( 'Must differ in every row, like Order ID and Email. Empty keys are skipped.', 'Google Sheets', 'uncanny-automator' ),
+			'input_type'               => 'select',
+			'required'                 => true,
+			'supports_multiple_values' => true,
+			'supports_custom_value'    => false,
+			'options'                  => array(),
+			'options_show_id'          => false,
+			'relevant_tokens'          => array(),
+			'remote_data'              => $this->remote_data_parent_config( 'column_headers', array( 'GSWORKSHEET' ) ),
+		);
+	}
+
+	/**
+	 * Key check field of the row triggers: read-only, it shows what the set-up
+	 * check found each time the key columns change. Saving runs the check again
+	 * (Google_Sheet_Key_Check_Refusals).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array
+	 */
+	public function get_key_check_field() {
+		return array(
+			'option_code'     => 'GSKEYCHECK',
+			'label'           => esc_html_x( 'Key column uniqueness', 'Google Sheets', 'uncanny-automator' ),
+			'input_type'      => 'text',
+			'read_only'       => true,
+			'required'        => false,
+			'supports_tokens' => false,
+			'relevant_tokens' => array(),
+			'remote_data'     => $this->remote_data_parent_config( 'key_check', array( 'GSKEYCOLUMNS' ) ),
+		);
+	}
+
+	/**
+	 * Watched columns field of the row triggers, stored as a JSON list of headers.
+	 * Its tokens are built from the choice, so the field offers none of its own.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $description What the columns do in this trigger, before how the sheet is checked.
+	 *
+	 * @return array
+	 */
+	public function get_watched_columns_field( $description ) {
+		return array(
+			'option_code'              => 'GSWATCHEDCOLUMNS',
+			'label'                    => esc_html_x( 'Columns', 'Google Sheets', 'uncanny-automator' ),
+			'description'              => $description,
+			'input_type'               => 'select',
+			'required'                 => true,
+			'supports_multiple_values' => true,
+			'supports_custom_value'    => false,
+			'options'                  => array(),
+			'options_show_id'          => false,
+			'relevant_tokens'          => array(),
+			'remote_data'              => $this->remote_data_parent_config( 'column_headers', array( 'GSWORKSHEET' ) ),
+		);
+	}
+
+	/**
+	 * How the platform reads a sheet, said under the fields of both row triggers.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function row_trigger_timing_help() {
+		return esc_html_x( "Rows already in the sheet don't run this recipe. Several edits to one row run it once, and rows written by an app or script count too.", 'Google Sheets', 'uncanny-automator' );
+	}
+
+	/**
+	 * Whether the row triggers run: the platform takes
+	 * configured Sheets targets, and the site turned on Enable triggers on the
+	 * Google Sheets settings page. The switch is stored as 'on'/'off' as well as
+	 * booleans, as App_Webhooks stores it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	public function triggers_enabled() {
+		return 0 < ( new Capability_Discovery() )->trigger_intent_version( 'google_sheets' )
+			&& filter_var( automator_get_option( 'automator_google_sheets_triggers_enabled', false ), FILTER_VALIDATE_BOOLEAN );
+	}
+
+	/**
+	 * Google's numeric tab id of a row trigger's worksheet. The first tab is stored
+	 * as the 9-character hash; "-1" and anything that is not a tab id are no tab.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $meta The trigger's meta.
+	 *
+	 * @return int|null
+	 */
+	public function tab_id( array $meta ) {
+		$stored = isset( $meta['GSWORKSHEET'] ) && is_scalar( $meta['GSWORKSHEET'] ) ? (string) $meta['GSWORKSHEET'] : '';
+		if ( '' === $stored || '-1' === $stored ) {
+			return null;
+		}
+
+		$tab = (string) $this->calculate_hash( $stored );
+
+		return ctype_digit( $tab ) ? (int) $tab : null;
+	}
+
+	/**
+	 * The headers a row trigger watches, in the order they were chosen, without
+	 * empty or repeated entries. Stored as a JSON list.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $meta The trigger's meta.
+	 *
+	 * @return string[]
+	 */
+	public function watched_headers( array $meta ) {
+		return $this->stored_headers( $meta['GSWATCHEDCOLUMNS'] ?? array() );
+	}
+
+	/**
+	 * The headers of a row trigger's key: one to three, without empty or repeated
+	 * entries, sorted in byte order as the platform stores them, so the order they
+	 * were picked in does not matter. Stored as a JSON list; anything else, or more
+	 * than three, is no key.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $meta The trigger's meta.
+	 *
+	 * @return string[]
+	 */
+	public function key_headers( array $meta ) {
+		$headers = $this->stored_headers( $meta['GSKEYCOLUMNS'] ?? array() );
+		if ( 3 < count( $headers ) ) {
+			return array();
+		}
+
+		sort( $headers, SORT_STRING );
+
+		return $headers;
+	}
+
+	/**
+	 * @return Google_Sheet_Key_Check
+	 */
+	private function key_check() {
+		if ( null === $this->key_check ) {
+			$this->key_check = new Google_Sheet_Key_Check( $this );
+		}
+
+		return $this->key_check;
+	}
+
+	/**
+	 * A stored list of headers, in the order they were chosen, without empty or
+	 * repeated entries. The builder stores a multiple select as a JSON list.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $stored The stored value.
+	 *
+	 * @return string[]
+	 */
+	public function stored_headers( $stored ) {
+		$decoded = is_string( $stored ) ? json_decode( $stored, true ) : $stored;
+		if ( ! is_array( $decoded ) ) {
+			return array();
+		}
+
+		$headers = array();
+		foreach ( $decoded as $header ) {
+			if ( is_string( $header ) && '' !== $header && ! in_array( $header, $headers, true ) ) {
+				$headers[] = $header;
+			}
+		}
+
+		return $headers;
 	}
 }
 

@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Server;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change_Busy_Exception;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Atomic_Option_Lock;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Token_Manager;
 
@@ -165,9 +168,15 @@ final class OAuth_Client_Registry {
 				$record['secret_hash'] = password_hash( $secret, PASSWORD_DEFAULT );
 			}
 
-			$clients               = $this->get_clients( true );
-			$clients[ $client_id ] = $record;
-			if ( ! update_option( self::OPTION_NAME, $clients, false ) ) {
+			$saved = $this->change_option(
+				self::OPTION_NAME,
+				static function ( array $clients ) use ( $client_id, $record ): array {
+					$clients[ $client_id ] = $record;
+
+					return $clients;
+				}
+			);
+			if ( ! $saved ) {
 				return false;
 			}
 
@@ -195,24 +204,32 @@ final class OAuth_Client_Registry {
 		}
 
 		try {
-			$clients = $this->get_clients( true );
-			if (
-				! isset( $clients[ $client_id ] )
-				|| ! is_array( $clients[ $client_id ] )
-				|| 'dcr' !== ( $clients[ $client_id ]['source'] ?? '' )
-				|| empty( $clients[ $client_id ]['active'] )
-			) {
-				return false;
-			}
+			$approved = false;
+			$saved    = $this->change_option(
+				self::OPTION_NAME,
+				static function ( array $clients ) use ( $client_id, &$approved ): array {
+					if (
+						! isset( $clients[ $client_id ] )
+						|| ! is_array( $clients[ $client_id ] )
+						|| 'dcr' !== ( $clients[ $client_id ]['source'] ?? '' )
+						|| empty( $clients[ $client_id ]['active'] )
+					) {
+						return $clients;
+					}
 
-			if ( ! empty( $clients[ $client_id ]['approved_at'] ) ) {
-				return true;
-			}
+					$approved = true;
+					if ( ! empty( $clients[ $client_id ]['approved_at'] ) ) {
+						return $clients;
+					}
 
-			$clients[ $client_id ]['approved_at'] = time();
-			unset( $clients[ $client_id ]['pending_expires_at'] );
+					$clients[ $client_id ]['approved_at'] = time();
+					unset( $clients[ $client_id ]['pending_expires_at'] );
 
-			return update_option( self::OPTION_NAME, $clients, false );
+					return $clients;
+				}
+			);
+
+			return $saved && $approved;
 
 		} finally {
 			$this->lock->release( self::REGISTRY_LOCK, $owner );
@@ -254,32 +271,40 @@ final class OAuth_Client_Registry {
 				return false;
 			}
 
-			$clients = $this->get_clients( true );
-			if ( isset( $clients[ $client_id ] ) ) {
-				if ( 'cimd' !== ( $clients[ $client_id ]['source'] ?? '' ) || empty( $clients[ $client_id ]['active'] ) ) {
-					return false;
+			$accepted = false;
+			$saved    = $this->change_option(
+				self::OPTION_NAME,
+				static function ( array $clients ) use ( $client_id, $name, $redirect_uris, &$accepted ): array {
+					if ( isset( $clients[ $client_id ] ) ) {
+						if ( 'cimd' !== ( $clients[ $client_id ]['source'] ?? '' ) || empty( $clients[ $client_id ]['active'] ) ) {
+							return $clients;
+						}
+
+						$accepted                               = true;
+						$clients[ $client_id ]['name']          = $name;
+						$clients[ $client_id ]['redirect_uris'] = $redirect_uris;
+						$clients[ $client_id ]['approved_at']   = time();
+
+						return $clients;
+					}
+
+					$accepted              = true;
+					$clients[ $client_id ] = array(
+						'client_id'     => $client_id,
+						'name'          => $name,
+						'type'          => 'public',
+						'redirect_uris' => $redirect_uris,
+						'source'        => 'cimd',
+						'active'        => true,
+						'created_at'    => time(),
+						'approved_at'   => time(),
+					);
+
+					return $clients;
 				}
-
-				$clients[ $client_id ]['name']          = $name;
-				$clients[ $client_id ]['redirect_uris'] = $redirect_uris;
-				$clients[ $client_id ]['approved_at']   = time();
-
-				return update_option( self::OPTION_NAME, $clients, false )
-					|| $clients === $this->get_clients( true );
-			}
-
-			$clients[ $client_id ] = array(
-				'client_id'     => $client_id,
-				'name'          => $name,
-				'type'          => 'public',
-				'redirect_uris' => $redirect_uris,
-				'source'        => 'cimd',
-				'active'        => true,
-				'created_at'    => time(),
-				'approved_at'   => time(),
 			);
 
-			return update_option( self::OPTION_NAME, $clients, false );
+			return $saved && $accepted;
 
 		} finally {
 			$this->lock->release( self::REGISTRY_LOCK, $owner );
@@ -443,20 +468,32 @@ final class OAuth_Client_Registry {
 		}
 
 		try {
-			$revoked               = $this->read_registry_option( self::REVOKED_OPTION, true );
-			$revoked               = is_array( $revoked ) ? $revoked : array();
-			$revoked[ $client_id ] = time();
-			$stored                = update_option( self::REVOKED_OPTION, $revoked, false ) || $this->is_revoked( $client_id, true );
+			// The marker is the authority: it is saved first, from what the database holds now, and a read
+			// that failed saves nothing, so it never un-revokes the clients revoked before.
+			$stored = $this->change_option(
+				self::REVOKED_OPTION,
+				static function ( array $revoked ) use ( $client_id ): array {
+					$revoked[ $client_id ] = time();
+
+					return $revoked;
+				}
+			);
 			if ( ! $stored ) {
 				return false;
 			}
 
-			$clients = $this->get_clients( true );
-			if ( isset( $clients[ $client_id ] ) ) {
-				$clients[ $client_id ]['active']     = false;
-				$clients[ $client_id ]['revoked_at'] = time();
-				update_option( self::OPTION_NAME, $clients, false );
-			}
+			// The record's own flag is presentation: public_record() overlays the marker, so a failure here is not one.
+			$this->change_option(
+				self::OPTION_NAME,
+				static function ( array $clients ) use ( $client_id ): array {
+					if ( isset( $clients[ $client_id ] ) ) {
+						$clients[ $client_id ]['active']     = false;
+						$clients[ $client_id ]['revoked_at'] = time();
+					}
+
+					return $clients;
+				}
+			);
 
 			return true;
 
@@ -485,14 +522,14 @@ final class OAuth_Client_Registry {
 				return false;
 			}
 
-			$clients = $this->get_clients( true );
-			if ( ! isset( $clients[ $client_id ] ) ) {
-				return true;
-			}
+			return $this->change_option(
+				self::OPTION_NAME,
+				static function ( array $clients ) use ( $client_id ): array {
+					unset( $clients[ $client_id ] );
 
-			unset( $clients[ $client_id ] );
-
-			return update_option( self::OPTION_NAME, $clients, false );
+					return $clients;
+				}
+			);
 
 		} finally {
 			$this->lock->release( self::REGISTRY_LOCK, $owner );
@@ -522,25 +559,35 @@ final class OAuth_Client_Registry {
 		}
 
 		try {
-			$clients = $this->get_clients( true );
-			if ( ! isset( $clients[ $client_id ] ) || empty( $clients[ $client_id ]['active'] ) ) {
-				return false;
-			}
-
 			$normalized = $this->normalize_redirect_uris( array( $redirect_uri ) );
 			if ( array() === $normalized ) {
 				return false;
 			}
 
-			$existing = (array) ( $clients[ $client_id ]['redirect_uris'] ?? array() );
-			if ( array() !== $existing ) {
-				return in_array( $normalized[0], $existing, true );
-			}
+			$bound = false;
+			$saved = $this->change_option(
+				self::OPTION_NAME,
+				static function ( array $clients ) use ( $client_id, $normalized, &$bound ): array {
+					if ( ! isset( $clients[ $client_id ] ) || empty( $clients[ $client_id ]['active'] ) ) {
+						return $clients;
+					}
 
-			$clients[ $client_id ]['redirect_uris']     = $normalized;
-			$clients[ $client_id ]['redirect_bound_at'] = time();
+					$existing = (array) ( $clients[ $client_id ]['redirect_uris'] ?? array() );
+					if ( array() !== $existing ) {
+						$bound = in_array( $normalized[0], $existing, true );
 
-			return update_option( self::OPTION_NAME, $clients, false );
+						return $clients;
+					}
+
+					$bound                                      = true;
+					$clients[ $client_id ]['redirect_uris']     = $normalized;
+					$clients[ $client_id ]['redirect_bound_at'] = time();
+
+					return $clients;
+				}
+			);
+
+			return $saved && $bound;
 
 		} finally {
 			$this->lock->release( self::REGISTRY_LOCK, $owner );
@@ -721,6 +768,46 @@ final class OAuth_Client_Registry {
 	 */
 	private static function character_length( string $value ): int {
 		return function_exists( 'mb_strlen' ) ? mb_strlen( $value, 'UTF-8' ) : strlen( $value );
+	}
+
+	/**
+	 * Change a registry option from what the database holds now, under the option's lock.
+	 *
+	 * The caller holds the registry lock, which orders the registry and the revocation list. This is the lock that
+	 * keeps each option's change from being lost: the value is read from the database and a read that failed
+	 * changes nothing, so it never reads as "no client" and writes the list back without every other client in it.
+	 *
+	 * @param string   $option The option.
+	 * @param callable $change Takes the stored map and returns the one to save; the same map saves nothing.
+	 *
+	 * @return bool Whether the change was made (or needed no change). False when the database did not answer or
+	 *              the lock stayed held; nothing was changed, and {@see self::mutation_was_busy()} says if trying again can.
+	 */
+	private function change_option( string $option, callable $change ): bool {
+		try {
+			( Locked_Option_Change::for_wordpress() )->change(
+				$option,
+				static function ( $stored ) use ( $change ): array {
+					if ( ! is_array( $stored ) ) {
+						// Never written over: what is stored is not a map of clients.
+						throw new RuntimeException( 'The stored registry is not a list.' );
+					}
+
+					return $change( $stored );
+				},
+				array(),
+				false,
+				false
+			);
+		} catch ( Locked_Option_Change_Busy_Exception $busy ) {
+			$this->mutation_busy = true;
+
+			return false;
+		} catch ( RuntimeException $unread ) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

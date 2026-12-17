@@ -64,11 +64,15 @@ class Recipe_Status_Resolver {
 		Automator_Status::BLOCKED_ON_DEPENDENCY  => 3,
 		Automator_Status::IN_PROGRESS_WITH_ERROR => 4,
 		Automator_Status::COMPLETED_WITH_ERRORS  => 5,
+		Automator_Status::OUTCOME_UNKNOWN        => 5,
 		Automator_Status::FAILED                 => 6,
 	);
 
 	/**
 	 * Action statuses that always count as "actionable errors" for recipe escalation.
+	 *
+	 * OUTCOME_UNKNOWN is one: the step is unresolved, not failed, but only the
+	 * customer can check the app, so a run holding one must not read Completed.
 	 *
 	 * NOT_COMPLETED is intentionally NOT here. A NOT_COMPLETED(0) row is the
 	 * transient initial state every action passes through: create_action() writes
@@ -89,6 +93,7 @@ class Recipe_Status_Resolver {
 		Automator_Status::COMPLETED_WITH_ERRORS  => true,
 		Automator_Status::FAILED                 => true,
 		Automator_Status::IN_PROGRESS_WITH_ERROR => true,
+		Automator_Status::OUTCOME_UNKNOWN        => true,
 	);
 
 	/**

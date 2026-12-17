@@ -15,6 +15,26 @@ use WP_REST_Server;
 class Mailchimp_Webhooks extends App_Webhooks {
 
 	/**
+	 * Which route runs the released triggers; built on first use.
+	 *
+	 * @var Mailchimp_Trigger_Move|null
+	 */
+	private $move;
+
+	/**
+	 * Give the webhook the move it asks.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Mailchimp_Trigger_Move $move The move.
+	 *
+	 * @return void
+	 */
+	public function set_move( Mailchimp_Trigger_Move $move ) {
+		$this->move = $move;
+	}
+
+	/**
 	 * Set webhook properties.
 	 *
 	 * @return void
@@ -108,11 +128,44 @@ class Mailchimp_Webhooks extends App_Webhooks {
 		// Log the event.
 		$this->log_event( 'Automator received webhook data from Mailchimp of type: ' . $type );
 
+		// A released trigger runs here only while its audience has not moved to the platform's delivery.
+		if ( ! $this->site_runs( $type, $parsed_data ) ) {
+			$this->log_event( 'Mailchimp webhook of type ' . $type . ' left to the platform: its audience moved.' );
+			return array();
+		}
+
 		// Return event-type-specific action name.
 		return array(
 			'action_name'   => 'automator_mailchimp_webhook_received_' . $type,
 			'action_params' => array( $parsed_data ),
 		);
+	}
+
+	/**
+	 * Whether this route runs an event: every event but a released trigger's on an audience that moved, and the copy
+	 * of an event that already ran on the other route ({@see Mailchimp_Trigger_Move}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $type        The event type.
+	 * @param array  $parsed_data Mailchimp's body.
+	 *
+	 * @return bool
+	 */
+	private function site_runs( $type, $parsed_data ) {
+		$data     = is_array( $parsed_data['data'] ?? null ) ? $parsed_data['data'] : array();
+		$list_id  = is_string( $data['list_id'] ?? null ) ? $data['list_id'] : '';
+		$fired_at = is_string( $parsed_data['fired_at'] ?? null ) ? $parsed_data['fired_at'] : '';
+
+		if ( ! Mailchimp_Trigger_Events::is_released( $type ) || '' === $list_id ) {
+			return true;
+		}
+
+		if ( null === $this->move ) {
+			$this->move = new Mailchimp_Trigger_Move();
+		}
+
+		return $this->move->arrive( Mailchimp_Trigger_Move::ROUTE_SITE, $type, $list_id, $fired_at, $data );
 	}
 
 	/**

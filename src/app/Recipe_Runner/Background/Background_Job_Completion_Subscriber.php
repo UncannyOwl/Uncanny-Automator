@@ -51,10 +51,11 @@ final class Background_Job_Completion_Subscriber {
 	 * @param mixed $error      `{ code, type, description, message }` on failure.
 	 * @param mixed $credits    Credits block.
 	 * @param mixed $request_id The platform request id.
+	 * @param mixed $warnings   The steps the job did not complete although it did, `{ type, description }` each.
 	 *
 	 * @return void
 	 */
-	public function on_completion( $job_id, $status = '', $result = array(), $error = array(), $credits = array(), $request_id = '' ): void {
+	public function on_completion( $job_id, $status = '', $result = array(), $error = array(), $credits = array(), $request_id = '', $warnings = array() ): void {
 
 		$job = $this->jobs->find_by_job_id( (string) $job_id );
 		if ( null === $job ) {
@@ -69,7 +70,8 @@ final class Background_Job_Completion_Subscriber {
 				is_array( $result ) ? $result : array(),
 				is_array( $error ) ? $error : array(),
 				is_array( $credits ) ? $credits : array(),
-				(string) $request_id
+				(string) $request_id,
+				is_array( $warnings ) ? $warnings : array()
 			)
 		);
 	}

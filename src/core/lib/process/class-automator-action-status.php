@@ -80,6 +80,19 @@ class Automator_Status {
 	const BLOCKED_ON_DEPENDENCY = 15;
 
 	/**
+	 * Unresolved: the Automator App Platform answered OUTCOME_UNKNOWN, so the
+	 * action's write may or may not have reached the app. Neither failed nor
+	 * completed. Finished: nothing runs it again, and the steps waiting on it
+	 * are skipped. The run reads Completed with errors, because only the
+	 * customer can check the app.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var int
+	 */
+	const OUTCOME_UNKNOWN = 16;
+
+	/**
 	 * Action status name
 	 *
 	 * @param int $status
@@ -113,6 +126,7 @@ class Automator_Status {
 			self::FAILED                 => esc_attr_x( 'Failed', 'Recipe log status', 'uncanny-automator' ),
 			self::IN_PROGRESS_WITH_ERROR => esc_attr_x( 'In progress with errors', 'Recipe log status', 'uncanny-automator' ),
 			self::BLOCKED_ON_DEPENDENCY  => esc_attr_x( 'Blocked on dependency', 'Recipe log status', 'uncanny-automator' ),
+			self::OUTCOME_UNKNOWN        => esc_attr_x( 'Outcome unknown', 'Recipe log status', 'uncanny-automator' ),
 		);
 	}
 
@@ -129,6 +143,7 @@ class Automator_Status {
 			self::DID_NOTHING,
 			self::COMPLETED_WITH_NOTICE,
 			self::FAILED,
+			self::OUTCOME_UNKNOWN,
 		);
 
 		return apply_filters( 'automator_status_finished', $finished_statuses );
@@ -174,6 +189,7 @@ class Automator_Status {
 				self::FAILED                 => 'failed',
 				self::IN_PROGRESS_WITH_ERROR => 'in-progress-with-errors',
 				self::BLOCKED_ON_DEPENDENCY  => 'blocked-on-dependency',
+				self::OUTCOME_UNKNOWN        => 'outcome-unknown',
 			),
 			$status
 		);

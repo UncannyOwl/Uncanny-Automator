@@ -1,6 +1,8 @@
 <?php
 
 namespace Uncanny_Automator\Integrations\Learndash;
+
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
 use Uncanny_Automator\Learndash_Helpers;
 
 /**
@@ -39,7 +41,6 @@ class LD_MARKCOURSEDONE extends \Uncanny_Automator\Recipe\Action {
 		$this->set_readable_sentence(
 			esc_html_x( 'Mark {{a course}} complete for the user', 'LearnDash', 'uncanny-automator' )
 		);
-
 	}
 
 	/**
@@ -168,22 +169,24 @@ class LD_MARKCOURSEDONE extends \Uncanny_Automator\Recipe\Action {
 	 */
 	private function mark_quiz_complete( $user_id, $course_id = null ) {
 
+		// The list belongs to this run: a later run of this action object must not mark these quizzes for another learner.
+		$quiz_list       = $this->quiz_list;
+		$this->quiz_list = array();
+
 		$quizzes = learndash_get_course_quiz_list( $course_id, $user_id );
 
 		if ( $quizzes ) {
 			foreach ( $quizzes as $quiz ) {
-				$this->quiz_list[ $quiz['post']->ID ] = 0;
+				$quiz_list[ $quiz['post']->ID ] = 0;
 			}
 		}
 
 		$quizz_progress = array();
+		$activities     = array();
 
-		if ( ! empty( $this->quiz_list ) ) {
+		if ( ! empty( $quiz_list ) ) {
 
-			$usermeta       = get_user_meta( $user_id, '_sfwd-quizzes', true );
-			$quizz_progress = empty( $usermeta ) ? array() : $usermeta;
-
-			foreach ( $this->quiz_list as $quiz_id => $quiz ) {
+			foreach ( $quiz_list as $quiz_id => $quiz ) {
 
 				$quiz_meta = get_post_meta( $quiz_id, '_sfwd-quiz', true );
 
@@ -220,24 +223,33 @@ class LD_MARKCOURSEDONE extends \Uncanny_Automator\Recipe\Action {
 				}
 
 				// Then we add the quiz entry to the activity database.
-				learndash_update_user_activity(
-					array(
-						'course_id'          => $course_id,
-						'user_id'            => $user_id,
-						'post_id'            => $quiz_id,
-						'activity_type'      => 'quiz',
-						'activity_action'    => 'insert',
-						'activity_status'    => true,
-						'activity_started'   => $quizdata['time'],
-						'activity_completed' => $quizdata['time'],
-						'activity_meta'      => $quizdata,
-					)
+				$activities[] = array(
+					'course_id'          => $course_id,
+					'user_id'            => $user_id,
+					'post_id'            => $quiz_id,
+					'activity_type'      => 'quiz',
+					'activity_action'    => 'insert',
+					'activity_status'    => true,
+					'activity_started'   => $quizdata['time'],
+					'activity_completed' => $quizdata['time'],
+					'activity_meta'      => $quizdata,
 				);
 			}
 		}
 
 		if ( ! empty( $quizz_progress ) ) {
-			update_user_meta( $user_id, '_sfwd-quizzes', $quizz_progress );
+			// The history first: a failed write stops here, before any activity says the quizzes were taken.
+			try {
+				Ld_Helpers::append_quiz_attempts( $user_id, $quizz_progress );
+			} catch ( \RuntimeException $unchanged ) {
+				throw Action_Error_Exception::execution_failed( esc_html_x( 'The quiz history could not be updated, so the quizzes were not marked complete. Try again.', 'LearnDash', 'uncanny-automator' ) );
+			}
+
+			foreach ( $activities as $activity ) {
+				if ( ! learndash_update_user_activity( $activity ) ) {
+					throw Action_Error_Exception::execution_failed( esc_html_x( 'LearnDash did not record the quiz activity. The quiz history was updated; check the quiz record and run the action again.', 'LearnDash', 'uncanny-automator' ) );
+				}
+			}
 		}
 	}
 }

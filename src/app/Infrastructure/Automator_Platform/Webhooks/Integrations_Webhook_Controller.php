@@ -610,7 +610,7 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 	 * `automator_platform_async_completed` from the row. A job this site never recorded drains under the shared
 	 * bucket, where the subscriber logs and ignores it. The inbox's UNIQUE (job_id, payload_type) is the dedupe.
 	 *
-	 * @param array<string, mixed> $data     The completion: job_id, status, result, error, credits, request_id.
+	 * @param array<string, mixed> $data     The completion: job_id, status, result, error, credits, request_id, warnings.
 	 * @param array<string, mixed> $envelope The full envelope, for the ordering key.
 	 *
 	 * @return int|null The drain bucket, or null when the event carries no job id.
@@ -638,6 +638,8 @@ final class Integrations_Webhook_Controller implements Durable_Webhook_Handler, 
 				'error'      => isset( $data['error'] ) && is_array( $data['error'] ) ? $data['error'] : array(),
 				'credits'    => isset( $data['credits'] ) && is_array( $data['credits'] ) ? $data['credits'] : array(),
 				'request_id' => (string) ( $data['request_id'] ?? '' ),
+				// Steps the job did not complete although it did, beside `result`.
+				'warnings'   => isset( $data['warnings'] ) && is_array( $data['warnings'] ) ? $data['warnings'] : array(),
 			),
 			$this->resolve_ordering_key( $envelope )
 		);

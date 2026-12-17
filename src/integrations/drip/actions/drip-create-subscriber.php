@@ -2,7 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Drip;
 
-use Exception;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 
 /**
  * Class DRIP_CREATE_SUBSCRIBER
@@ -13,6 +13,8 @@ use Exception;
  * @property Drip_Api_Caller $api
  */
 class DRIP_CREATE_SUBSCRIBER extends \Uncanny_Automator\Recipe\App_Action {
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup the action.
@@ -35,15 +37,19 @@ class DRIP_CREATE_SUBSCRIBER extends \Uncanny_Automator\Recipe\App_Action {
 				$this->get_action_meta()
 			)
 		);
+	}
 
-		$this->set_action_tokens(
-			array(
-				'SUBSCRIBER_ID' => array(
-					'name' => esc_html_x( 'Drip subscriber ID', 'Drip', 'uncanny-automator' ),
-					'type' => 'text',
-				),
+	/**
+	 * Define the action tokens.
+	 *
+	 * @return array
+	 */
+	public function define_tokens() {
+		return array(
+			'SUBSCRIBER_ID' => array(
+				'name' => esc_html_x( 'Drip subscriber ID', 'Drip', 'uncanny-automator' ),
+				'type' => 'text',
 			),
-			$this->get_action_code()
 		);
 	}
 
@@ -54,8 +60,9 @@ class DRIP_CREATE_SUBSCRIBER extends \Uncanny_Automator\Recipe\App_Action {
 	 */
 	public function options() {
 		return array(
+			$this->helpers->get_account_option_config(),
 			$this->helpers->get_email_option_config( $this->action_meta ),
-			$this->get_custom_field_repeater_config(),
+			$this->helpers->get_custom_fields_repeater_config(),
 		);
 	}
 
@@ -69,50 +76,64 @@ class DRIP_CREATE_SUBSCRIBER extends \Uncanny_Automator\Recipe\App_Action {
 	 * @param array $parsed
 	 *
 	 * @return bool
-	 * @throws Exception If the API request fails.
+	 * @throws \Exception If the API request fails.
 	 */
 	protected function process_action( $user_id, $action_data, $recipe_id, $args, $parsed ) {
 
 		$email = $this->helpers->validate_email( $parsed[ $this->action_meta ] ?? '' );
 
 		// Generate the subscriber data.
-		$fields          = json_decode( $action_data['meta']['FIELDS'], true );
+		$fields          = json_decode( (string) ( $action_data['meta']['FIELDS'] ?? '' ), true );
 		$fields          = $this->parse_repeater_fields( $fields, $recipe_id, $user_id, $args );
 		$subscriber      = $this->build_subscriber( $email, $fields );
 		$subscriber_json = wp_json_encode( $subscriber );
 
 		// Create the subscriber.
-		$response   = $this->api->create_subscriber( $subscriber_json, $action_data );
-		$subscriber = array_shift( $response['data']['subscribers'] );
+		$response = $this->api->create_subscriber( $subscriber_json, $action_data, $this->helpers->account_from_parsed( $parsed ) );
 
-		$this->hydrate_tokens(
-			array(
-				'SUBSCRIBER_ID' => $subscriber['id'] ?? '',
-			)
-		);
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		if ( $this->deferred( $response ) ) {
+			return true;
+		}
+
+		$this->hydrate_subscriber( $response );
 
 		return true;
 	}
 
 	/**
-	 * Get the custom field repeater config.
+	 * Finish a create the platform took as a background job: the subscriber
+	 * it made is the job's answer, in the shape of the plain one.
 	 *
-	 * @return array
+	 * @since 8.3.0
+	 *
+	 * @param array $response    The sync-shaped envelope.
+	 * @param array $parsed      The parsed field values recorded at dispatch.
+	 * @param array $action_data The action data.
+	 *
+	 * @return bool
 	 */
-	private function get_custom_field_repeater_config() {
-		return array(
-			'option_code'       => 'FIELDS',
-			'label'             => esc_html_x( 'Fields', 'Drip', 'uncanny-automator' ),
-			'input_type'        => 'repeater',
-			'relevant_tokens'   => array(),
-			'fields'            => array(),
-			'add_row_button'    => esc_html_x( 'Add field', 'Drip', 'uncanny-automator' ),
-			'remove_row_button' => esc_html_x( 'Remove field', 'Drip', 'uncanny-automator' ),
-			'hide_actions'      => false,
-			'ajax'              => array(
-				'event'    => 'on_load',
-				'endpoint' => 'automator_drip_custom_fields_handler',
-			),
+	protected function process_job( array $response, array $parsed, array $action_data ): bool {
+		$this->hydrate_subscriber( $response );
+
+		return true;
+	}
+
+	/**
+	 * The subscriber's id, as its token.
+	 *
+	 * @param mixed $response The answer: Drip's under `data` on `/v2` and on `/v3`.
+	 *
+	 * @return void
+	 */
+	private function hydrate_subscriber( $response ) {
+		$subscribers = is_array( $response['data']['subscribers'] ?? null ) ? $response['data']['subscribers'] : array();
+		$subscriber  = is_array( reset( $subscribers ) ) ? reset( $subscribers ) : array();
+
+		$this->hydrate_tokens(
+			array(
+				'SUBSCRIBER_ID' => $subscriber['id'] ?? '',
+			)
 		);
 	}
 

@@ -3,7 +3,9 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration;
 
+use RuntimeException;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Registry;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 
 use function Uncanny_Automator\App\Infrastructure\automator_connection_registry;
 
@@ -87,11 +89,15 @@ final class Registration_Need {
 	 */
 	public function depend( string $app ): void {
 
-		$apps = $this->dependents();
-		if ( ! in_array( $app, $apps, true ) ) {
-			$apps[] = $app;
-			automator_update_option( self::DEPENDENTS_OPTION, $apps, false );
-		}
+		$this->change_dependents(
+			static function ( array $apps ) use ( $app ): array {
+				if ( ! in_array( $app, $apps, true ) ) {
+					$apps[] = $app;
+				}
+
+				return $apps;
+			}
+		);
 	}
 
 	/**
@@ -103,10 +109,11 @@ final class Registration_Need {
 	 */
 	public function release( string $app ): void {
 
-		$apps = $this->dependents();
-		if ( in_array( $app, $apps, true ) ) {
-			automator_update_option( self::DEPENDENTS_OPTION, array_values( array_diff( $apps, array( $app ) ) ), false );
-		}
+		$this->change_dependents(
+			static function ( array $apps ) use ( $app ): array {
+				return array_values( array_diff( $apps, array( $app ) ) );
+			}
+		);
 	}
 
 	/**
@@ -147,5 +154,36 @@ final class Registration_Need {
 		$apps = automator_get_option( self::DEPENDENTS_OPTION, array() );
 
 		return is_array( $apps ) ? $apps : array();
+	}
+
+	/**
+	 * Change the dependents under the option's lock, from the list the database holds now: two apps depending at
+	 * once both stay, and a read that did not answer is never taken for an empty list. When the change cannot be
+	 * made nothing is written: the caller's next run asks again.
+	 *
+	 * @param callable $change Takes the app slugs, returns them changed.
+	 *
+	 * @return void
+	 */
+	private function change_dependents( callable $change ): void {
+
+		$apply = static function ( $stored ) use ( $change ) {
+			$apps = is_array( $stored ) ? $stored : array();
+			$new  = $change( $apps );
+
+			return $new === $apps ? $stored : $new;
+		};
+
+		// Two tries: a dependency left behind after an app is gone keeps a registration warning on the site.
+		for ( $try = 1; $try <= 2; ++$try ) {
+			try {
+				( new Locked_Option_Change() )->change( self::DEPENDENTS_OPTION, $apply, array() );
+				return;
+			} catch ( RuntimeException $unchanged ) {
+				$failure = $unchanged;
+			}
+		}
+
+		automator_log( 'The registration dependents were not changed: ' . $failure->getMessage(), 'Registration_Need', false );
 	}
 }

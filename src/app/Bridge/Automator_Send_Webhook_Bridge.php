@@ -14,11 +14,12 @@ final class Automator_Send_Webhook_Bridge implements Send_Webhook_Bridge {
 	/**
 	 * The configured payload data type.
 	 *
-	 * @param array $data Flat field map.
+	 * @param array       $data         Flat field map.
+	 * @param string|null $request_type The method the request is sent with; asked for when null.
 	 * @return string
 	 */
-	public function get_data_type( array $data ): string {
-		return (string) Automator()->send_webhook->get_data_type( $data );
+	public function get_data_type( array $data, ?string $request_type = null ): string {
+		return (string) ( null === $request_type ? Automator()->send_webhook->get_data_type( $data ) : Automator()->send_webhook->get_data_type_for_method( $data, $request_type ) );
 	}
 
 	/**
@@ -78,7 +79,31 @@ final class Automator_Send_Webhook_Bridge implements Send_Webhook_Bridge {
 	}
 
 	/**
-	 * Response-token leafs for the action-tokens side effect.
+	 * The request as a run sends it, after the remote args and remote headers filters.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array  $request     Request args (method/body/timeout).
+	 * @param array  $headers     The headers built for the request.
+	 * @param array  $data        Flat field map.
+	 * @param string $action_code The action's code.
+	 * @return array
+	 */
+	public function filter_request( array $request, array $headers, array $data, string $action_code ): array {
+		$function = Automator()->get->action_execution_function_from_action_code( $action_code );
+		$action   = is_array( $function ) ? ( $function[0] ?? null ) : null;
+
+		$request = apply_filters( 'automator_send_webhook_remote_args', $request, $data, $action );
+
+		if ( ! empty( $headers ) ) {
+			$request['headers'] = apply_filters( 'automator_send_webhook_remote_headers', $headers, $data, $action );
+		}
+
+		return $request;
+	}
+
+	/**
+	 * Response-token leafs for the action-tokens side effect, without their values.
 	 *
 	 * @param array|\WP_Error $response HTTP response.
 	 * @return array
@@ -91,7 +116,7 @@ final class Automator_Send_Webhook_Bridge implements Send_Webhook_Bridge {
 		$header_leafs   = Automator_Send_Webhook::parse_headers( wp_remote_retrieve_headers( $response ) );
 		$response_leafs = Automator_Send_Webhook::get_leafs( json_decode( wp_remote_retrieve_body( $response ), true ) );
 
-		return array_merge( (array) $header_leafs, (array) $response_leafs );
+		return Automator_Send_Webhook::clean_tokens_before_save( array_merge( (array) $header_leafs, (array) $response_leafs ) );
 	}
 
 	/**

@@ -510,6 +510,42 @@ class WP_Recipe_Store extends WP_Post_Store implements Recipe_Store {
 	}
 
 	/**
+	 * Targeted writer: set a recipe's modified time to the current time.
+	 *
+	 * Written straight to the posts table: `wp_update_post()` would fire the
+	 * post hooks for a recipe nothing else changed. One statement with no read
+	 * before it, so a request that loaded the recipe earlier never writes an
+	 * older time over a newer one.
+	 *
+	 * @inheritDoc
+	 */
+	public function mark_modified( int $recipe_id ): void {
+		if ( ! $this->is_recipe_post( $recipe_id ) ) {
+			return;
+		}
+
+		global $wpdb;
+
+		$now = current_time( 'mysql', true );
+
+		$result = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Two columns of one post, with no post hook to fire; the post cache is cleaned below.
+			$wpdb->prepare(
+				"UPDATE {$wpdb->posts} SET post_modified = %s, post_modified_gmt = %s WHERE ID = %d AND post_modified_gmt < %s",
+				get_date_from_gmt( $now ),
+				$now,
+				$recipe_id,
+				$now
+			)
+		);
+
+		if ( false === $result ) {
+			automator_log( sprintf( 'The modified time of recipe %d could not be stored: %s', $recipe_id, $wpdb->last_error ), 'WP_Recipe_Store', true );
+		}
+
+		clean_post_cache( $recipe_id );
+	}
+
+	/**
 	 * Build meta input array from recipe domain object.
 	 *
 	 * Prepares all post meta fields for persistence including base fields

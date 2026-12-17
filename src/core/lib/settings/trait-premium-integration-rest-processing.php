@@ -12,6 +12,18 @@ use Exception;
 trait Premium_Integration_Rest_Processing {
 
 	/**
+	 * Whether this request's settings already settled the app's `/v3` disconnect on the app's own route
+	 * ({@see Disconnect_Service::disconnect_through()}): ended the connection the app uses, or found none of its own
+	 * to end. The framework's disconnect then ends nothing: its fallback is the integration's default row, which can
+	 * be another login (once the app's row is gone, or while a held `/v2` sign-in's take-over resolves none).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var bool
+	 */
+	protected $v3_disconnect_settled = false;
+
+	/**
 	 * Process a REST request
 	 *
 	 * @param WP_REST_Request $request
@@ -306,6 +318,10 @@ trait Premium_Integration_Rest_Processing {
 	 * @throws Exception When the platform did not disconnect the connection.
 	 */
 	private function maybe_disconnect_v3_connection(): void {
+
+		if ( $this->v3_disconnect_settled ) {
+			return;
+		}
 
 		if ( ! is_object( $this->helpers ) || ! method_exists( $this->helpers, 'get_integration' ) ) {
 			return;

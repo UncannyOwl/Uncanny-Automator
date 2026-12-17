@@ -34,6 +34,7 @@ class Error_Code {
 	const RECIPE_RECURSION     = 'recipe_recursion';
 	const SYSTEM_ERROR         = 'system_error';
 	const BACKGROUND_JOB_LOST  = 'background_job_lost';
+	const OUTCOME_UNKNOWN      = 'outcome_unknown';
 	const BLOCK_NOT_RUN        = 'block_not_run';
 
 	// ── Non-actionable errors — informational, don't escalate ──
@@ -44,6 +45,7 @@ class Error_Code {
 	const USER_FOUND           = 'user_found';
 	const USER_NOT_FOUND       = 'user_not_found';
 	const ACTION_SKIPPED       = 'action_skipped';
+	const ACTION_PARTIAL       = 'action_partial';
 
 	/**
 	 * Non-actionable codes — errors with these codes do not escalate to recipe status.
@@ -57,6 +59,7 @@ class Error_Code {
 		self::USER_FOUND           => true,
 		self::USER_NOT_FOUND       => true,
 		self::ACTION_SKIPPED       => true,
+		self::ACTION_PARTIAL       => true,
 	);
 
 	/**

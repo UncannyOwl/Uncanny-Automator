@@ -471,6 +471,19 @@ class Recipe_Runner {
 	}
 
 	/**
+	 * Whether a run is itself a replay. A replay is never replayed in turn; its original run is.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int $recipe_log_id The recipe log ID.
+	 *
+	 * @return bool
+	 */
+	public function is_replay( int $recipe_log_id ): bool {
+		return $this->replay_service()->is_replay( $recipe_log_id );
+	}
+
+	/**
 	 * Finalize recipe status — public proxy for external callers.
 	 *
 	 * Uses the resolver for one-pass status computation + severity guard.
@@ -1208,7 +1221,8 @@ class Recipe_Runner {
 				if ( Automator_Status::finished( $status ) ) {
 					$completed[ $action_id ] = true;
 				}
-				if ( in_array( $status, array( Automator_Status::COMPLETED_WITH_ERRORS, Automator_Status::FAILED, Automator_Status::SKIPPED ), true ) ) {
+				// An unknown outcome dooms its dependents as a failure does: what they would act on may not exist.
+				if ( in_array( $status, array( Automator_Status::COMPLETED_WITH_ERRORS, Automator_Status::FAILED, Automator_Status::SKIPPED, Automator_Status::OUTCOME_UNKNOWN ), true ) ) {
 					$failed[ $action_id ] = true;
 				}
 			}

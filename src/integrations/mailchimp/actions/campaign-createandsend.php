@@ -179,7 +179,7 @@ class CAMPAIGN_CREATEANDSEND extends \Uncanny_Automator\Recipe\App_Action {
 			'email_content'      => $email_content,
 		);
 
-		$this->api->create_and_send_campaign( $campaign_data );
+		$this->api->create_and_send_campaign( $campaign_data, $action_data );
 
 		return true;
 	}

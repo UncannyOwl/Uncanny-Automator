@@ -539,7 +539,7 @@ final class App_Platform_Status_Tab {
 	private function accounts_for( string $code ): string {
 
 		$accounts = array();
-		foreach ( $this->registry->list_for_integration( strtolower( $code ) ) as $row ) {
+		foreach ( $this->registry->list_for_integration( $this->integrations->get_platform_slug( $code ) ) as $row ) {
 			$label      = $this->view->account_label( $row );
 			$accounts[] = $this->is_own( $row )
 				/* translators: %s: an app account this site attached from another site */

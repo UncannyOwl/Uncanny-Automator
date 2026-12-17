@@ -4,6 +4,7 @@ namespace Uncanny_Automator\Integrations\Discord;
 
 use Exception;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Uncanny_Automator\App_Integrations\App_Helpers;
 
 /**
@@ -74,30 +75,128 @@ class Discord_App_Helpers extends App_Helpers {
 	 */
 	public function store_credentials( $credentials ) {
 
-		$data = automator_get_option( self::CREDENTIALS, array() );
+		// Encrypt the user data for Discord policy compliance.
+		$encrypted_user = isset( $credentials['user'] )
+			? $this->encrypt_data( $credentials['user'], $credentials['discord_id'], 'user' )
+			: null;
 
-		// Saving bot credentials.
+		$previous = null;
+
+		// Changed from what the database holds now, so one connection never drops another's credentials.
+		$this->change_stored_option(
+			self::CREDENTIALS,
+			function ( $data ) use ( $credentials, $encrypted_user, &$previous ) {
+				$data     = is_array( $data ) ? $data : array();
+				$previous = $data[ $credentials['discord_id'] ] ?? null;
+
+				// Saving bot credentials.
+				if ( isset( $credentials['bot'] ) ) {
+					$data[ $credentials['discord_id'] ] = array(
+						'discord_id'      => $credentials['discord_id'],
+						'vault_signature' => $credentials['vault_signature'],
+					);
+				}
+
+				// Saving user credentials.
+				if ( isset( $credentials['user'] ) ) {
+					$data['user']            = $encrypted_user;
+					$data['discord_id']      = $credentials['discord_id'];
+					$data['vault_signature'] = $credentials['vault_signature'];
+				}
+
+				return $data;
+			},
+			true
+		);
+
+		// A second change, after the first one released its lock: one lock at a time. The grant is saved, so a failure
+		// here is tried again; if it stays, the exception tells the owner to connect again, which finishes it.
 		if ( isset( $credentials['bot'] ) ) {
-			$data[ $credentials['discord_id'] ] = array(
-				'discord_id'      => $credentials['discord_id'],
-				'vault_signature' => $credentials['vault_signature']
-			);
-			$this->update_server_connected_status( $credentials['discord_id'], time() );
+			try {
+				$this->mark_server_connected( $credentials['discord_id'] );
+			} catch ( \RuntimeException $unchanged ) {
+				// A grant with no connected server would be offered Connect again and still be used: take it back.
+				$this->restore_bot_grant( $credentials['discord_id'], $previous );
+				throw $unchanged;
+			}
 		}
-
-		// Saving user credentials.
-		if ( isset( $credentials['user'] ) ) {
-			// Encrypt the user data for Discord policy compliance
-			$encrypted_user = $this->encrypt_data( $credentials['user'], $credentials['discord_id'], 'user' );
-			
-			$data['user']            = $encrypted_user;
-			$data['discord_id']      = $credentials['discord_id'];
-			$data['vault_signature'] = $credentials['vault_signature'];
-		}
-
-		automator_update_option( self::CREDENTIALS, $data );
 
 		return 1;
+	}
+
+	/**
+	 * Put a server's bot grant back as it was before a connect that could not finish.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string     $server_id The server.
+	 * @param array|null $previous  The grant stored before; null when there was none.
+	 *
+	 * @return void
+	 */
+	private function restore_bot_grant( $server_id, $previous ) {
+		try {
+			$this->change_stored_option(
+				self::CREDENTIALS,
+				function ( $data ) use ( $server_id, $previous ) {
+					$data = is_array( $data ) ? $data : array();
+					if ( null === $previous ) {
+						unset( $data[ $server_id ] );
+					} else {
+						$data[ $server_id ] = $previous;
+					}
+					return $data;
+				},
+				true
+			);
+		} catch ( \RuntimeException $unchanged ) {
+			automator_log( 'The Discord bot grant of server ' . $server_id . ' could not be taken back: ' . $unchanged->getMessage(), 'Discord_App_Helpers', false );
+		}
+	}
+
+	/**
+	 * Mark a server connected, trying the change a few times.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $server_id The server.
+	 *
+	 * @return void
+	 *
+	 * @throws \RuntimeException When the servers could not be changed in any try.
+	 */
+	private function mark_server_connected( $server_id ) {
+		$tries = 3;
+		for ( $try = 1; $try <= $tries; $try++ ) {
+			try {
+				$this->update_server_connected_status( $server_id, time() );
+				return;
+			} catch ( \RuntimeException $unchanged ) {
+				if ( $try === $tries ) {
+					throw $unchanged;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Change one of the Discord options from what the database holds now.
+	 *
+	 * A read the database did not answer, or a lock that stays held, throws and writes nothing: an option is never
+	 * rebuilt from "nothing stored". Every writer of the Discord credentials and servers options goes through here.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string   $option   The option name.
+	 * @param callable $change   Takes the stored value (an empty array when none) and returns the new one.
+	 * @param bool     $autoload Whether the option autoloads, when it is first stored.
+	 *
+	 * @return mixed The value now stored.
+	 *
+	 * @throws \RuntimeException When the option could not be read or the change was not kept.
+	 */
+	public function change_stored_option( $option, $change, $autoload = false ) {
+		return ( new Locked_Option_Change() )->change( $option, $change, array(), $autoload, false );
 	}
 
 	/**
@@ -126,9 +225,18 @@ class Discord_App_Helpers extends App_Helpers {
 	 * @return void
 	 */
 	public function update_server_connected_status( $server_id, $timestamp ) {
-		$servers = automator_get_option( self::SERVERS, array() );
-		$servers[ $server_id ]['connected'] = $timestamp;
-		automator_update_option( self::SERVERS, $servers, false );
+		$this->change_stored_option(
+			self::SERVERS,
+			function ( $servers ) use ( $server_id, $timestamp ) {
+				$servers = is_array( $servers ) ? $servers : array();
+				// A server taken off the list while it was being disconnected is not put back as a bare row.
+				if ( empty( $timestamp ) && ! isset( $servers[ $server_id ] ) ) {
+					return $servers;
+				}
+				$servers[ $server_id ]['connected'] = $timestamp;
+				return $servers;
+			}
+		);
 	}
 
 	/**
@@ -151,6 +259,14 @@ class Discord_App_Helpers extends App_Helpers {
 	public function remove_credentials() {
 		// Store servers data.
 		$servers = automator_get_option( self::SERVERS, array() );
+		$grants  = (array) automator_get_option( self::CREDENTIALS, array() );
+
+		// A bot saved without its server marked connected (a connect that stopped between the two) is still disconnected.
+		foreach ( $grants as $grant_id => $grant ) {
+			if ( is_array( $grant ) && isset( $grant['vault_signature'] ) && ! isset( $servers[ $grant_id ] ) && 'user' !== $grant_id ) {
+				$servers[ $grant_id ] = array( 'connected' => 1 );
+			}
+		}
 
 		// Loop through servers.
 		foreach ( $servers as $server_id => $server ) {
@@ -159,12 +275,17 @@ class Discord_App_Helpers extends App_Helpers {
 			automator_delete_option( $key );
 
 			// Skip if not connected.
-			if ( ! isset( $server['connected'] ) || empty( $server['connected'] ) ) {
+			if ( ( ! isset( $server['connected'] ) || empty( $server['connected'] ) ) && ! isset( $grants[ $server_id ]['vault_signature'] ) ) {
 				continue;
 			}
 
-			// Delete connected Bot from server and vault.
-			$this->disconnect( $server_id );
+			// Delete connected Bot from server and vault. A stamp that could not be cleared does not stop the others
+			// being disconnected: the whole list is deleted below.
+			try {
+				$this->disconnect( $server_id );
+			} catch ( \RuntimeException $unchanged ) {
+				automator_log( 'The connected stamp of Discord server ' . $server_id . ' could not be cleared: ' . $unchanged->getMessage(), 'Discord_App_Helpers', false );
+			}
 		}
 
 		// Delete account vault.

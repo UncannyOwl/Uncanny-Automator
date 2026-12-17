@@ -27,4 +27,18 @@ interface User_Option_Bridge {
 	 * @return void
 	 */
 	public function update( int $user_id, string $key, $value ): void;
+
+	/**
+	 * Change a user's option from what the database holds now, under one lock, written only while it still holds what
+	 * was read ({@see \Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change::change_meta()}).
+	 *
+	 * @param int      $user_id The user.
+	 * @param string   $key     The option.
+	 * @param callable $change  Takes the stored value (null when none) and returns the new one.
+	 *
+	 * @return void
+	 *
+	 * @throws \RuntimeException When the option could not be read or kept; nothing was changed.
+	 */
+	public function change( int $user_id, string $key, callable $change ): void;
 }

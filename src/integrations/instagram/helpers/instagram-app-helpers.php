@@ -161,9 +161,6 @@ class Instagram_App_Helpers extends App_Helpers {
 		// Fetch the Instagram account for the given page ID.
 		$account = $this->api->fetch_instagram_account_for_page( $page_id );
 
-		// Retrieve existing Facebook pages settings.
-		$pages = $this->facebook_bridge->get_facebook_pages_settings();
-
 		// Prepare account data with metadata
 		$account_data = array(
 			'connection_status' => empty( $account ) || is_wp_error( $account )
@@ -176,17 +173,17 @@ class Instagram_App_Helpers extends App_Helpers {
 			$account_data = array_merge( $account_data, $account );
 		}
 
-		// Merge data into existing Facebook pages settings.
-		foreach ( $pages as $index => $page ) {
-			if ( (string) $page['value'] === (string) $page_id ) {
-				$pages[ $index ]['ig_account'] = $account_data;
+		// Merge the data into the Facebook pages settings as they are stored now, after the request above.
+		return $this->facebook_bridge->change_facebook_pages_settings(
+			function ( $pages ) use ( $page_id, $account_data ) {
+				$pages = is_array( $pages ) ? $pages : array();
+				foreach ( $pages as $index => $page ) {
+					if ( (string) $page['value'] === (string) $page_id ) {
+						$pages[ $index ]['ig_account'] = $account_data;
+					}
+				}
+				return $pages;
 			}
-		}
-
-		// Update Facebook pages settings.
-		$this->facebook_bridge->update_facebook_pages_settings( $pages );
-
-		// Return the updated page settings.
-		return $pages;
+		);
 	}
 }

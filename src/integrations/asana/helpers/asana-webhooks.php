@@ -44,26 +44,18 @@ class Asana_Webhooks extends App_Webhooks {
 	 *
 	 * @return array
 	 */
-	protected function read_webhook_manager_option() {
-		$stored = automator_get_option( $this->get_webhook_manager_option_name(), array() );
-
-		if ( empty( $stored ) || ! is_array( $stored ) ) {
+	protected function canonicalize_webhook_manager_config( $stored ) {
+		if ( ! is_array( $stored ) ) {
 			return $stored;
 		}
 
-		$first = reset( $stored );
-		if ( ! is_array( $first ) || ! array_key_exists( 'workspace_id', $first ) ) {
-			return $stored;
-		}
-
-		$migrated = array();
 		foreach ( $stored as $key => $entry ) {
-			$migrated[ $key ] = is_array( $entry ) ? $this->canonicalize_legacy_entry( $entry ) : $entry;
+			if ( is_array( $entry ) && array_key_exists( 'workspace_id', $entry ) ) {
+				$stored[ $key ] = $this->canonicalize_legacy_entry( $entry );
+			}
 		}
 
-		automator_update_option( $this->get_webhook_manager_option_name(), $migrated );
-
-		return $migrated;
+		return $stored;
 	}
 
 	/**
@@ -199,7 +191,18 @@ class Asana_Webhooks extends App_Webhooks {
 		$entry['meta']['secret']       = $hook['secret'] ?? null;
 		$entry['meta']['connected_at'] = time();
 
-		$this->update_resource_in_manager_config( $project_id, $entry );
+		try {
+			$this->update_resource_in_manager_config( $project_id, $entry );
+		} catch ( \RuntimeException $unsaved ) {
+			// The hook exists at Asana and nothing here remembers it or its secret: it is taken down again, so none
+			// is left that a retry would duplicate.
+			try {
+				$this->api->do_delete_webhook( $project_id, $entry['hook_id'] );
+			} catch ( Exception $failed ) {
+				automator_log( 'An Asana webhook created for project ' . $project_id . ' could not be saved or removed: ' . $failed->getMessage(), 'Asana_Webhooks', AUTOMATOR_DEBUG_MODE );
+			}
+			throw new Exception( esc_html_x( 'The webhook could not be saved on this site, so it was not kept. Please try again.', 'Asana', 'uncanny-automator' ) );
+		}
 
 		return $entry;
 	}

@@ -25,7 +25,9 @@ use Uncanny_Automator\App_Integrations\App_Event_Fanout;
  *         'previous_path'        => '/Inbox/report.pdf', // renamed and moved only
  *     ]
  *
- * Every hook passes ( $entry, $folder_path, $previous_path ).
+ * Every hook passes ( $entry, $folder_path, $previous_path, $change_id ).
+ * The change id is what the run's credit charge is keyed on: the same each time
+ * one change runs again, '' when nothing names it ({@see change_id()}).
  *
  * @since 8.0.0
  */
@@ -88,14 +90,12 @@ final class Dropbox_Event_Fanout extends App_Event_Fanout {
 	}
 
 	/**
-	 * @param array<string, mixed> $event
-	 * @param array<string, mixed> $envelope Full vendor_event data block (unused here).
+	 * @param array<string, mixed> $event    One delivered change.
+	 * @param array<string, mixed> $envelope The delivery, which may name its event.
 	 *
 	 * @return void
 	 */
 	protected function dispatch_event( array $event, array $envelope ): void {
-
-		unset( $envelope );
 
 		$hooks = array(
 			'created' => 'automator_dropbox_item_created',
@@ -117,8 +117,65 @@ final class Dropbox_Event_Fanout extends App_Event_Fanout {
 			$hooks[ $event_type ],
 			$entry,
 			(string) ( $event['folder_path'] ?? '' ),
-			(string) ( $event['previous_path'] ?? '' )
+			(string) ( $event['previous_path'] ?? '' ),
+			self::change_id( $event_type, $entry, $envelope, $this->place )
 		);
+	}
+
+	/**
+	 * What names one change, in this order:
+	 *
+	 * 1. the platform's `event_id` when present (and the delivery holds this
+	 *    change alone, or every change in it would share the id);
+	 * 2. else the occurrence, event_type + entry.id + entry.rev, for a file: it
+	 *    gets a new revision each time it is written, moved or renamed, and the
+	 *    kind tells a move from the edit made with it;
+	 * 3. else the publication, sha256( 'delivery|' + job_id + '|' + place in the
+	 *    batch ), for a folder (no revision) and a deleted item (only a path):
+	 *    the platform mints one job id per change it publishes and repeats it on
+	 *    its retries and replays, and the site's inbox holds it once;
+	 * 4. no key only if none of the three exists.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string               $event_type The kind of change.
+	 * @param array<string, mixed> $entry      The item's Dropbox metadata.
+	 * @param array<string, mixed> $envelope   The delivery.
+	 * @param int|string           $place      The change's place in the delivery.
+	 *
+	 * @return string 64 lowercase hex characters, or ''.
+	 */
+	private static function change_id( string $event_type, array $entry, array $envelope, $place ): string {
+		$event_id = self::text( $envelope, 'event_id' );
+
+		if ( '' !== $event_id && 1 === count( App_Event_Data::events( $envelope ) ) ) {
+			return $event_id;
+		}
+
+		$item_id  = self::text( $entry, 'id' );
+		$revision = self::text( $entry, 'rev' );
+
+		if ( '' !== $item_id && '' !== $revision ) {
+			return hash( 'sha256', $event_type . '|' . $item_id . '|' . $revision );
+		}
+
+		$job_id = self::text( $envelope, 'job_id' );
+
+		return '' !== $job_id ? hash( 'sha256', 'delivery|' . $job_id . '|' . $place ) : '';
+	}
+
+	/**
+	 * A text member, '' when it is missing or not text.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<string, mixed> $values The members.
+	 * @param string               $member The member.
+	 *
+	 * @return string
+	 */
+	private static function text( array $values, string $member ): string {
+		return is_string( $values[ $member ] ?? null ) ? $values[ $member ] : '';
 	}
 
 	/**

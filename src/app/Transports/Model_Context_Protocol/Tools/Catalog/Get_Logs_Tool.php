@@ -53,6 +53,7 @@ class Get_Logs_Tool extends Abstract_MCP_Tool {
 		'in-progress-with-errors' => Automator_Status::IN_PROGRESS_WITH_ERROR,
 		'failed'                  => Automator_Status::FAILED,
 		'blocked-on-dependency'   => Automator_Status::BLOCKED_ON_DEPENDENCY,
+		'outcome-unknown'         => Automator_Status::OUTCOME_UNKNOWN,
 	);
 
 	/**

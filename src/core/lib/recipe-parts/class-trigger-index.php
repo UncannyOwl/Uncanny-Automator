@@ -58,7 +58,23 @@ class Trigger_Index {
 			return $this->index;
 		}
 
-		$raw = automator_get_option( self::OPTION_KEY, false );
+		// The warmed options cache answers a request that finds an index: no query of its own.
+		$cached = automator_get_option( self::OPTION_KEY, false );
+		if ( is_array( $cached ) ) {
+			$this->index = $cached;
+			return $this->index;
+		}
+
+		// Missing: the database says what the rebuild started from.
+		try {
+			$stored = automator_options()->get_stored_value_strictly( self::OPTION_KEY );
+		} catch ( \RuntimeException $unread ) {
+			// The database did not answer: serve a build from the recipes and leave the stored one alone.
+			$this->index = $this->build();
+			return $this->index;
+		}
+
+		$raw = null === $stored ? false : Automator_Option_Formatter::format_value( $stored, null, null, self::OPTION_KEY );
 
 		if ( false !== $raw && is_array( $raw ) ) {
 			$this->index = $raw;
@@ -67,7 +83,7 @@ class Trigger_Index {
 
 		// First access or invalidated — rebuild.
 		$this->index = $this->build();
-		$this->save( $this->index );
+		$this->save_if_unchanged( $this->index, $stored );
 
 		return $this->index;
 	}
@@ -263,6 +279,27 @@ class Trigger_Index {
 	public function invalidate() {
 		automator_delete_option( self::OPTION_KEY );
 		$this->index = null;
+	}
+
+	/**
+	 * Store a rebuilt value only while the database still holds what the rebuild started from.
+	 *
+	 * A rebuild walks the recipes for as long as it takes; a newer one that finished meanwhile is kept, never
+	 * overwritten by this older walk.
+	 *
+	 * @param mixed       $value The rebuilt value.
+	 * @param string|null $raw   The stored value the rebuild started from; null when nothing was stored.
+	 *
+	 * @return void
+	 */
+	private function save_if_unchanged( $value, $raw ) {
+
+		if ( null === $raw ) {
+			automator_options()->add_option( self::OPTION_KEY, $value, true, false );
+			return;
+		}
+
+		automator_options()->update_option_if_unchanged( self::OPTION_KEY, $value, $raw );
 	}
 
 	/**

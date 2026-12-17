@@ -324,10 +324,14 @@ abstract class Integration {
 					continue;
 				}
 
-				$class = $entry['class'];
+				$class       = $entry['class'];
+				$shared_code = self::shared_item_code( $type, $entry, $composite_key, $integration_code );
+
+				// A class that stands for many codes is kept once per code, any other once per class.
+				$instance_key = null === $shared_code ? $class : $class . '#' . $shared_code;
 
 				// Skip if already instantiated (e.g. Free loaded it, Pro re-encounters it).
-				if ( false !== Utilities::get_class_instance( $class ) ) {
+				if ( false !== Utilities::get_class_instance( $instance_key ) ) {
 					continue;
 				}
 
@@ -356,16 +360,52 @@ abstract class Integration {
 						// filter registry when $filter_id is empty — the helper must
 						// go 4th, never 1st, or runtime entity resolution finds no
 						// filter class and every loop yields zero entities.
-						$instance = 'loop_filters' === $type
-							? new $class( null, array(), null, $args[0] ?? null )
-							: new $class( ...$args );
-						Utilities::add_class_instance( $class, $instance );
+						if ( null !== $shared_code ) {
+							$instance = $class::for_code( $shared_code, ...$args );
+						} else {
+							$instance = 'loop_filters' === $type
+								? new $class( null, array(), null, $args[0] ?? null )
+								: new $class( ...$args );
+						}
+						Utilities::add_class_instance( $instance_key, $instance );
 					} catch ( \Throwable $e ) {
 						( new Load_Error_Handler() )->handle( $class, $e );
 					}
 				}
 			}
 		}
+	}
+
+	/**
+	 * The item code to build a trigger or action class for, when the class stands for many codes;
+	 * null for every other class. The code is the map entry's own, or the composite key without its
+	 * integration prefix (INTEGRATION_CODE).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $type             triggers, actions, conditions or loop_filters.
+	 * @param array  $entry            The item map entry.
+	 * @param string $composite_key    The entry's key in the item map.
+	 * @param string $integration_code The integration's code.
+	 *
+	 * @return string|null
+	 */
+	private static function shared_item_code( $type, $entry, $composite_key, $integration_code ) {
+
+		$class = (string) ( $entry['class'] ?? '' );
+
+		if ( ! in_array( $type, array( 'triggers', 'actions' ), true )
+			|| ! class_exists( $class )
+			|| ! method_exists( $class, 'stands_for_many_codes' )
+			|| true !== $class::stands_for_many_codes() ) {
+			return null;
+		}
+
+		if ( isset( $entry['code'] ) ) {
+			return (string) $entry['code'];
+		}
+
+		return (string) substr( (string) $composite_key, strlen( $integration_code . '_' ) );
 	}
 
 	/**

@@ -135,6 +135,20 @@ interface Execution_Log_Store extends Error_Message_Rewrite_Store {
 	public function add_action_meta( int $user_id, int $action_log_id, int $action_id, string $meta_key, string $meta_value ): void;
 
 	/**
+	 * Insert several meta rows for one action log in one query: all of them or none.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int                   $user_id       The user ID.
+	 * @param int                   $action_log_id The action log ID.
+	 * @param int                   $action_id     The action ID.
+	 * @param array<string, string> $metas         Meta key => meta value, written in this order.
+	 *
+	 * @return void
+	 */
+	public function add_action_metas( int $user_id, int $action_log_id, int $action_id, array $metas ): void;
+
+	/**
 	 * Read a single meta value for an (action_log_id, meta_key) pair.
 	 *
 	 * Returns the most-recent row's `meta_value` when multiple rows

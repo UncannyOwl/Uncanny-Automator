@@ -73,6 +73,42 @@ final class Automator_Options_Query {
 	}
 
 	/**
+	 * {@see get_option_value()} for a caller that must not take a failed read for a missing option: the query's own
+	 * status is checked, because a failed reconnect can return false with an empty `last_error`.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $option_name The option name to retrieve.
+	 *
+	 * @return string|null The RAW option value; null when it is not stored.
+	 *
+	 * @throws \RuntimeException When the database did not answer.
+	 */
+	public function get_option_value_strictly( string $option_name ) {
+
+		$db = $this->db;
+
+		$answered = $db->query(
+			$db->prepare(
+				"SELECT COALESCE(
+					(SELECT option_value FROM {$db->prefix}uap_options WHERE option_name = %s),
+					(SELECT option_value FROM {$db->prefix}options WHERE option_name = %s)
+				) as option_value",
+				$option_name,
+				$option_name
+			)
+		);
+
+		if ( false === $answered || '' !== (string) $db->last_error ) {
+			throw new \RuntimeException( esc_html( sprintf( 'Reading the option %s failed.', $option_name ) ) );
+		}
+
+		$row = $db->last_result[0] ?? null;
+
+		return ( is_object( $row ) && isset( $row->option_value ) ) ? (string) $row->option_value : null;
+	}
+
+	/**
 	 * The autoload column values WordPress treats as autoloaded.
 	 *
 	 * WordPress 6.6+ writes 'on', 'auto-on' and 'auto' as well as the earlier 'yes'; options it saved,
@@ -276,5 +312,109 @@ final class Automator_Options_Query {
 		);
 
 		return ( false !== $result_uap && $result_uap > 0 ) || ( false !== $result_wp && $result_wp > 0 );
+	}
+
+	/**
+	 * Delete an option only while it still holds the stored value given: a
+	 * compare-and-delete, so a value another request wrote since it was read
+	 * is kept.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $option_name The option name.
+	 * @param string $raw_value   The stored value, as read from the database.
+	 *
+	 * @return bool Whether a row was deleted.
+	 */
+	public function delete_option_if_value( string $option_name, string $raw_value ) {
+
+		$result_uap = $this->db->delete(
+			$this->db->prefix . 'uap_options',
+			array(
+				'option_name'  => $option_name,
+				'option_value' => $raw_value,
+			),
+			array( '%s', '%s' )
+		);
+
+		$result_wp = $this->db->delete(
+			$this->db->prefix . 'options',
+			array(
+				'option_name'  => $option_name,
+				'option_value' => $raw_value,
+			),
+			array( '%s', '%s' )
+		);
+
+		return ( false !== $result_uap && $result_uap > 0 ) || ( false !== $result_wp && $result_wp > 0 );
+	}
+
+	/**
+	 * Update an option only while it still holds the stored value given: a compare-and-swap, so a value another
+	 * request wrote or deleted since it was read is kept, and a deleted option is never brought back.
+	 *
+	 * A value only wp_options holds (an option an earlier release stored there, which {@see get_option_value()} still
+	 * reads) is replaced by a uap_options row, which every read prefers, written only while wp_options still holds
+	 * the value read and no uap_options row exists.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $option_name The option name.
+	 * @param string $new_value   The value to store, serialized.
+	 * @param string $raw_value   The stored value, as read from the database.
+	 *
+	 * @return bool Whether a row was updated.
+	 */
+	public function update_option_if_value( string $option_name, string $new_value, string $raw_value ) {
+
+		$result = $this->db->update(
+			$this->db->prefix . 'uap_options',
+			array( 'option_value' => $new_value ),
+			array(
+				'option_name'  => $option_name,
+				'option_value' => $raw_value,
+			),
+			array( '%s' ),
+			array( '%s', '%s' )
+		);
+
+		if ( false !== $result && $result > 0 ) {
+			return true;
+		}
+
+		return $this->replace_wp_option_if_value( $option_name, $new_value, $raw_value );
+	}
+
+	/**
+	 * Write a uap_options row over a value only wp_options holds, in one statement: only while wp_options still
+	 * holds the value read and no uap_options row exists, so a write or a delete in between wins. The row keeps the
+	 * wp_options row's autoload, as {@see Automator_DB::uap_options_migration_func()} copies it.
+	 *
+	 * @param string $option_name The option name.
+	 * @param string $new_value   The value to store, serialized.
+	 * @param string $raw_value   The stored value, as read from wp_options.
+	 *
+	 * @return bool Whether the row was written.
+	 */
+	private function replace_wp_option_if_value( string $option_name, string $new_value, string $raw_value ) {
+
+		$db = $this->db;
+
+		// The unique option_name key refuses a second row, should two requests pass the NOT EXISTS at once.
+		$inserted = $db->query(
+			$db->prepare(
+				"INSERT INTO {$db->prefix}uap_options (option_name, option_value, autoload)
+				SELECT option_name, %s, autoload FROM {$db->prefix}options
+				WHERE option_name = %s AND option_value = %s
+				AND NOT EXISTS (SELECT 1 FROM {$db->prefix}uap_options WHERE option_name = %s)
+				LIMIT 1",
+				$new_value,
+				$option_name,
+				$raw_value,
+				$option_name
+			)
+		);
+
+		return 1 === $inserted;
 	}
 }

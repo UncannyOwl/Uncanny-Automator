@@ -155,6 +155,7 @@ class Usage_Reports {
 		12 => 'queued',
 		13 => 'in_progress_with_error',
 		14 => 'failed',
+		16 => 'outcome_unknown',
 	);
 
 	/**

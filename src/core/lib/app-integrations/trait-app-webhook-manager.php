@@ -3,6 +3,8 @@
 namespace Uncanny_Automator\App_Integrations;
 
 use Exception;
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 
 /**
  * Trait App_Webhook_Manager
@@ -88,10 +90,57 @@ trait App_Webhook_Manager {
 	 * override to detect-and-canonicalize legacy stored shapes in flight,
 	 * keeping shape-migration concerns inside the integration that owns them.
 	 *
+	 * The read is strict: a database that does not answer is not an empty manager, so it throws and nothing is
+	 * written from it.
+	 *
 	 * @return mixed Whatever is stored under the manager option, or `array()` when unset.
+	 *
+	 * @throws RuntimeException When the database does not answer.
 	 */
 	protected function read_webhook_manager_option() {
-		return automator_get_option( $this->get_webhook_manager_option_name(), array() );
+		$stored    = automator_options()->get_option_strictly( $this->get_webhook_manager_option_name(), array() );
+		$canonical = $this->canonicalize_webhook_manager_config( $stored );
+
+		// A legacy shape is saved in its canonical form under the lock, from the record read there.
+		return $canonical === $stored ? $stored : $this->change_webhook_manager_config( static fn ( $current ) => $current );
+	}
+
+	/**
+	 * Convert a stored legacy shape into the canonical one. Pure: it reads nothing and writes nothing, so it runs
+	 * on the record a locked change has just read, and no change depends on an earlier read having migrated it.
+	 * Concrete classes with a legacy shape override it; the default keeps the record as it is.
+	 *
+	 * @param mixed $stored What is stored under the manager option.
+	 *
+	 * @return mixed The canonical record.
+	 */
+	protected function canonicalize_webhook_manager_config( $stored ) {
+		return $stored;
+	}
+
+	/**
+	 * Change the stored manager config under the option's lock, from what the database holds now.
+	 *
+	 * Nothing here may call the remote API: the callback decides from the stored value alone.
+	 *
+	 * @param callable $change Takes the stored config and returns the new one.
+	 *
+	 * @return array The config now stored.
+	 *
+	 * @throws RuntimeException When the database does not answer, the lock stays held, or the write was not kept.
+	 */
+	protected function change_webhook_manager_config( callable $change ) {
+		$stored = ( new Locked_Option_Change() )->change(
+			$this->get_webhook_manager_option_name(),
+			function ( $current ) use ( $change ) {
+				$current = $this->canonicalize_webhook_manager_config( $current );
+
+				return $change( is_array( $current ) ? $current : array() );
+			},
+			array()
+		);
+
+		return is_array( $stored ) ? $stored : array();
 	}
 
 	/**
@@ -100,7 +149,13 @@ trait App_Webhook_Manager {
 	 * @return array Associative array keyed by canonical resource ID.
 	 */
 	public function get_webhook_manager_config() {
-		$stored = $this->read_webhook_manager_option();
+		try {
+			$stored = $this->read_webhook_manager_option();
+		} catch ( RuntimeException $unread ) {
+			// An unanswered read is not an empty manager: nothing is fetched or written from it.
+			$this->log_webhook_manager_failure( $unread );
+			return array();
+		}
 
 		if ( ! empty( $stored ) ) {
 			return $stored;
@@ -117,9 +172,17 @@ trait App_Webhook_Manager {
 			$config[ $entry['id'] ] = $entry;
 		}
 
-		$this->store_webhook_manager_config( $config );
-
-		return $config;
+		// The fetch above took time: a subscription saved meanwhile stays, so a stored config is never replaced.
+		try {
+			return $this->change_webhook_manager_config(
+				static function ( $current ) use ( $config ) {
+					return empty( $current ) ? $config : $current;
+				}
+			);
+		} catch ( RuntimeException $unsaved ) {
+			$this->log_webhook_manager_failure( $unsaved );
+			return array();
+		}
 	}
 
 	/**
@@ -134,6 +197,22 @@ trait App_Webhook_Manager {
 	}
 
 	/**
+	 * Log a manager config read or write that failed.
+	 *
+	 * @param RuntimeException $failure The failure.
+	 *
+	 * @return void
+	 */
+	private function log_webhook_manager_failure( RuntimeException $failure ) {
+		automator_log(
+			'Webhook manager config not read or saved: ' . $failure->getMessage(),
+			'App_Webhook_Manager',
+			AUTOMATOR_DEBUG_MODE,
+			$this->helpers->get_settings_id()
+		);
+	}
+
+	/**
 	 * Update a single resource entry in the manager config and refresh the
 	 * webhooks-enabled gate based on whether any entry is now subscribed.
 	 *
@@ -141,11 +220,23 @@ trait App_Webhook_Manager {
 	 * @param array  $entry       Canonical-shape entry for the resource.
 	 *
 	 * @return void
+	 *
+	 * @throws RuntimeException When the stored config cannot be read or saved. The remote call that came before
+	 *                          is not undone; the caller reports the failure.
 	 */
 	public function update_resource_in_manager_config( $resource_id, $entry ) {
-		$config                 = $this->get_webhook_manager_config();
-		$config[ $resource_id ] = $entry;
-		$this->store_webhook_manager_config( $config );
+		// Only this resource's entry is set, on the config the database holds now: another resource's
+		// subscription saved while the remote call ran is kept.
+		$set = static function ( $current ) use ( $resource_id, $entry ) {
+			$current[ $resource_id ] = $entry;
+			return $current;
+		};
+		try {
+			$config = $this->change_webhook_manager_config( $set );
+		} catch ( RuntimeException $busy ) {
+			// The remote call is made and cannot be undone here: the entry is saved with one more try.
+			$config = $this->change_webhook_manager_config( $set );
+		}
 		$this->refresh_webhooks_enabled_status( $config );
 	}
 
@@ -187,32 +278,38 @@ trait App_Webhook_Manager {
 	 * @return array The merged manager config keyed by resource ID.
 	 */
 	public function refresh_webhook_manager_config() {
-		$stored    = $this->get_webhook_manager_config();
+		// The remote fetch holds no lock; the merge runs on the config the database holds after it.
 		$resources = $this->fetch_resources( true );
-		$merged    = array();
 
-		foreach ( $resources as $resource ) {
-			$formatted = $this->format_resource_for_storage( $resource );
-			$id        = $formatted['id'];
+		$merged = $this->change_webhook_manager_config(
+			function ( $stored ) use ( $resources ) {
+				$merged = array();
 
-			if ( isset( $stored[ $id ] ) ) {
-				$formatted['hook_id']              = $stored[ $id ]['hook_id'] ?? null;
-				$formatted['events']               = $stored[ $id ]['events'] ?? array();
-				$formatted['meta']['secret']       = $stored[ $id ]['meta']['secret'] ?? null;
-				$formatted['meta']['connected_at'] = $stored[ $id ]['meta']['connected_at'] ?? null;
+				foreach ( $resources as $resource ) {
+					$formatted = $this->format_resource_for_storage( $resource );
+					$id        = $formatted['id'];
+
+					if ( isset( $stored[ $id ] ) ) {
+						$formatted['hook_id']              = $stored[ $id ]['hook_id'] ?? null;
+						$formatted['events']               = $stored[ $id ]['events'] ?? array();
+						$formatted['meta']['secret']       = $stored[ $id ]['meta']['secret'] ?? null;
+						$formatted['meta']['connected_at'] = $stored[ $id ]['meta']['connected_at'] ?? null;
+					}
+
+					$merged[ $id ] = $formatted;
+				}
+
+				// Preserve orphans that still carry an active hook so the user can disconnect them.
+				foreach ( $stored as $id => $entry ) {
+					if ( ! isset( $merged[ $id ] ) && ! empty( $entry['hook_id'] ) ) {
+						$merged[ $id ] = $entry;
+					}
+				}
+
+				return $merged;
 			}
+		);
 
-			$merged[ $id ] = $formatted;
-		}
-
-		// Preserve orphans that still carry an active hook so the user can disconnect them.
-		foreach ( $stored as $id => $entry ) {
-			if ( ! isset( $merged[ $id ] ) && ! empty( $entry['hook_id'] ) ) {
-				$merged[ $id ] = $entry;
-			}
-		}
-
-		$this->store_webhook_manager_config( $merged );
 		$this->mark_webhook_manager_refreshed();
 
 		return $merged;
@@ -239,7 +336,8 @@ trait App_Webhook_Manager {
 	 * @return array{data: array, timestamp: int, refresh: bool}
 	 */
 	public function get_webhook_manager_marker( $ttl = DAY_IN_SECONDS ) {
-		return $this->helpers->get_app_option( $this->get_webhook_manager_refreshed_marker_key(), $ttl );
+		// The app's own state, not a picker's options: no purge makes it due.
+		return $this->helpers->get_app_option( $this->get_webhook_manager_refreshed_marker_key(), $ttl, false );
 	}
 
 	/**
@@ -249,7 +347,8 @@ trait App_Webhook_Manager {
 	 * @return void
 	 */
 	public function mark_webhook_manager_refreshed() {
-		$this->helpers->save_app_option( $this->get_webhook_manager_refreshed_marker_key(), array() );
+		// The app's own state, not a picker's options: no trip empties it.
+		$this->helpers->save_app_option( $this->get_webhook_manager_refreshed_marker_key(), array(), false );
 	}
 
 	/**

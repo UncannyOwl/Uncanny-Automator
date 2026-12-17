@@ -9,6 +9,9 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registr
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Outcomes;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Site_Address_Drift;
 use Uncanny_Automator\App\Presentation\Admin\Site_Restart_Reconnect_Notice;
+use Uncanny_Automator\App\Infrastructure\Cache\Picker_Cache_Trips;
+use Uncanny_Automator\App\Infrastructure\Connections\Google_Account_Move;
+use Uncanny_Automator\App\Infrastructure\Connections\Owed_Work_Runners;
 use Uncanny_Automator\App\Application\Mcp\Mcp_Client;
 use Uncanny_Automator\App\Feature_State\Application\Get_Allocation_Refresh_Need;
 use Uncanny_Automator\App\Feature_State\Infrastructure\Automator_Policy_State_Adapter;
@@ -26,6 +29,7 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\BuddyBoss_Private_Re
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Client_Timeout_Header_Injector;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Clock_Skew_Monitor;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Connect_Timeout_Injector;
+use Uncanny_Automator\Api_Server;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Default_Timeout;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Headers_Injector;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Request_Signature_Injector;
@@ -153,6 +157,7 @@ class Application_Bootstrap {
 		$this->wire_daily_maintenance();
 		$this->wire_connect_timeout_injector();
 		$this->wire_platform_default_timeout();
+		$this->wire_trigger_charge();
 		$this->wire_connection_error_handler();
 		$this->wire_credential_lift_observer();
 		$this->wire_legacy_upgrade_observer();
@@ -399,6 +404,15 @@ class Application_Bootstrap {
 		// L247 — a local site's restart takes its own connections down and
 		// lists the apps to connect again (connection sync never does).
 		( new Restart_Disconnections( automator_connection_registry() ) )->register();
+		// A Google file app the platform moved to another identity (a license
+		// change) takes the account's picked files along.
+		( new Google_Account_Move() )->register();
+		// The work an app owes (an empty trigger intent after its last live
+		// recipe is gone) runs on a request that may load no integration.
+		( new Owed_Work_Runners() )->register();
+		// An app's picker caches empty when its connections change, one of
+		// its events is delivered, or a call says its account moved on.
+		( new Picker_Cache_Trips() )->register();
 	}
 
 	/**
@@ -586,9 +600,10 @@ class Application_Bootstrap {
 	 * `automator_platform_response` (plan-P WI11). The observer
 	 * inspects every platform answer, pulls the outbound Request's
 	 * connection_id, and applies what the answer's error.type does to the
-	 * stored connection (platform answers contract 4.3): IDENTITY_REVOKED
-	 * marks it revoked, SCOPE_INSUFFICIENT marks it for re-authorization,
-	 * and the three CONNECTION_* types leave it untouched and fire
+	 * stored connection (platform answers contract 4.3): IDENTITY_REVOKED,
+	 * and CONNECTION_INACTIVE with the reason `revoked_at_vendor`, mark it
+	 * revoked, SCOPE_INSUFFICIENT marks it for re-authorization, and the
+	 * other CONNECTION_* answers leave it untouched and fire
 	 * `automator_platform_connection_out_of_sync` for connection sync.
 	 * Every other answer changes nothing.
 	 *
@@ -621,6 +636,21 @@ class Application_Bootstrap {
 	private function wire_platform_default_timeout(): void {
 
 		( new Platform_Default_Timeout() )->register();
+	}
+
+	/**
+	 * Charge every completing trigger that uses the API, on every request.
+	 * (Formerly registered by Api_Server's constructor, and so only once that
+	 * class had loaded: a platform callback request never loads it, and its
+	 * runs went uncharged.) Named by class, so wiring it loads nothing.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	private function wire_trigger_charge(): void {
+
+		add_filter( 'automator_trigger_should_complete', array( Api_Server::class, 'charge_trigger_run' ), 10, 3 );
 	}
 
 	/**

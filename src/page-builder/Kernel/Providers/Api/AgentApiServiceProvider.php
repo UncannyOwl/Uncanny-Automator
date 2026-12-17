@@ -93,6 +93,7 @@ use UncannyPageBuilder\Infrastructure\Section\DomSectionManifestExtractor;
 use UncannyPageBuilder\Infrastructure\Section\DomSectionTargetInspector;
 use UncannyPageBuilder\Infrastructure\Section\LucideIconFinder;
 use UncannyPageBuilder\Infrastructure\WordPress\AgentTextResponseServer;
+use UncannyPageBuilder\Infrastructure\WordPress\WordPressCallbackBoundary;
 use UncannyPageBuilder\Kernel\Container;
 use UncannyPageBuilder\Kernel\Contracts\ServiceProviderInterface;
 use UncannyPageBuilder\Presentation\Api\MediaController;
@@ -513,23 +514,26 @@ final class AgentApiServiceProvider implements ServiceProviderInterface
     public function boot(Container $container): void
     {
         $container->typed(SharedRestOperations::class)->register();
-        $controllers = [
-            $container->typed(AgentPreviewController::class),
-            $container->typed(AgentGuideController::class),
-            $container->typed(AgentToolsController::class),
-            $container->typed(AgentIconController::class),
-            $container->typed(AgentNavigationController::class),
-            $container->typed(AgentMediaController::class),
-            $container->typed(AgentPageController::class),
-            $container->typed(AgentPagePartsController::class),
-        ];
+        // The controllers serve only REST requests. They are built when
+        // WordPress registers routes, so a page view does not construct them.
+        $callbacks = new WordPressCallbackBoundary();
+        add_action('rest_api_init', $callbacks->action('rest_api_init.agent_routes', static function () use ($container): void {
+            $controllers = [
+                $container->typed(AgentPreviewController::class),
+                $container->typed(AgentGuideController::class),
+                $container->typed(AgentToolsController::class),
+                $container->typed(AgentIconController::class),
+                $container->typed(AgentNavigationController::class),
+                $container->typed(AgentMediaController::class),
+                $container->typed(AgentPageController::class),
+                $container->typed(AgentPagePartsController::class),
+            ];
 
-        // Agent media upload proxies to the Presentation MediaController
-        // so the agent can use /agent/media/upload instead of /media/upload.
-        $mediaController = $container->typed(MediaController::class);
-        $permissions = $container->typed(PermissionChecker::class);
+            // Agent media upload proxies to the Presentation MediaController
+            // so the agent can use /agent/media/upload instead of /media/upload.
+            $mediaController = $container->typed(MediaController::class);
+            $permissions = $container->typed(PermissionChecker::class);
 
-        add_action('rest_api_init', static function () use ($controllers, $mediaController, $permissions): void {
             foreach ($controllers as $controller) {
                 $controller->registerRoutes();
             }
@@ -539,7 +543,7 @@ final class AgentApiServiceProvider implements ServiceProviderInterface
                 'callback' => [$mediaController, 'upload'],
                 'permission_callback' => [$permissions, 'canEdit'],
             ]);
-        });
+        }));
 
         $container->typed(AgentTextResponseServer::class)->register();
         (new PreviewResponseServer())->register();

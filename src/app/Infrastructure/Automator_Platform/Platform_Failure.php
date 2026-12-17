@@ -32,6 +32,7 @@ namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
  *  | SCOPE_INSUFFICIENT                                    | scope_insufficient     |
  *  | PROVIDER_UPSTREAM                                     | provider_upstream      |
  *  | INVALID_SOURCE_TOKEN                                  | source_token           |
+ *  | OUTCOME_UNKNOWN                                       | outcome_unknown        |
  *  | SITE_IS_LOCAL                                         | site_is_local          |
  *  | non_json_response (the plugin's: no envelope at all)  | not_answering          |
  *  | anything else                                         | refused                |
@@ -81,6 +82,17 @@ final class Platform_Failure {
 	public const KIND_SCOPE_INSUFFICIENT     = 'scope_insufficient';
 	public const KIND_PROVIDER_UPSTREAM      = 'provider_upstream';
 	public const KIND_SOURCE_TOKEN           = 'source_token';
+
+	/**
+	 * `OUTCOME_UNKNOWN`: the write may have reached the vendor, and no result
+	 * came back (a killed job, a keyed write whose window expired, a send left
+	 * unanswered). Not a failure the customer can trust: the action is
+	 * unresolved, and nothing sends it again. A background job carries it with
+	 * `status: failed`; the type decides, on every arrival.
+	 *
+	 * @since 8.3.0
+	 */
+	public const KIND_OUTCOME_UNKNOWN = 'outcome_unknown';
 
 	/**
 	 * The site is LOCAL (contract 4.8, L247): what it asked for — webhooks, a
@@ -136,6 +148,7 @@ final class Platform_Failure {
 		'SCOPE_INSUFFICIENT'           => self::KIND_SCOPE_INSUFFICIENT,
 		'PROVIDER_UPSTREAM'            => self::KIND_PROVIDER_UPSTREAM,
 		'INVALID_SOURCE_TOKEN'         => self::KIND_SOURCE_TOKEN,
+		'OUTCOME_UNKNOWN'              => self::KIND_OUTCOME_UNKNOWN,
 		'SITE_IS_LOCAL'                => self::KIND_SITE_IS_LOCAL,
 		Response::TYPE_NON_JSON        => self::KIND_NOT_ANSWERING,
 	);
@@ -231,7 +244,7 @@ final class Platform_Failure {
 	/**
 	 * @since 8.0.0
 	 *
-	 * @return string The platform's sentence for the customer, else its description: for showing, never for deciding.
+	 * @return string The platform's sentence for the customer, '' when it gave none: for showing, never for deciding.
 	 */
 	public function message(): string {
 		return $this->response->error_message();

@@ -29,14 +29,16 @@ use Uncanny_Automator\App\Integration_Catalog\Dependency\Resolvers\Integration\L
 class License_Resolver extends Abstract_Resolver {
 
 	/**
-	 * Setup resolver.
+	 * The scenario this resolver presents its dependencies with.
 	 *
 	 * Blocks share the same License_Scenario as integrations.
 	 *
-	 * @return void
+	 * @since 8.3.0
+	 *
+	 * @return License_Scenario
 	 */
-	protected function setup() {
-		$this->scenario = new License_Scenario( $this->context );
+	protected function create_scenario() {
+		return new License_Scenario( $this->context );
 	}
 
 	/**

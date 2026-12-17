@@ -1,6 +1,8 @@
 <?php
 namespace Uncanny_Automator\Integrations\Google_Calendar;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+
 /**
  * Class GCALENDAR_REMOVEATTENDEE
  *
@@ -10,6 +12,11 @@ namespace Uncanny_Automator\Integrations\Google_Calendar;
  * @package Uncanny_Automator
  */
 class GCALENDAR_REMOVEATTENDEE extends \Uncanny_Automator\Recipe\App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use \Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * The prefix for the action fields.
@@ -25,7 +32,7 @@ class GCALENDAR_REMOVEATTENDEE extends \Uncanny_Automator\Recipe\App_Action {
 	 */
 	protected function setup_action() {
 		$this->set_integration( 'GOOGLE_CALENDAR' );
-		$this->set_action_code( "{$this->prefix}_CODE" );
+		$this->set_action_code( 'GCALENDAR_REMOVEATTENDEE_CODE' );
 		$this->set_action_meta( "{$this->prefix}_META" );
 		$this->set_support_link( Automator()->get_author_support_link( $this->get_action_code(), 'knowledge-base/google-calendar/' ) );
 		$this->set_is_pro( false );
@@ -81,7 +88,8 @@ class GCALENDAR_REMOVEATTENDEE extends \Uncanny_Automator\Recipe\App_Action {
 			'attendee_email' => $attendee_email,
 		);
 
-		$this->api->api_request( $body, $action_data );
+		// A write the platform takes as a background job is recorded, and the step waits for it.
+		$this->deferred( $this->api->api_request( $body, $action_data ) );
 
 		return true;
 	}

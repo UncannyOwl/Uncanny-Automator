@@ -43,26 +43,18 @@ class Github_Webhooks extends App_Webhooks {
 	 *
 	 * @return array
 	 */
-	protected function read_webhook_manager_option() {
-		$stored = automator_get_option( $this->get_webhook_manager_option_name(), array() );
-
-		if ( empty( $stored ) || ! is_array( $stored ) ) {
+	protected function canonicalize_webhook_manager_config( $stored ) {
+		if ( ! is_array( $stored ) ) {
 			return $stored;
 		}
 
-		$first = reset( $stored );
-		if ( ! is_array( $first ) || ! array_key_exists( 'owner', $first ) ) {
-			return $stored;
-		}
-
-		$migrated = array();
 		foreach ( $stored as $key => $entry ) {
-			$migrated[ $key ] = is_array( $entry ) ? $this->canonicalize_legacy_entry( $entry ) : $entry;
+			if ( is_array( $entry ) && array_key_exists( 'owner', $entry ) ) {
+				$stored[ $key ] = $this->canonicalize_legacy_entry( $entry );
+			}
 		}
 
-		automator_update_option( $this->get_webhook_manager_option_name(), $migrated );
-
-		return $migrated;
+		return $stored;
 	}
 
 	/**
@@ -172,9 +164,33 @@ class Github_Webhooks extends App_Webhooks {
 		$entry['events']               = $events;
 		$entry['meta']['connected_at'] = time();
 
-		$this->update_resource_in_manager_config( $repo_id, $entry );
+		try {
+			$this->update_resource_in_manager_config( $repo_id, $entry );
+		} catch ( \RuntimeException $unsaved ) {
+			// The hook exists at GitHub and nothing here remembers it: it is taken down again, so none is left that
+			// a retry would duplicate.
+			$this->take_down_unsaved_hook( $entry['meta']['owner'], $entry['name'], $entry['hook_id'] );
+			throw new Exception( esc_html_x( 'The webhook could not be saved on this site, so it was not kept. Please try again.', 'GitHub', 'uncanny-automator' ) );
+		}
 
 		return $entry;
+	}
+
+	/**
+	 * Delete a webhook just created that this site could not record.
+	 *
+	 * @param string      $owner   Repository owner.
+	 * @param string      $name    Repository name.
+	 * @param string|null $hook_id The hook GitHub returned.
+	 *
+	 * @return void
+	 */
+	private function take_down_unsaved_hook( $owner, $name, $hook_id ) {
+		try {
+			$this->api->do_delete_webhook( $owner, $name, $hook_id );
+		} catch ( Exception $failed ) {
+			automator_log( 'A GitHub webhook created for ' . $owner . '/' . $name . ' could not be saved or removed: ' . $failed->getMessage(), 'Github_Webhooks', AUTOMATOR_DEBUG_MODE );
+		}
 	}
 
 	/**

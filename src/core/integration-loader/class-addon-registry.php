@@ -334,15 +334,15 @@ class Addon_Registry {
 	 */
 	public function merge_item_map( $map, $item_map_file ) {
 
-		if ( ! file_exists( $item_map_file ) ) {
+		$manifest  = Recipe_Manifest::get_instance();
+		$addon_map = $manifest->load_item_map_file( $item_map_file );
+
+		if ( empty( $addon_map ) ) {
 			return $map;
 		}
 
-		$addon_map = include $item_map_file;
-
-		if ( empty( $addon_map ) || ! is_array( $addon_map ) ) {
-			return $map;
-		}
+		// Its files are relative to the add-on's folder: register it so they resolve there.
+		$manifest->register_item_map_source( $item_map_file, $addon_map );
 
 		foreach ( $addon_map as $integration_code => $types ) {
 

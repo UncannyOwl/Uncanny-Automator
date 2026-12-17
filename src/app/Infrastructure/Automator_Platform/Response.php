@@ -42,6 +42,13 @@ class Response {
 	private $vendor_error = false;
 
 	/**
+	 * The steps the action did not complete although it did, beside `data`.
+	 *
+	 * @var array<int, Platform_Warning>
+	 */
+	private $warnings = array();
+
+	/**
 	 * Credits info, or null if not present.
 	 *
 	 * @var array|null
@@ -185,24 +192,21 @@ class Response {
 
 	/**
 	 * The platform's `error.message` — the sentence it wrote for the customer
-	 * (flow spec §10.2) — falling back to `error.description`, or '' when the
-	 * answer carries neither. What the plugin shows a person. A platform older
-	 * than the field, and the platform's own middleware, send only one text.
+	 * (flow spec §10.2) — or '' when the answer carries none. What the plugin
+	 * shows a person. Every `/v3` and `/app/v1` error carries one, the
+	 * platform's fallback paths included (routing, middleware, deadlines, the
+	 * 413), so the operator's description is never shown in its place.
 	 *
 	 * @since 8.0.0
+	 * @since 8.3.0 No fallback to `error.description`.
 	 *
 	 * @return string
 	 */
 	public function error_message(): string {
 
-		$error   = null === $this->error ? array() : $this->error;
-		$message = $error['message'] ?? '';
+		$message = ( null === $this->error ? array() : $this->error )['message'] ?? '';
 
-		if ( ! is_scalar( $message ) || '' === trim( (string) $message ) ) {
-			return $this->error_description();
-		}
-
-		return (string) $message;
+		return is_scalar( $message ) ? (string) $message : '';
 	}
 
 	/**
@@ -229,8 +233,10 @@ class Response {
 
 	/**
 	 * The platform's `error.reason`: a code from a closed set the platform
-	 * fixes for a refusal (a license refusal's, contract §4.10), '' when the
-	 * answer names none. Unlike the texts, a reason may be decided on.
+	 * fixes for a refusal (a license refusal's, contract §4.10; a Google
+	 * app's `google_file_unreachable`), '' when the answer names none. Unlike
+	 * the texts, a reason may be decided on. `error.upstream_detail` is the
+	 * vendor's words, for a log line, and is never read to decide.
 	 *
 	 * @since 8.0.0
 	 *
@@ -273,6 +279,42 @@ class Response {
 		$value = wp_remote_retrieve_header( $wp_response, 'retry-after' );
 
 		return is_string( $value ) && ctype_digit( $value ) ? (int) $value : 0;
+	}
+
+	/**
+	 * The steps the action did not complete although it did: the answer's
+	 * top-level `warnings`, empty when it carries none.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, Platform_Warning>
+	 */
+	public function warnings(): array {
+		return $this->warnings;
+	}
+
+	/**
+	 * This answer, carrying the given warnings.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array<int, Platform_Warning> $warnings The warnings.
+	 *
+	 * @return self
+	 */
+	public function with_warnings( array $warnings ): self {
+
+		$copy           = clone $this;
+		$copy->warnings = array_values(
+			array_filter(
+				$warnings,
+				static function ( $warning ): bool {
+					return $warning instanceof Platform_Warning;
+				}
+			)
+		);
+
+		return $copy;
 	}
 
 	/**
@@ -379,6 +421,10 @@ class Response {
 			$result['credits'] = $this->credits;
 		}
 
+		if ( array() !== $this->warnings ) {
+			$result['warnings'] = Platform_Warning::to_arrays( $this->warnings );
+		}
+
 		if ( $this->is_async && null !== $this->job_id ) {
 			$result['job_id'] = $this->job_id;
 		}
@@ -474,6 +520,9 @@ class Response {
 
 		// The vendor's error: one under `data`, with none on the envelope.
 		$instance->vendor_error = null === $envelope_error && null !== $instance->error;
+
+		// Steps the action did not complete although it did, beside `data`.
+		$instance->warnings = Platform_Warning::list_from( $body['warnings'] ?? null );
 
 		return $instance;
 	}

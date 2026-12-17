@@ -268,14 +268,10 @@ trait OAuth_App_Integration {
 			? $this->get_connect_button_label()
 			: $label;
 
-		$default_args = array(
-			'color' => 'primary',
-		);
-
 		$this->output_action_button(
 			'oauth_init',
 			$label,
-			wp_parse_args( $button_args, $default_args )
+			wp_parse_args( $button_args, $this->get_connect_button_args() )
 		);
 	}
 

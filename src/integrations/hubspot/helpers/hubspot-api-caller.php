@@ -2,17 +2,88 @@
 
 namespace Uncanny_Automator\Integrations\HubSpot;
 
-use Uncanny_Automator\App_Integrations\Api_Caller;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Caller;
 use Exception;
 
 /**
  * Class HubSpot_Api_Caller
  *
+ * Each call goes where HubSpot_Route says (core's App_V3_Route_Caller):
+ * `/v3/hubspot/<route>` on the site's platform connection once the take-over or
+ * the platform's own sign-in gave it one, or `/v2/hubspot` with the reference
+ * the `/v2` sign-in left until then, or while the off-switch
+ * `automator_hubspot_v3_actions` sends it back. The `/v3` body is the `/v2`
+ * body: the platform holds the grant, so the reference never goes on it, and the
+ * `/v2` action is the route (`get_lists` is `list-lists`). HubSpot's answer is
+ * under `data` on both routes, so the actions read one shape. On `/v3` the
+ * shared caller tells every refusal; HubSpot's own error check is `/v2` only.
+ *
+ * `/v2`'s `disconnect` is not a route of `/v3`, and the caller never sends it
+ * once the site moved ({@see HubSpot_Route::has_moved()}).
+ *
  * @package Uncanny_Automator
  *
  * @property HubSpot_App_Helpers $helpers
  */
-class HubSpot_Api_Caller extends Api_Caller {
+class HubSpot_Api_Caller extends App_V3_Route_Caller {
+
+	/** Where the calls go with the site's `/v2` reference. */
+	const V2_ENDPOINT = 'v2/hubspot';
+
+	/** Where the calls go on the site's platform connection. */
+	const V3_ENDPOINT = 'v3/hubspot';
+
+	/** Each `/v2` action's `/v3` route, in the snake case the request builder turns into the path. */
+	const V3_ACTIONS = array(
+		'get_fields'        => 'list_fields',
+		'get_lists'         => 'list_lists',
+		'access_token_info' => 'get_account_info',
+	);
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function v2_endpoint(): string {
+		return self::V2_ENDPOINT;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function v3_endpoint(): string {
+		return self::V3_ENDPOINT;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function helpers_class(): string {
+		return HubSpot_App_Helpers::class;
+	}
+
+	/**
+	 * The body as the `/v3` route takes it: the `/v2` action as its route.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $body The body, or the single action string.
+	 *
+	 * @return array
+	 */
+	protected function v3_body( $body ) {
+		$body   = is_array( $body ) ? $body : array( 'action' => (string) $body );
+		$action = (string) ( $body['action'] ?? '' );
+
+		$body['action'] = self::V3_ACTIONS[ $action ] ?? $action;
+
+		return $body;
+	}
 
 	////////////////////////////////////////////////////////////
 	// Abstract override methods
@@ -49,7 +120,7 @@ class HubSpot_Api_Caller extends Api_Caller {
 	 *
 	 * @throws Exception
 	 */
-	public function check_for_errors( $response, $args = array() ) {
+	protected function check_for_v2_errors( $response, $args = array() ) {
 
 		if ( isset( $response['data']['status'] ) && 'error' === $response['data']['status'] ) {
 
@@ -110,17 +181,102 @@ class HubSpot_Api_Caller extends Api_Caller {
 	}
 
 	/**
+	 * An object's properties, for an updated trigger's picker: a contact's on the route the site's calls take, as the
+	 * actions read them (`get_fields`, `list-fields`); a company's or a deal's on `/v3` (`list-fields` with `object`),
+	 * which `/v2` does not offer. Each in v1's field shape, under `data`.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $crm_object `contacts`, `companies` or `deals`.
+	 *
+	 * @return array
+	 * @throws Exception When the platform refuses the read or cannot be reached.
+	 */
+	public function list_object_properties( $crm_object ) {
+		if ( 'contacts' === $crm_object ) {
+			return $this->api_request( 'get_fields' );
+		}
+
+		return $this->request_on(
+			true,
+			array(
+				'action' => 'get_fields',
+				'object' => $crm_object,
+			)
+		);
+	}
+
+	/**
+	 * One page of the account's forms, for the form trigger's picker (`/v3` `list-forms`): `forms` and `after`, the
+	 * next page's cursor, null on the last.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $after The cursor of the page to read; '' for the first.
+	 *
+	 * @return array
+	 * @throws Exception When the platform refuses the read or cannot be reached.
+	 */
+	public function list_forms( $after = '' ) {
+		$body = array( 'action' => 'list_forms' );
+		if ( '' !== $after ) {
+			$body['after'] = $after;
+		}
+
+		return $this->request_on( true, $body );
+	}
+
+	/**
+	 * A form's fields, for the form trigger's tokens (`/v3` `list-form-fields`): `id`, `name` and `fields`, each its
+	 * `name`, `label` and `type`.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $form_id The form's GUID.
+	 *
+	 * @return array
+	 * @throws Exception When the platform refuses the read or cannot be reached.
+	 */
+	public function list_form_fields( $form_id ) {
+		return $this->request_on(
+			true,
+			array(
+				'action'  => 'list_form_fields',
+				'form_id' => $form_id,
+			)
+		);
+	}
+
+	/**
 	 * Get token info from API.
 	 *
 	 * @return array|false
 	 */
 	public function get_connected_account_info() {
 		try {
-			$response = $this->api_request( 'access_token_info' );
-			return $response['data'] ?? false;
+			return $this->read_account_info();
 		} catch ( Exception $e ) {
 			return false;
 		}
+	}
+
+	/**
+	 * HubSpot's word on the connection's token: who is connected (`user`) and the portal's domain (`hub_domain`).
+	 * `/v3`'s answer keeps those two and withholds the token.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array
+	 * @throws Exception When HubSpot can't be read, or says nothing.
+	 */
+	public function read_account_info() {
+		$response = $this->api_request( 'access_token_info' );
+
+		if ( empty( $response['data'] ) || ! is_array( $response['data'] ) ) {
+			throw new Exception( esc_html_x( 'HubSpot answered no account.', 'HubSpot', 'uncanny-automator' ) );
+		}
+
+		return $response['data'];
 	}
 
 	/**
