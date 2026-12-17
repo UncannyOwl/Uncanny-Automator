@@ -37,6 +37,13 @@ use Uncanny_Automator\App\Events\Dispatcher;
  * answer settles only the connection it was asked about: a row given another
  * connection meanwhile stays owed, and a row removed meanwhile owes nothing.
  *
+ * Only an integration's answer settles a debt, so nothing is asked before the
+ * integrations have registered their answers (they do while they are added,
+ * `automator_after_add_integrations`): a sync that runs earlier
+ * (the settings page's read, at `init` priority 0) leaves every debt owed for
+ * the next sync, instead of taking the filter's default for "no integration
+ * subscribes".
+ *
  * @since 8.0.0
  */
 final class Trigger_Subscriptions {
@@ -62,11 +69,55 @@ final class Trigger_Subscriptions {
 	private $registry;
 
 	/**
-	 * @param Connection_Registry $registry Local uap_connections store.
+	 * @var callable(): bool
 	 */
-	public function __construct( Connection_Registry $registry ) {
+	private $listeners_ready;
 
-		$this->registry = $registry;
+	/**
+	 * @param Connection_Registry $registry        Local uap_connections store.
+	 * @param callable|null       $listeners_ready Returns whether the integrations have registered their answers; once
+	 *                                             they are added when not given.
+	 */
+	public function __construct( Connection_Registry $registry, ?callable $listeners_ready = null ) {
+
+		$this->registry        = $registry;
+		$this->listeners_ready = $listeners_ready ?? static function (): bool {
+			// Not `automator_configuration_complete`: Automator's bootstrap fires it once while the plugin loads, before
+			// any integration is added.
+			return 0 < did_action( 'automator_after_add_integrations' );
+		};
+	}
+
+	/**
+	 * Whether the integrations have registered their answers, so an owed debt can be asked about now.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	public function can_restore(): bool {
+
+		return (bool) ( $this->listeners_ready )();
+	}
+
+	/**
+	 * Whether any active row is owed a subscription.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 *
+	 * @throws Registry_Read_Failed_Exception When the rows cannot be read.
+	 */
+	public function owes_any(): bool {
+
+		foreach ( $this->registry->list_by_status( Connection::STATUS_ACTIVE ) as $connection ) {
+			if ( self::is_owed( $connection ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -105,6 +156,7 @@ final class Trigger_Subscriptions {
 	public function restore_owed(): int {
 
 		$still_owed = 0;
+		$can_ask    = $this->can_restore();
 
 		foreach ( $this->registry->list_by_status( Connection::STATUS_ACTIVE ) as $connection ) {
 
@@ -112,7 +164,7 @@ final class Trigger_Subscriptions {
 				continue;
 			}
 
-			if ( ! $this->restore( $connection ) ) {
+			if ( ! $can_ask || ! $this->restore( $connection ) ) {
 				++$still_owed;
 			}
 		}

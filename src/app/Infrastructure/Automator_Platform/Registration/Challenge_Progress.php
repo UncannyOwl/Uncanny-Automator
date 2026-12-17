@@ -3,11 +3,18 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration;
 
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Value_Objects\Challenge_Blocker;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Value_Objects\Redirect_Target;
+
 /**
  * How the platform's host challenge of an attempt is going, as the `425
  * TOO_EARLY` of register/complete tells it (`error.challenge`, platform
  * flows §4.5): which address the tries contact, how many there were of how
- * many, what the latest came to, and in how many seconds the next starts.
+ * many, what the latest came to, and in how many seconds the next starts;
+ * since platform #1687, who blocked it when the site's address answered
+ * without the plugin ({@see Challenge_Blocker}) and, for a redirect, where it
+ * pointed ({@see Redirect_Target}). Both are absent on an older platform and
+ * read as none.
  *
  * A value. The outcome is a code from the platform's closed set; one this
  * plugin does not know is read as "not proven yet", never as a reason to
@@ -65,14 +72,26 @@ final class Challenge_Progress {
 	private $next_try_in;
 
 	/**
-	 * @param string   $checking         Which address the tries contact.
-	 * @param int      $tries            Tries so far.
-	 * @param int      $max_tries        Tries the attempt has.
-	 * @param string   $last_outcome     What the latest try came to; '' before one ended.
-	 * @param int      $last_http_status Its HTTP status for {@see OUTCOME_HTTP_STATUS}; 0 otherwise.
-	 * @param int|null $next_try_in      Seconds until the next try; null when none is coming.
+	 * @var Challenge_Blocker|null
 	 */
-	private function __construct( string $checking, int $tries, int $max_tries, string $last_outcome, int $last_http_status, ?int $next_try_in ) {
+	private $last_blocked_by;
+
+	/**
+	 * @var Redirect_Target|null
+	 */
+	private $last_redirect_to;
+
+	/**
+	 * @param string                 $checking         Which address the tries contact.
+	 * @param int                    $tries            Tries so far.
+	 * @param int                    $max_tries        Tries the attempt has.
+	 * @param string                 $last_outcome     What the latest try came to; '' before one ended.
+	 * @param int                    $last_http_status Its HTTP status for {@see OUTCOME_HTTP_STATUS}; 0 otherwise.
+	 * @param int|null               $next_try_in      Seconds until the next try; null when none is coming.
+	 * @param Challenge_Blocker|null $last_blocked_by  Who blocked the latest try; null when none is named.
+	 * @param Redirect_Target|null   $last_redirect_to Where a redirect pointed; null unless the blocker is a redirect that names one.
+	 */
+	private function __construct( string $checking, int $tries, int $max_tries, string $last_outcome, int $last_http_status, ?int $next_try_in, ?Challenge_Blocker $last_blocked_by, ?Redirect_Target $last_redirect_to ) {
 
 		$this->checking         = $checking;
 		$this->tries            = $tries;
@@ -80,6 +99,8 @@ final class Challenge_Progress {
 		$this->last_outcome     = $last_outcome;
 		$this->last_http_status = $last_http_status;
 		$this->next_try_in      = $next_try_in;
+		$this->last_blocked_by  = $last_blocked_by;
+		$this->last_redirect_to = null !== $last_blocked_by && $last_blocked_by->is_redirect() ? $last_redirect_to : null;
 	}
 
 	/**
@@ -102,7 +123,9 @@ final class Challenge_Progress {
 			(int) ( $block['max_tries'] ?? 0 ),
 			is_string( $block['last_outcome'] ?? null ) ? $block['last_outcome'] : '',
 			(int) ( $block['last_http_status'] ?? 0 ),
-			isset( $block['next_try_in'] ) ? (int) $block['next_try_in'] : null
+			isset( $block['next_try_in'] ) ? (int) $block['next_try_in'] : null,
+			Challenge_Blocker::from_wire( $block['last_blocked_by'] ?? null ),
+			Redirect_Target::from_wire( $block['last_redirect_to'] ?? null )
 		);
 	}
 
@@ -187,9 +210,29 @@ final class Challenge_Progress {
 	}
 
 	/**
+	 * @since 8.3.0
+	 *
+	 * @return Challenge_Blocker|null Who blocked the latest try; null when the platform named no one.
+	 */
+	public function last_blocked_by(): ?Challenge_Blocker {
+
+		return $this->last_blocked_by;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return Redirect_Target|null Where the latest try was redirected; null unless it was, to a target the platform named.
+	 */
+	public function last_redirect_to(): ?Redirect_Target {
+
+		return $this->last_redirect_to;
+	}
+
+	/**
 	 * The form kept on the attempt; {@see from_block()} reads it back.
 	 *
-	 * @return array{checking: string, tries: int, max_tries: int, last_outcome: string, last_http_status: int, next_try_in: int|null}
+	 * @return array{checking: string, tries: int, max_tries: int, last_outcome: string, last_http_status: int, next_try_in: int|null, last_blocked_by: string|null, last_redirect_to: string|null}
 	 */
 	public function to_array(): array {
 
@@ -200,6 +243,8 @@ final class Challenge_Progress {
 			'last_outcome'     => $this->last_outcome,
 			'last_http_status' => $this->last_http_status,
 			'next_try_in'      => $this->next_try_in,
+			'last_blocked_by'  => null !== $this->last_blocked_by ? $this->last_blocked_by->code() : null,
+			'last_redirect_to' => null !== $this->last_redirect_to ? $this->last_redirect_to->url() : null,
 		);
 	}
 }

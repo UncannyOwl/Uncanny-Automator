@@ -10,7 +10,9 @@ namespace Uncanny_Automator;
 class Calculation_Token {
 
 	/**
-	 * @var \ChrisKonnertz\StringCalc\StringCalc
+	 * The calculator, built on the first calculate().
+	 *
+	 * @var \ChrisKonnertz\StringCalc\StringCalc|null
 	 */
 	public $string_calc;
 
@@ -62,8 +64,9 @@ class Calculation_Token {
 		if ( ! class_exists( '\ChrisKonnertz\StringCalc\StringCalc' ) ) {
 			return;
 		}
-		$this->string_calc = new \ChrisKonnertz\StringCalc\StringCalc();
 
+		// The calculator is built in calculate(): building it here loaded the library's 87
+		// files on every request, though only a request that parses a calculation token uses it.
 		add_filter( 'automator_maybe_parse_token', array( $this, 'parse_token' ), 999, 6 );
 
 	}
@@ -229,6 +232,10 @@ class Calculation_Token {
 	 * @return $this
 	 */
 	public function calculate() {
+
+		if ( null === $this->string_calc ) {
+			$this->string_calc = new \ChrisKonnertz\StringCalc\StringCalc();
+		}
 
 		$this->result = $this->string_calc->calculate( $this->parsed_formula );
 

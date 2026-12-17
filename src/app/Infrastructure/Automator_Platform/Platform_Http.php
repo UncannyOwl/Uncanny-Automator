@@ -30,13 +30,14 @@ final class Platform_Http {
 	 * Returns an empty array on transport error; callers should treat an
 	 * empty result as "platform unreachable" rather than a null response.
 	 *
-	 * @param string                $url     Full URL to POST to.
-	 * @param array<string, mixed>  $body    Payload (will be wp_json_encoded).
-	 * @param array<string, string> $headers Extra request headers.
+	 * @param string                $url             Full URL to POST to.
+	 * @param array<string, mixed>  $body            Payload (will be wp_json_encoded).
+	 * @param array<string, string> $headers         Extra request headers.
+	 * @param int|null              $timeout_seconds Less time than TIMEOUT_SECONDS for a caller with a deadline; never more.
 	 *
 	 * @return array<string, mixed>
 	 */
-	public function post( string $url, array $body, array $headers = array() ): array {
+	public function post( string $url, array $body, array $headers = array(), ?int $timeout_seconds = null ): array {
 
 		if ( ! self::platform_enabled() ) {
 			return array();
@@ -50,7 +51,7 @@ final class Platform_Http {
 					$headers
 				),
 				'body'    => wp_json_encode( $body ),
-				'timeout' => self::TIMEOUT_SECONDS,
+				'timeout' => self::timeout( $timeout_seconds ),
 			)
 		);
 
@@ -65,10 +66,11 @@ final class Platform_Http {
 	 *
 	 * @param string                $url     Full URL to GET.
 	 * @param array<string, string> $headers Request headers (e.g. license headers).
+	 * @param int|null              $timeout_seconds Less time than TIMEOUT_SECONDS for a caller with a deadline; never more.
 	 *
 	 * @return array<string, mixed>
 	 */
-	public function get( string $url, array $headers = array() ): array {
+	public function get( string $url, array $headers = array(), ?int $timeout_seconds = null ): array {
 
 		if ( ! self::platform_enabled() ) {
 			return array();
@@ -78,11 +80,24 @@ final class Platform_Http {
 			$url,
 			array(
 				'headers' => $headers,
-				'timeout' => self::TIMEOUT_SECONDS,
+				'timeout' => self::timeout( $timeout_seconds ),
 			)
 		);
 
 		return $this->decode( $response );
+	}
+
+	/**
+	 * A request's timeout: what the caller asked for, from one second up to
+	 * TIMEOUT_SECONDS, which is also the default.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int|null $timeout_seconds The caller's timeout, or null.
+	 * @return int
+	 */
+	private static function timeout( ?int $timeout_seconds ): int {
+		return null === $timeout_seconds ? self::TIMEOUT_SECONDS : max( 1, min( self::TIMEOUT_SECONDS, $timeout_seconds ) );
 	}
 
 	/**

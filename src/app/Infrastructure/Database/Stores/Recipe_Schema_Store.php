@@ -198,9 +198,94 @@ final class Recipe_Schema_Store {
 			return;
 		}
 
-		// Bump first: the reader's post-save re-check must see it before the delete lands.
-		update_post_meta( $recipe_id, self::GENERATION_META_KEY, $this->generation( $recipe_id ) + 1 );
+		// Bump first: the reader's post-save re-check must see it before the delete lands. The tree goes either way:
+		// a stale one is worse than a rebuild.
+		try {
+			$this->bump_generation( $recipe_id );
+		} catch ( \RuntimeException $refused ) {
+			// The write that called this has landed and its listeners must still run: the tree is deleted below and the
+			// failure is logged, never thrown into the save.
+			automator_log( $refused->getMessage(), 'Recipe schema generation', true );
+		}
+
 		$this->delete( $recipe_id );
+	}
+
+	/**
+	 * Add one to the write generation in a single statement, so two writers each count: a read-add-write would let
+	 * both store the same number and a reader that walked between them would persist a stale tree.
+	 *
+	 * @param int $recipe_id Recipe post id.
+	 *
+	 * @return void
+	 *
+	 * @throws \RuntimeException When the database did not take the bump.
+	 */
+	private function bump_generation( int $recipe_id ): void {
+		global $wpdb;
+
+		for ( $attempt = 0; $attempt < 3; $attempt++ ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One atomic increment; the meta API can only read, add and write.
+			$rows = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->postmeta} SET meta_value = CAST(meta_value AS UNSIGNED) + 1 WHERE post_id = %d AND meta_key = %s",
+					$recipe_id,
+					self::GENERATION_META_KEY
+				)
+			);
+
+			if ( false === $rows ) {
+				break;
+			}
+
+			if ( $rows > 0 ) {
+				wp_cache_delete( $recipe_id, 'post_meta' );
+				return;
+			}
+
+			// No row yet: the first bump adds it. A request that added it since the update leaves the add refused;
+			// the next pass then increments.
+			if ( false !== add_post_meta( $recipe_id, self::GENERATION_META_KEY, 1, true ) ) {
+				$this->count_duplicate_generations( $recipe_id );
+				return;
+			}
+		}
+
+		throw new \RuntimeException( esc_html( sprintf( 'The write generation of recipe %d was not bumped.', $recipe_id ) ) );
+	}
+
+	/**
+	 * Two requests that both found no generation row each add one. Count every row once more so the number a reader
+	 * saw before them is gone whichever row is read.
+	 *
+	 * @param int $recipe_id Recipe post id.
+	 *
+	 * @return void
+	 */
+	private function count_duplicate_generations( int $recipe_id ): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the table itself, not the object cache.
+		$count = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s",
+				$recipe_id,
+				self::GENERATION_META_KEY
+			)
+		);
+
+		if ( $count > 1 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Same single-statement increment.
+			$wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->postmeta} SET meta_value = CAST(meta_value AS UNSIGNED) + 1 WHERE post_id = %d AND meta_key = %s",
+					$recipe_id,
+					self::GENERATION_META_KEY
+				)
+			);
+		}
+
+		wp_cache_delete( $recipe_id, 'post_meta' );
 	}
 
 	/**
@@ -209,6 +294,8 @@ final class Recipe_Schema_Store {
 	 * @param int $recipe_id Recipe post id.
 	 *
 	 * @return int Zero for a recipe that has never been invalidated.
+	 *
+	 * @throws \RuntimeException When the database did not answer: a failed read is not generation zero.
 	 */
 	public function generation( int $recipe_id ): int {
 		global $wpdb;
@@ -221,6 +308,10 @@ final class Recipe_Schema_Store {
 				self::GENERATION_META_KEY
 			)
 		);
+
+		if ( '' !== (string) $wpdb->last_error ) {
+			throw new \RuntimeException( esc_html( sprintf( 'Reading the write generation of recipe %d failed.', $recipe_id ) ) );
+		}
 
 		return (int) $value;
 	}

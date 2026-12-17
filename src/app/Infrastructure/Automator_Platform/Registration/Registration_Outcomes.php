@@ -3,7 +3,9 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration;
 
+use RuntimeException;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration_Status;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 
 /**
  * How registration attempts ended, kept for the admin to be told: why a move ended
@@ -106,6 +108,21 @@ final class Registration_Outcomes {
 	 * @since 8.0.0
 	 */
 	private const OPTION_LAST_FAILURE = 'automator_platform_site_register_last_failure';
+
+	/**
+	 * When the first registration attempt that ended unproven ended (the
+	 * platform never confirmed this site's address, #10311): kept across the
+	 * attempts that follow, so a site that keeps failing is told once it has
+	 * stayed unproven for longer than {@see Registration_Status::STALLED_AFTER},
+	 * whatever each new attempt restarts. Written by
+	 * {@see note_unproven()}, read by {@see first_unproven_at()}, and forgotten
+	 * ({@see forget_first_unproven()}) once a registration's secret is on file
+	 * ({@see Registration_Recorder::persist_registration()}) and by the dev
+	 * reset (`composer platform:clear`).
+	 *
+	 * @since 8.3.0
+	 */
+	public const OPTION_FIRST_UNPROVEN_AT = 'automator_platform_site_first_unproven_at';
 
 	/**
 	 * The platform's last refusal of this site's license, with the fingerprint
@@ -316,6 +333,57 @@ final class Registration_Outcomes {
 	}
 
 	/**
+	 * Note that an attempt ended unproven at `$at`. Only the first is kept:
+	 * the time it marks is how long the registration has stayed unproven.
+	 * Decided under the option's lock from what the database holds, so a time
+	 * another request noted, or one a failed read could not show, is never
+	 * written over. When the change cannot be made, nothing is written and the
+	 * next attempt that ends unproven notes it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int $at Unix time the attempt ended.
+	 *
+	 * @return void
+	 */
+	public function note_unproven( int $at ): void {
+
+		try {
+			( new Locked_Option_Change() )->change(
+				self::OPTION_FIRST_UNPROVEN_AT,
+				static function ( $stored ) use ( $at ) {
+					return 0 < (int) $stored ? $stored : $at;
+				},
+				0
+			);
+		} catch ( RuntimeException $unchanged ) {
+			unset( $unchanged );
+		}
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return int Unix time the first attempt that ended unproven ended, since the last registration that succeeded; 0 when none did.
+	 */
+	public function first_unproven_at(): int {
+
+		return max( 0, (int) automator_get_option( self::OPTION_FIRST_UNPROVEN_AT, 0 ) );
+	}
+
+	/**
+	 * Forget since when attempts have ended unproven.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function forget_first_unproven(): void {
+
+		automator_delete_option( self::OPTION_FIRST_UNPROVEN_AT );
+	}
+
+	/**
 	 * How the last registration attempt failed, or null when none did.
 	 *
 	 * @since 8.0.0
@@ -494,7 +562,8 @@ final class Registration_Outcomes {
 	 * @param string                $state   Registration_Status::REFUSED, UNREACHABLE or RETRYING.
 	 * @param Register_Answer       $answer  The platform's answer; an empty one when there is none.
 	 * @param int                   $status  Its status; 0 when none.
-	 * @param array<string, string> $details challenge_url / reason, for unreachable.
+	 * @param array<string, string> $details challenge_url / reason, for unreachable, with
+	 *                                       blocked_by / redirect_to when the last check named them.
 	 *
 	 * @return void
 	 */

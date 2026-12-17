@@ -161,6 +161,7 @@ final class App_Connections_Actions {
 		}
 
 		if ( ! $this->record->choose( $answer ) ) {
+			$this->flash( 'error', esc_html_x( 'Your answer could not be saved. Please try again.', 'App connections', 'uncanny-automator' ) );
 			$this->redirect_back();
 			return;
 		}

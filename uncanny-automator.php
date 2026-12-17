@@ -9,7 +9,7 @@
  * Domain Path:         /languages
  * License:             GPLv3
  * License URI:         https://www.gnu.org/licenses/gpl-3.0.html
- * Version:             8.2.0
+ * Version:             8.3.0
  * Requires at least:   6.2
  * Requires PHP:        7.4
  */
@@ -29,7 +29,7 @@ if ( ! defined( 'AUTOMATOR_PLUGIN_VERSION' ) ) {
 	/*
 	 * Specify Automator version.
 	 */
-	define( 'AUTOMATOR_PLUGIN_VERSION', '8.2.0' );
+	define( 'AUTOMATOR_PLUGIN_VERSION', '8.3.0' );
 }
 
 if ( ! defined( 'AUTOMATOR_BASE_FILE' ) ) {
@@ -137,10 +137,15 @@ require_once UA_ABSPATH . 'src' . DIRECTORY_SEPARATOR . 'globals.php';
  * Case-insensitive fallback autoloader.
  *
  * Appended after Composer's autoloader so it only fires when Composer's
- * case-sensitive classmap lookup misses. Builds a lowercase → file map from
- * the classmap once (static property) giving O(1) lookup on every subsequent
- * call. Handles legacy class-name capitalisation inconsistencies across
- * 200+ integrations without requiring individual per-class fixes.
+ * case-sensitive classmap lookup misses. Handles legacy class-name
+ * capitalisation inconsistencies across 200+ integrations without requiring
+ * individual per-class fixes.
+ *
+ * The lowercase → file map is built at build time (autoload_classmap_ci.php,
+ * written by generate_load_files.php), so a request only includes it: with
+ * opcache the array is shared rather than rebuilt. Only Automator's own names
+ * can be in it, so any other miss (another plugin's class_exists(), Page
+ * Builder's PSR-4 classes) returns before the map is read.
  *
  * The classmap can reference files that are not on disk (optimized release
  * classmaps on a partially updated install, or a tree/vendor desync).
@@ -148,30 +153,60 @@ require_once UA_ABSPATH . 'src' . DIRECTORY_SEPARATOR . 'globals.php';
  * so this fallback must not upgrade the same miss into a fatal; the
  * is_file() check keeps a stale entry a recoverable class-not-found.
  *
+ * @since 8.3.0 Reads the lowercase map generated at build time, and returns at once for names outside Automator's.
+ *
  * @param string $class Fully-qualified class name requested by PHP.
  * @return void
  */
 function automator_autoloader( $class ) { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.classFound -- Retain the public parameter name for named-argument compatibility.
-	if ( 0 === strncmp( $class, 'UncannyPageBuilder\\', strlen( 'UncannyPageBuilder\\' ) ) ) {
+	if ( 0 !== strncasecmp( $class, 'Uncanny_Automator\\', 18 ) && 0 !== strcasecmp( $class, 'Automator_Deactivation_Survey' ) ) {
 		return;
 	}
 
 	static $ci_map = null;
+	static $root   = '';
 	if ( null === $ci_map ) {
-		$ci_map        = array();
-		$classmap_file = UA_ABSPATH . 'vendor' . DIRECTORY_SEPARATOR . 'composer' . DIRECTORY_SEPARATOR . 'autoload_classmap.php';
-		if ( file_exists( $classmap_file ) ) {
-			foreach ( require $classmap_file as $fqcn => $file ) {
-				$ci_map[ strtolower( $fqcn ) ] = $file;
-			}
+		$composer_dir = UA_ABSPATH . 'vendor' . DIRECTORY_SEPARATOR . 'composer' . DIRECTORY_SEPARATOR;
+		if ( is_file( $composer_dir . 'autoload_classmap_ci.php' ) ) {
+			// Its files are relative to the plugin folder; Composer's map holds absolute ones.
+			$ci_map = require $composer_dir . 'autoload_classmap_ci.php';
+			$root   = UA_ABSPATH;
+		} else {
+			$ci_map = automator_lowercase_class_map( $composer_dir . 'autoload_classmap.php' );
 		}
 	}
 	$file = $ci_map[ strtolower( $class ) ] ?? null;
-	if ( null !== $file && is_file( $file ) ) {
-		require_once $file;
+	if ( null !== $file && is_file( $root . $file ) ) {
+		require_once $root . $file;
 	}
 }
 spl_autoload_register( 'automator_autoloader' );
+
+/**
+ * Lowercase Composer's class map at runtime.
+ *
+ * Only for a vendor folder generated before autoload_classmap_ci.php existed
+ * (a checkout whose Composer scripts have not run since): every build writes
+ * that file, and the release zip requires it.
+ *
+ * @since 8.3.0
+ *
+ * @param string $classmap_file Path to Composer's autoload_classmap.php.
+ * @return array<string, string> Lowercase class name => file.
+ */
+function automator_lowercase_class_map( $classmap_file ) {
+	$ci_map = array();
+
+	if ( ! file_exists( $classmap_file ) ) {
+		return $ci_map;
+	}
+
+	foreach ( require $classmap_file as $fqcn => $file ) {
+		$ci_map[ strtolower( $fqcn ) ] = $file;
+	}
+
+	return $ci_map;
+}
 
 // Back-compat: synthesize flat Free base classes a modernized integration removed
 // (e.g. *_Tokens / *_Helpers) that an OLD Pro (< 7.3) still `extends`, so a Free/Pro

@@ -929,6 +929,7 @@ class Automator_Load {
 		// Multi-hook trigger repair: run it again after a plugin is activated. A trigger whose
 		// integration was inactive when the repair ran was skipped.
 		add_action( 'activated_plugin', array( Migrations\Migrate_Multi_Hook_Triggers::class, 'run_again' ) );
+		add_action( 'automator_migrate_multi_hook_triggers_run_again', array( Migrations\Migrate_Multi_Hook_Triggers::class, 'run_again' ) );
 	}
 
 	/**
@@ -941,6 +942,7 @@ class Automator_Load {
 	 *
 	 * @since 8.0.0 Loads the trigger hook, nested token and option type migrations again.
 	 * @since 8.0.4 Loads the multi-hook trigger repair.
+	 * @since 8.3.0 Loads Amelia's unified-hook migration, which Amelia's integration ran while every integration was built.
 	 *
 	 * @return void
 	 */
@@ -957,6 +959,7 @@ class Automator_Load {
 		require_once UA_ABSPATH . 'src/core/migrations/class-migrate-ai-intro-notice.php';
 		require_once UA_ABSPATH . 'src/core/migrations/class-migrate-multi-hook-triggers.php';
 		require_once UA_ABSPATH . 'src/core/migrations/class-migrate-app-event-columns.php';
+		require_once UA_ABSPATH . 'src/core/migrations/class-migrate-amelia-unified-hook.php';
 
 		// The Redirect integration's closure retirement lives with that integration (classmap-loaded) but is
 		// registered here: integrations load on demand, and no recipe uses REDIRECT_TO_URL until it ran.
@@ -1447,28 +1450,16 @@ class Automator_Load {
 		// LearnDash and WP USERROLEREMOVED migrations registered themselves under
 		// the shared Migration abstract, which writes to the automator_migrations
 		// array option keyed by the migration name.
-		$migrations = automator_get_option( 'automator_migrations', array() );
-
-		if ( ! is_array( $migrations ) ) {
-			return;
-		}
-
 		$tombstone_keys = array(
 			'learndash_quiz_action_v2',
 			'wp_user_role_removed_action_v2',
 		);
 
-		$changed = false;
-
-		foreach ( $tombstone_keys as $key ) {
-			if ( array_key_exists( $key, $migrations ) ) {
-				unset( $migrations[ $key ] );
-				$changed = true;
+		\Uncanny_Automator\Migrations\Migration::change_stamps(
+			static function ( array $migrations ) use ( $tombstone_keys ) {
+				// Unchanged when none is stored: nothing is written.
+				return array_diff_key( $migrations, array_flip( $tombstone_keys ) );
 			}
-		}
-
-		if ( $changed ) {
-			automator_update_option( 'automator_migrations', $migrations );
-		}
+		);
 	}
 }

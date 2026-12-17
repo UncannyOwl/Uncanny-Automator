@@ -2,7 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\ClickUp;
 
-use Uncanny_Automator\Integrations\ClickUp\Time_Utility;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 
 /**
  * Action: Create a task.
@@ -15,6 +15,8 @@ use Uncanny_Automator\Integrations\ClickUp\Time_Utility;
 class Space_List_Task_Create extends \Uncanny_Automator\Recipe\App_Action {
 
 	use ClickUp_Hierarchy_Options;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup the action.
@@ -37,15 +39,19 @@ class Space_List_Task_Create extends \Uncanny_Automator\Recipe\App_Action {
 				'NAME:' . $this->get_action_meta()
 			)
 		);
+	}
 
-		$this->set_action_tokens(
-			array(
-				'TASK_ID' => array(
-					'name' => esc_attr_x( 'Task ID', 'ClickUp', 'uncanny-automator' ),
-					'type' => 'int',
-				),
+	/**
+	 * Define the action's tokens.
+	 *
+	 * @return array
+	 */
+	public function define_tokens() {
+		return array(
+			'TASK_ID' => array(
+				'name' => esc_attr_x( 'Task ID', 'ClickUp', 'uncanny-automator' ),
+				'type' => 'int',
 			),
-			$this->get_action_code()
 		);
 	}
 
@@ -183,12 +189,45 @@ class Space_List_Task_Create extends \Uncanny_Automator\Recipe\App_Action {
 
 		$response = $this->api->api_request( $body, $action_data );
 
+		// A /v3 write the platform takes as a job waits for it; process_job() fills the Task ID when it completes.
+		if ( $this->deferred( $response ) ) {
+			return true;
+		}
+
+		$this->hydrate_task_id( $response );
+
+		return true;
+	}
+
+	/**
+	 * A `/v3` create the platform took as a job: its result is ClickUp's answer, as the call's would have been.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $response    The job's result.
+	 * @param array $parsed      The parsed fields.
+	 * @param array $action_data The action data.
+	 *
+	 * @return bool
+	 */
+	protected function process_job( array $response, array $parsed, array $action_data ): bool {
+		$this->hydrate_task_id( $response );
+
+		return true;
+	}
+
+	/**
+	 * Fill the Task ID token from ClickUp's answer.
+	 *
+	 * @param array $response ClickUp's answer, under `data`.
+	 *
+	 * @return void
+	 */
+	private function hydrate_task_id( $response ) {
 		$this->hydrate_tokens(
 			array(
 				'TASK_ID' => $response['data']['id'] ?? null,
 			)
 		);
-
-		return true;
 	}
 }

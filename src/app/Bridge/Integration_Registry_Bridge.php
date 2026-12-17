@@ -64,6 +64,20 @@ interface Integration_Registry_Bridge {
 	public function get_app_platform_integrations(): array;
 
 	/**
+	 * An app's slug on the Automator App Platform, which its connections are
+	 * filed under: the slug its helpers declare, or else its route prefix
+	 * without the version. Empty when the code names no app registered on
+	 * this request.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $code The integration code.
+	 *
+	 * @return string
+	 */
+	public function get_platform_slug( string $code ): string;
+
+	/**
 	 * Get a human-readable integration name from its code.
 	 *
 	 * Wraps `Automator()->get_integration_name_by_code( $code )`.

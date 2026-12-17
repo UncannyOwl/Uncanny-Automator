@@ -307,9 +307,7 @@ final class Connection_Adoption {
 
 		$metadata['origin']  = Platform_Connection::ORIGIN_SHARED;
 		$metadata['adopted'] = true;
-		if ( '' !== $connection->external_user_label() ) {
-			$metadata['external_user_label'] = $connection->external_user_label();
-		}
+		$metadata            = $connection->external_user()->into( $metadata );
 
 		// The live site's connection was never this copy's: a new one has no
 		// trigger subscription. Re-attaching what the site already held

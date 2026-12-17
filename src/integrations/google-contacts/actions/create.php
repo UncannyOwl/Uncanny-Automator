@@ -2,6 +2,7 @@
 namespace Uncanny_Automator\Integrations\Google_Contacts;
 
 use Exception;
+use Uncanny_Automator\App_Integrations\Google_Created_Item_Log;
 
 /**
  * @property Google_Contacts_Helpers $helpers
@@ -10,6 +11,8 @@ use Exception;
  * @since 5.2
  */
 class CREATE extends \Uncanny_Automator\Recipe\App_Action {
+
+	use Google_Created_Item_Log;
 
 	/**
 	 * @return void
@@ -22,16 +25,42 @@ class CREATE extends \Uncanny_Automator\Recipe\App_Action {
 		$this->set_requires_user( false );
 		$this->set_sentence(
 			sprintf(
-				/* translators: Action sentence */
+				/* translators: %1$s: the contact's first name field */
 				esc_attr_x(
 					'Create {{a contact:%1$s}}',
 					'Google Contacts',
 					'uncanny-automator'
 				),
-				'NON_EXISTING:' . $this->get_action_meta()
+				// The first name, a text field: the email is a repeater, whose rows would show as JSON.
+				'FIRST_NAME:' . $this->get_action_meta()
 			)
 		);
 		$this->set_readable_sentence( esc_attr_x( 'Create {{a contact}}', 'Google Contacts', 'uncanny-automator' ) );
+	}
+
+	/**
+	 * The contact Google made, for a later step: its ID (`people/c…`), its
+	 * name and a link to it in Google Contacts.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array
+	 */
+	public function define_tokens() {
+		return array(
+			'CONTACT_ID'   => array(
+				'name' => esc_html_x( 'Contact ID', 'Google Contacts', 'uncanny-automator' ),
+				'type' => 'text',
+			),
+			'CONTACT_NAME' => array(
+				'name' => esc_html_x( 'Contact name', 'Google Contacts', 'uncanny-automator' ),
+				'type' => 'text',
+			),
+			'CONTACT_LINK' => array(
+				'name' => esc_html_x( 'Contact link', 'Google Contacts', 'uncanny-automator' ),
+				'type' => 'url',
+			),
+		);
 	}
 
 	/**
@@ -418,7 +447,8 @@ class CREATE extends \Uncanny_Automator\Recipe\App_Action {
 			$payload = array_merge( $fields, $body );
 
 			// Use injected API instance
-			$this->api->api_request( $payload, $action_data );
+			$response = $this->api->api_request( $payload, $action_data );
+			$this->show_created_contact( isset( $response['data'] ) && is_array( $response['data'] ) ? $response['data'] : array() );
 
 		} catch ( \Exception $e ) {
 
@@ -429,6 +459,44 @@ class CREATE extends \Uncanny_Automator\Recipe\App_Action {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Show the contact Google made in the run's log and its tokens (the lead's
+	 * G32): the platform answers `resource_name` (`people/c…`) and
+	 * `display_name`, either of which can be null. An answer from before the
+	 * platform gave them shows nothing; the create is still done.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $answer The answer's `data`.
+	 *
+	 * @return void
+	 */
+	private function show_created_contact( array $answer ) {
+		$id   = is_string( $answer['resource_name'] ?? null ) ? $answer['resource_name'] : '';
+		$name = is_string( $answer['display_name'] ?? null ) ? $answer['display_name'] : '';
+		$link = 0 === strpos( $id, 'people/' ) ? 'https://contacts.google.com/person/' . rawurlencode( substr( $id, strlen( 'people/' ) ) ) : '';
+
+		if ( '' === $id && '' === $name ) {
+			return;
+		}
+
+		$this->hydrate_tokens(
+			array(
+				'CONTACT_ID'   => $id,
+				'CONTACT_NAME' => $name,
+				'CONTACT_LINK' => $link,
+			)
+		);
+
+		$this->log_created(
+			array(
+				'CONTACT_NAME' => $name,
+				'CONTACT_ID'   => $id,
+				'CONTACT_LINK' => $link,
+			)
+		);
 	}
 
 	/**

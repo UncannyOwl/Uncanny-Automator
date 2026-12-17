@@ -552,20 +552,17 @@ final class Plugin_Manage_Commands implements Site_Command_Group {
 		if ( ! wp_is_auto_update_enabled_for_type( 'plugin' ) ) {
 			throw new Command_Error( 'Automatic updates for plugins are turned off on this site, by AUTOMATIC_UPDATER_DISABLED or DISALLOW_FILE_MODS in wp-config.php, or by a plugin. Nothing was changed.' );
 		}
-		$option  = Update_Status::auto_update_option( 'plugin' );
-		$current = get_site_option( $option, array() );
-		$current = is_array( $current ) ? array_values( array_filter( $current, 'is_string' ) ) : array();
-		if ( in_array( $file, $current, true ) === $enabled ) {
-			return Command_Output::text( sprintf( 'Auto-updates for \'%s\' are already %s. Nothing was changed.', $name, $enabled ? 'on' : 'off' ) );
-		}
+		$option = Update_Status::auto_update_option( 'plugin' );
 
 		return Change_Session::run(
 			$this->budget(),
-			static function () use ( $option, $current, $file, $name, $enabled ): Command_Output {
-				$next = $enabled ? array_merge( $current, array( $file ) ) : array_values( array_diff( $current, array( $file ) ) );
-				update_site_option( $option, array_values( array_unique( $next ) ) );
-				$saved = get_site_option( $option, array() );
-				if ( ( is_array( $saved ) && in_array( $file, $saved, true ) ) !== $enabled ) {
+			static function () use ( $option, $file, $name, $enabled ): Command_Output {
+				// Whether it was already as asked is decided from the list as the database holds it now.
+				$result = Auto_Update_List::set( $option, $file, $enabled );
+				if ( Auto_Update_List::ALREADY === $result ) {
+					return Command_Output::text( sprintf( 'Auto-updates for \'%s\' are already %s. Nothing was changed.', $name, $enabled ? 'on' : 'off' ) );
+				}
+				if ( Auto_Update_List::VETOED === $result ) {
 					throw new Command_Error( 'WordPress did not save the change; a plugin may have stopped it. Nothing was changed.' );
 				}
 				$filter = Update_Status::auto_update_filter( 'plugin' );

@@ -3,6 +3,9 @@ namespace Uncanny_Automator\Integrations\Mailchimp;
 
 use Exception;
 use Uncanny_Automator\App_Integrations\App_Helpers;
+use Uncanny_Automator\App_Integrations\App_Local_Token;
+use Uncanny_Automator\App_Integrations\App_V3_Route;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Helpers;
 
 /**
  * Class Mailchimp_App_Helpers
@@ -13,6 +16,8 @@ use Uncanny_Automator\App_Integrations\App_Helpers;
  * @property Mailchimp_Webhooks $webhooks
  */
 class Mailchimp_App_Helpers extends App_Helpers {
+
+	use App_V3_Route_Helpers;
 
 	////////////////////////////////////////////////////////////
 	// Abstract methods
@@ -89,8 +94,56 @@ class Mailchimp_App_Helpers extends App_Helpers {
 	}
 
 	////////////////////////////////////////////////////////////
+	// Route
+	////////////////////////////////////////////////////////////
+
+	/**
+	 * Where Mailchimp's calls go: `/v3` on the take-over's connection, else `/v2` with the site's sign-in.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return App_V3_Route
+	 */
+	protected function new_route(): App_V3_Route {
+		return new Mailchimp_Route();
+	}
+
+	/**
+	 * The `/v2` sign-in, as core's route helpers see it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return App_Local_Token
+	 */
+	protected function new_local_token(): App_Local_Token {
+		return new Mailchimp_Local_Token( $this, $this->api );
+	}
+
+	////////////////////////////////////////////////////////////
 	// Recipe UI data methods
 	////////////////////////////////////////////////////////////
+
+	/**
+	 * Read the account's audiences now; on `/v3` the read is kept with each audience's `has_site_webhook`
+	 * ({@see Mailchimp_Audiences}). Helpers built outside the integration get a caller of their own.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array
+	 * @throws Exception When the read fails.
+	 */
+	public function read_audiences() {
+		if ( null === $this->api ) {
+			$this->set_dependencies(
+				(object) array(
+					'api'      => new Mailchimp_Api_Caller( $this ),
+					'webhooks' => $this->webhooks,
+				)
+			);
+		}
+
+		return $this->api->get_lists();
+	}
 
 	/**
 	 * Get audience options.

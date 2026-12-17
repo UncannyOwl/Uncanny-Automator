@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Popup_Maker;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Uncanny_Automator\Recipe\Action;
 
 /**
@@ -210,30 +211,42 @@ class PM_POPUPSHOW extends Action {
 			return;
 		}
 
-		$settings = get_post_meta( $pop_id, 'popup_settings', true );
-		if ( ! is_array( $settings ) ) {
-			return;
-		}
-
 		$recipe_id = (int) $payload['recipe_id'];
 
-		foreach ( (array) ( $settings['triggers'] ?? array() ) as $trigger ) {
-			if ( 'auto_open' !== ( $trigger['type'] ?? '' ) || empty( $trigger['settings']['recipe'] ) ) {
-				continue;
-			}
-			if ( in_array( $recipe_id, array_map( 'absint', (array) $trigger['settings']['recipe'] ), true ) ) {
-				return;
-			}
+		// The settings are one meta row the popup editor rewrites whole. They are changed from what the database holds now.
+		try {
+			Locked_Option_Change::change_meta(
+				'post',
+				$pop_id,
+				'popup_settings',
+				static function ( $settings ) use ( $recipe_id ) {
+
+					if ( ! is_array( $settings ) ) {
+						return $settings;
+					}
+
+					foreach ( (array) ( $settings['triggers'] ?? array() ) as $trigger ) {
+						if ( 'auto_open' !== ( $trigger['type'] ?? '' ) || empty( $trigger['settings']['recipe'] ) ) {
+							continue;
+						}
+						if ( in_array( $recipe_id, array_map( 'absint', (array) $trigger['settings']['recipe'] ), true ) ) {
+							return $settings;
+						}
+					}
+
+					$settings['triggers'][] = array(
+						'type'     => 'auto_open',
+						'settings' => array(
+							'delay'  => '500',
+							'recipe' => array( $recipe_id ),
+						),
+					);
+
+					return $settings;
+				}
+			);
+		} catch ( \RuntimeException $unchanged ) {
+			automator_log( 'The recipe could not be linked to popup ' . $pop_id . ': ' . $unchanged->getMessage(), 'popup-maker', true, 'popup-sync' );
 		}
-
-		$settings['triggers'][] = array(
-			'type'     => 'auto_open',
-			'settings' => array(
-				'delay'  => '500',
-				'recipe' => array( $recipe_id ),
-			),
-		);
-
-		update_post_meta( $pop_id, 'popup_settings', $settings );
 	}
 }

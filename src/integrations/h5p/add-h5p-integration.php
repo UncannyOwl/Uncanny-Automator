@@ -34,9 +34,20 @@ class Add_H5P_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'class' => 'H5PCore' ) );
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return class_exists( 'H5PCore' );
+		return self::dependency()->is_met();
 	}
 }

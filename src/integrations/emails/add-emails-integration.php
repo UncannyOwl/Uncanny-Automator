@@ -44,13 +44,22 @@ class Add_Emails_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::built_in();
+	}
+
+	/**
 	 * Integration dependencies.
 	 *
 	 * @return boolean True
 	 */
 	public function plugin_active() {
-
-		return true;
-
+		return self::dependency()->is_met();
 	}
 }

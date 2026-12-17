@@ -3,7 +3,9 @@
 
 namespace Uncanny_Automator\Integrations\Aweber;
 
-use Exception;
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+use Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
 
 /**
  * Class AWEBER_SUBSCRIBER_UPDATE
@@ -13,6 +15,11 @@ use Exception;
  * @property Aweber_Api_Caller $api
  */
 class AWEBER_SUBSCRIBER_UPDATE extends \Uncanny_Automator\Recipe\App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Spins up new action inside "AWEBER" integration.
@@ -62,7 +69,7 @@ class AWEBER_SUBSCRIBER_UPDATE extends \Uncanny_Automator\Recipe\App_Action {
 	 * @param array $parsed      The parsed values.
 	 *
 	 * @return bool
-	 * @throws Exception If validation fails or API request fails.
+	 * @throws Action_Error_Exception If validation fails or the request fails.
 	 */
 	protected function process_action( $user_id, $action_data, $recipe_id, $args, $parsed ) {
 
@@ -81,7 +88,8 @@ class AWEBER_SUBSCRIBER_UPDATE extends \Uncanny_Automator\Recipe\App_Action {
 			'custom_fields' => wp_json_encode( $custom_fields ),
 		);
 
-		$this->api->api_request( $body, $action_data );
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		$this->deferred( $this->api->api_request( $body, $action_data ) );
 
 		return true;
 	}

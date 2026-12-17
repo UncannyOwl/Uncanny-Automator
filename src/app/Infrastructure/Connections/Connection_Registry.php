@@ -4,6 +4,9 @@ declare( strict_types=1 );
 // phpcs:disable WordPress.DB.PreparedSQL -- Every query below runs through $wpdb->prepare() with placeholders; the only interpolated token is table() (= $wpdb->prefix . 'uap_connections'), never user input.
 namespace Uncanny_Automator\App\Infrastructure\Connections;
 
+use Uncanny_Automator\App\Events\Dispatcher;
+use Uncanny_Automator\App\Events\Dtos\Connection_Changed;
+
 /**
  * CRUD surface over `uap_connections` — the plugin's per-site registry
  * of Automator Platform connections (both `legacy_*` v2 rows and `v3`
@@ -29,9 +32,23 @@ namespace Uncanny_Automator\App\Infrastructure\Connections;
  * for the reconnect UI) — non-secret per G.2 ("no credentials in
  * registry").
  *
+ * Every write that changes what an app's calls go through announces it on
+ * the `connection_changed` event once it is done (everything but a row's
+ * last-used time), so what the site keeps read through the app's connections
+ * follows ({@see \Uncanny_Automator\App\Infrastructure\Cache\Picker_Cache_Trips}).
+ *
  * @since 8.0.0
  */
 final class Connection_Registry {
+
+	/**
+	 * How many times a status mark reads and merges a row's metadata again
+	 * when another write changed it between the read and the write
+	 * ({@see self::update_status_with_metadata()}).
+	 *
+	 * @since 8.3.0
+	 */
+	private const MERGE_ATTEMPTS = 5;
 
 	/**
 	 * @return string Fully-prefixed table name.
@@ -49,7 +66,8 @@ final class Connection_Registry {
 	 * insert id.
 	 *
 	 * Setting `is_default=true` demotes all other rows for the same
-	 * integration to `is_default=0` first.
+	 * integration to `is_default=0`, in one unit with the insert: when the
+	 * row is not stored, no row or default has changed.
 	 *
 	 * @param array{
 	 *   connection_id: string,
@@ -67,6 +85,24 @@ final class Connection_Registry {
 	 * @return int Insert ID on success, 0 on constraint violation.
 	 */
 	public function store( array $row ): int {
+
+		return $this->store_replacing( 0, $row );
+	}
+
+	/**
+	 * Persist a connection in place of a row the site holds: the row is deleted, the other defaults demoted and the
+	 * new row inserted in one unit ({@see self::in_one_unit()}). When the new row is not stored the old row and every
+	 * default are exactly as they were. The unique keys on `connection_id` and `(integration, identity_id)` forbid
+	 * two rows for one account, so the old row can only go in the same unit as the insert.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int                 $replaced_id The row replaced; 0 for none ({@see self::store()}).
+	 * @param array<string,mixed> $row         The new row, as {@see self::store()} takes it.
+	 *
+	 * @return int Insert ID on success, 0 when the row was not stored (and nothing changed).
+	 */
+	public function store_replacing( int $replaced_id, array $row ): int {
 
 		global $wpdb;
 
@@ -94,17 +130,81 @@ final class Connection_Registry {
 			'last_used_at'         => $row['last_used_at'] ?? null,
 		);
 
-		if ( 1 === $data['is_default'] ) {
-			$this->demote_other_defaults( $data['integration'], 0 );
-		}
+		$replaced = 0 < $replaced_id ? $this->identify( $replaced_id ) : null;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write.
-		$inserted = $wpdb->insert( $this->table(), $data );
-		if ( false === $inserted ) {
+		// One replacement of an integration's rows at a time: the end state read back below is only this one's.
+		$lock = $this->lock_integration( $data['integration'] );
+		if ( null === $lock ) {
 			return 0;
 		}
 
-		return (int) $wpdb->insert_id;
+		try {
+			$id = $this->replace_locked( $replaced_id, $data );
+		} finally {
+			$this->release( $lock );
+		}
+
+		if ( 0 < $id ) {
+			// Announced after the lock is released: a listener never runs holding it.
+			if ( null !== $replaced ) {
+				$this->announce( $replaced['integration'], $replaced['connection_id'] );
+			}
+
+			$this->announce( $data['integration'], $data['connection_id'] );
+		}
+
+		return $id;
+	}
+
+	/**
+	 * {@see self::store_replacing()} under the integration's lock.
+	 *
+	 * @param int                 $replaced_id The row replaced; 0 for none.
+	 * @param array<string,mixed> $data        The new row.
+	 *
+	 * @return int The new row's id; 0 when it was not stored and nothing changed.
+	 */
+	private function replace_locked( int $replaced_id, array $data ): int {
+
+		global $wpdb;
+
+		$before = $this->snapshot( $replaced_id, $data['integration'] );
+		if ( null === $before ) {
+			// A row the database did not answer for is not an absent one: nothing is written.
+			return 0;
+		}
+		$id = 0;
+
+		$stored = $this->in_one_unit(
+			function () use ( $wpdb, $data, $replaced_id, &$id ): bool {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write.
+				if ( 0 < $replaced_id && false === $wpdb->delete( $this->table(), array( 'id' => $replaced_id ), array( '%d' ) ) ) {
+					return false;
+				}
+				if ( 1 === $data['is_default'] && ! $this->demote_other_defaults( $data['integration'], 0 ) ) {
+					return false;
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write.
+				if ( false === $wpdb->insert( $this->table(), $data ) ) {
+					return false;
+				}
+				$id = (int) $wpdb->insert_id;
+
+				return 0 < $id;
+			}
+		);
+
+		// wpdb reconnects and replays the query that failed when MySQL drops the connection, on a new session: the
+		// transaction's earlier writes are rolled back and a replayed COMMIT succeeds on an empty one. So the unit's
+		// end state is read back, not trusted: the row is there, no other default stands beside it, and the replaced
+		// row is gone. Anything else is put back as it was.
+		if ( ! $stored || ! $this->holds_replacement( $id, $data, $replaced_id ) ) {
+			$this->restore( $id, $before, $data['integration'] );
+
+			return 0;
+		}
+
+		return $id;
 	}
 	/**
 	 * The integration's active default row, of either platform version, or
@@ -171,7 +271,12 @@ final class Connection_Registry {
 			return Default_Connection_Lookup::lookup_failed();
 		}
 		if ( is_array( $default ) ) {
-			return Default_Connection_Lookup::found( $this->hydrate( $default ) );
+			$row = $this->hydrate( $default );
+
+			// A login a newer one replaced never acts for the site, default or not.
+			return ( new Superseded_Connections() )->is_superseded( $row )
+				? $this->lookup_without_default( $integration )
+				: Default_Connection_Lookup::found( $row );
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
@@ -194,6 +299,9 @@ final class Connection_Registry {
 		}
 
 		$row = $this->hydrate( $explaining );
+		if ( ( new Superseded_Connections() )->is_superseded( $row ) ) {
+			return $this->lookup_without_default( $integration );
+		}
 
 		return $row->is_quarantined()
 			? Default_Connection_Lookup::switched_off( $row )
@@ -201,7 +309,8 @@ final class Connection_Registry {
 	}
 	/**
 	 * No default row, active or explaining: the app's active `/v3` accounts
-	 * are there to choose from, or there is none.
+	 * are there to choose from, or there is none. A login a newer one
+	 * replaced ({@see Superseded_Connections}) is no account to choose.
 	 *
 	 * @since 8.0.0
 	 *
@@ -213,13 +322,17 @@ final class Connection_Registry {
 
 		global $wpdb;
 
+		$superseded = ( new Superseded_Connections() )->ids( $integration );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
 		$choosable = (int) $wpdb->get_var(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- not_in_ids() adds one %d per superseded id; the spread supplies them.
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$this->table()} WHERE integration = %s AND status = %s AND platform_version = %s",
+				"SELECT COUNT(*) FROM {$this->table()} WHERE integration = %s AND status = %s AND platform_version = %s" . $this->not_in_ids( $superseded, 'id' ),
 				$integration,
 				Connection::STATUS_ACTIVE,
-				Connection::PLATFORM_VERSION_V3
+				Connection::PLATFORM_VERSION_V3,
+				...$superseded
 			)
 		);
 		if ( '' !== (string) $wpdb->last_error ) {
@@ -297,6 +410,29 @@ final class Connection_Registry {
 		);
 	}
 	/**
+	 * The app's row for an account, telling a row that is not there from a
+	 * read the database did not answer ({@see self::get_by_identity()}
+	 * returns null for both).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $integration The integration slug.
+	 * @param string $identity_id The platform's account id.
+	 *
+	 * @return Connection|null Null when the read succeeded and found no row.
+	 *
+	 * @throws Registry_Read_Failed_Exception When the database does not answer.
+	 */
+	public function read_by_identity( string $integration, string $identity_id ): ?Connection {
+
+		return $this->find_one(
+			'integration = %s AND identity_id = %s',
+			array( strtolower( $integration ), $identity_id ),
+			true
+		);
+	}
+
+	/**
 	 * Get by id.
 	 *
 	 * @param int $id The row ID.
@@ -353,7 +489,7 @@ final class Connection_Registry {
 		$normalized = strtolower( $integration );
 		$this->demote_other_defaults( $normalized, $id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
-		$wpdb->update(
+		$updated = $wpdb->update(
 			$this->table(),
 			array(
 				'is_default' => 1,
@@ -366,6 +502,10 @@ final class Connection_Registry {
 			array( '%d', '%s' ),
 			array( '%d', '%s' )
 		);
+
+		if ( false !== $updated ) {
+			$this->announce_row( $id );
+		}
 	}
 
 	/**
@@ -379,6 +519,10 @@ final class Connection_Registry {
 	 * app has (a sync or repair, a disconnect), never per row: mid-way through
 	 * a batch an app can hold one row that the batch then joins with another.
 	 *
+	 * A login a newer one replaced ({@see Superseded_Connections}) is never
+	 * made the default: disconnecting the login kept must not put the one it
+	 * replaced back in use while the platform still holds it.
+	 *
 	 * @since 8.0.0
 	 *
 	 * @return int How many rows became their app's default.
@@ -387,19 +531,38 @@ final class Connection_Registry {
 
 		global $wpdb;
 
+		$superseded = ( new Superseded_Connections() )->ids();
+
+		// The apps the update can change, read first: the update itself names none.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
+		$sole = $wpdb->get_col( "SELECT integration FROM {$this->table()} GROUP BY integration HAVING COUNT(*) = 1 AND MAX(is_default) = 0" );
+
 		// The derived table is read in full before the update, so the same
 		// table can be both read and written.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
 		$updated = $wpdb->query(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- not_in_ids() adds one %d per superseded id; the spread supplies them.
 			$wpdb->prepare(
 				"UPDATE {$this->table()} AS c
 				INNER JOIN ( SELECT integration FROM {$this->table()} GROUP BY integration HAVING COUNT(*) = 1 AND MAX(is_default) = 0 ) AS sole ON sole.integration = c.integration
-				SET c.is_default = 1, c.updated_at = %s",
-				current_time( 'mysql', true )
+				SET c.is_default = 1, c.updated_at = %s
+				WHERE 1 = 1" . $this->not_in_ids( $superseded, 'c.id' ),
+				current_time( 'mysql', true ),
+				...$superseded
 			)
 		);
 
-		return false === $updated ? 0 : (int) $updated;
+		if ( false === $updated ) {
+			return 0;
+		}
+
+		if ( 0 < (int) $updated ) {
+			foreach ( (array) $sole as $integration ) {
+				$this->announce( (string) $integration, '' );
+			}
+		}
+
+		return (int) $updated;
 	}
 
 	/**
@@ -418,12 +581,15 @@ final class Connection_Registry {
 	 */
 	public function mark_requires_reauth( int $id, array $required_scopes = array(), array $current_scopes = array() ): bool {
 
-		return $this->update_status_with_metadata(
+		return $this->announced(
 			$id,
-			Connection::STATUS_REQUIRES_REAUTH,
-			array(
-				'required_scopes' => array_values( $required_scopes ),
-				'granted_scopes'  => array_values( $current_scopes ),
+			$this->update_status_with_metadata(
+				$id,
+				Connection::STATUS_REQUIRES_REAUTH,
+				array(
+					'required_scopes' => array_values( $required_scopes ),
+					'granted_scopes'  => array_values( $current_scopes ),
+				)
 			)
 		);
 	}
@@ -436,7 +602,7 @@ final class Connection_Registry {
 	 */
 	public function mark_expired( int $id ): bool {
 
-		return $this->update_status( $id, Connection::STATUS_EXPIRED );
+		return $this->announced( $id, $this->update_status( $id, Connection::STATUS_EXPIRED ) );
 	}
 
 	/**
@@ -454,19 +620,27 @@ final class Connection_Registry {
 	 */
 	public function mark_not_on_platform( int $id ): bool {
 
-		return $this->update_status_with_metadata( $id, Connection::STATUS_EXPIRED, array( Connection::METADATA_NOT_ON_PLATFORM => true ) );
+		return $this->announced( $id, $this->update_status_with_metadata( $id, Connection::STATUS_EXPIRED, array( Connection::METADATA_NOT_ON_PLATFORM => true ) ) );
 	}
 
 	/**
-	 * Mark a connection as revoked (platform returned IDENTITY_REVOKED).
-	 * Per the Phase G error-mapping table, callers should also invalidate
-	 * the G.8 account-info transient for this connection_id.
+	 * Mark a connection as revoked: the vendor refused its account (an
+	 * IDENTITY_REVOKED answer, or a connection the platform holds down as
+	 * `revoked_at_vendor`). The row records when, in the same write
+	 * ({@see Connection::METADATA_REVOKED_AT}), keeping the rest of its
+	 * metadata as the row holds it at the write, a sync's rebind landing
+	 * meanwhile included. Per the Phase G error-mapping table, callers should also
+	 * invalidate the G.8 account-info transient for this connection_id.
+	 *
+	 * @param int      $id         The row.
+	 * @param int|null $revoked_at When it was revoked, a unix time: now when not given (a row already down
+	 *                             gives when it went down).
 	 *
 	 * @return bool Whether the database took the write.
 	 */
-	public function mark_revoked( int $id ): bool {
+	public function mark_revoked( int $id, ?int $revoked_at = null ): bool {
 
-		return $this->update_status( $id, Connection::STATUS_REVOKED );
+		return $this->announced( $id, $this->update_status_with_metadata( $id, Connection::STATUS_REVOKED, array( Connection::METADATA_REVOKED_AT => $revoked_at ?? time() ) ) );
 	}
 
 	/**
@@ -532,7 +706,7 @@ final class Connection_Registry {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, metadata FROM {$this->table()} WHERE status NOT IN (%s, %s)",
+				"SELECT id, integration, connection_id, metadata FROM {$this->table()} WHERE status NOT IN (%s, %s)",
 				Connection::STATUS_QUARANTINED,
 				Connection::STATUS_REVOKED
 			),
@@ -592,6 +766,8 @@ final class Connection_Registry {
 				);
 			}
 			++$count;
+
+			$this->announce( (string) $row['integration'], (string) $row['connection_id'] );
 		}
 
 		return $count;
@@ -629,7 +805,7 @@ final class Connection_Registry {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
-		$wpdb->update(
+		$updated = $wpdb->update(
 			$this->table(),
 			array(
 				'connection_id'        => $new_connection_id,
@@ -642,6 +818,10 @@ final class Connection_Registry {
 			array( '%s', '%s', '%s', '%s', '%s' ),
 			array( '%d' )
 		);
+
+		if ( false !== $updated ) {
+			$this->announce_row( $id );
+		}
 	}
 	/**
 	 * Touch last used.
@@ -668,8 +848,16 @@ final class Connection_Registry {
 	public function delete( int $id ): void {
 
 		global $wpdb;
+
+		// Read before it goes: the announcement names the row's app.
+		$row = $this->identify( $id );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
-		$wpdb->delete( $this->table(), array( 'id' => $id ), array( '%d' ) );
+		$deleted = $wpdb->delete( $this->table(), array( 'id' => $id ), array( '%d' ) );
+
+		if ( null !== $row && 0 < (int) $deleted ) {
+			$this->announce( $row['integration'], $row['connection_id'] );
+		}
 	}
 
 	/**
@@ -741,7 +929,114 @@ final class Connection_Registry {
 			array( '%d' )
 		);
 
-		return false !== $updated;
+		return $this->announced( $id, false !== $updated );
+	}
+
+	/**
+	 * Hand an identity over to `$row` from the row of its app that holds it,
+	 * for a row with no trigger-intent journal to carry (the site is not
+	 * registered, or the row has no identity yet; with a journal,
+	 * `Trigger_Intent_Store::rebind_identity()` makes the same handover). The
+	 * holder retires, not on the platform, and gives the identity up; then
+	 * `$row` takes it, and the holder's default flag when it had it (G10). One
+	 * transaction, so no other session sees both rows or neither holding the
+	 * identity; inside a caller's transaction it nests in a savepoint and leaves
+	 * that transaction open.
+	 *
+	 * The holder is read under a lock, exactly as the handover names it, so the
+	 * metadata it keeps is what it held; `$row` is fenced on the connection and
+	 * identity it was read with.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Connection        $row         The row taking the identity, as read.
+	 * @param string            $identity_id The identity it takes.
+	 * @param Identity_Handover $handover    The row that holds it.
+	 *
+	 * @return bool True once both are written; false, with neither written, when
+	 *              the holder no longer holds the identity as named, `$row`
+	 *              changed meanwhile, or the database refused.
+	 *
+	 * @throws \InvalidArgumentException When the handover is not another row of `$row`'s app giving up `$identity_id`.
+	 */
+	public function hand_over_identity( Connection $row, string $identity_id, Identity_Handover $handover ): bool {
+
+		if ( $handover->local_id() === $row->id() || $handover->integration() !== $row->integration() || $handover->identity_id() !== $identity_id ) {
+			throw new \InvalidArgumentException( 'A handover gives the identity up from another row of the same app.' );
+		}
+
+		$nested = $this->in_caller_transaction();
+
+		if ( null === $nested || ! $this->begin_handover( $nested ) ) {
+			return false;
+		}
+
+		$done = false;
+
+		try {
+			$done = $this->write_handover( $row, $identity_id, $handover ) && $this->end_handover( $nested );
+
+			if ( $done ) {
+				$this->announce( $row->integration(), $row->connection_id() );
+			}
+
+			return $done;
+		} finally {
+			if ( ! $done ) {
+				$this->undo_handover( $nested );
+			}
+		}
+	}
+
+	/**
+	 * Drop the row of a connection the platform replaced with `$kept`'s, for
+	 * the same app and account (a list entry's `replaces_connection_id`): the
+	 * replaced row goes, and its default flag, when it had it, passes to
+	 * `$kept`, so recipes keep acting on the same account. One transaction,
+	 * so no other session sees the app with neither default or both rows
+	 * default; inside a caller's transaction it nests in a savepoint and
+	 * leaves that transaction open.
+	 *
+	 * The replaced row is read under a lock, exactly as it was read, so the
+	 * flag it passes on is the one it held.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Connection $replaced The row of the replaced connection, as read.
+	 * @param Connection $kept     The row of the connection that replaced it.
+	 *
+	 * @return bool True once the replaced row is gone, also when another writer took it first; false, with nothing
+	 *              written, when the database refused.
+	 *
+	 * @throws \InvalidArgumentException When the two are not two rows of one app.
+	 */
+	public function drop_replaced( Connection $replaced, Connection $kept ): bool {
+
+		if ( $replaced->id() === $kept->id() || $replaced->integration() !== $kept->integration() ) {
+			throw new \InvalidArgumentException( 'A replaced connection is dropped for another row of the same app.' );
+		}
+
+		$nested = $this->in_caller_transaction();
+
+		if ( null === $nested || ! $this->begin_handover( $nested ) ) {
+			return false;
+		}
+
+		$done = false;
+
+		try {
+			$done = $this->write_drop( $replaced, $kept ) && $this->end_handover( $nested );
+
+			if ( $done ) {
+				$this->announce( $kept->integration(), $kept->connection_id() );
+			}
+
+			return $done;
+		} finally {
+			if ( ! $done ) {
+				$this->undo_handover( $nested );
+			}
+		}
 	}
 
 	/**
@@ -771,10 +1066,316 @@ final class Connection_Registry {
 			array( '%d' )
 		);
 
-		return false !== $updated;
+		return $this->announced( $id, false !== $updated );
 	}
 
 	// ── private ──
+
+	/**
+	 * Announce a row's write when it took.
+	 *
+	 * @param int  $id   The row.
+	 * @param bool $took Whether the write took.
+	 *
+	 * @return bool Whether the write took.
+	 */
+	private function announced( int $id, bool $took ): bool {
+
+		if ( $took ) {
+			$this->announce_row( $id );
+		}
+
+		return $took;
+	}
+
+	/**
+	 * Announce a write to a row, read by its id. A row gone meanwhile was announced by what removed it.
+	 *
+	 * @param int $id The row.
+	 *
+	 * @return void
+	 */
+	private function announce_row( int $id ): void {
+
+		$row = $this->identify( $id );
+
+		if ( null !== $row ) {
+			$this->announce( $row['integration'], $row['connection_id'] );
+		}
+	}
+
+	/**
+	 * Announce that an app's connections changed (`connection_changed`).
+	 *
+	 * @param string $integration   The app.
+	 * @param string $connection_id The connection, '' for the app's connections as a set.
+	 *
+	 * @return void
+	 */
+	private function announce( string $integration, string $connection_id ): void {
+
+		if ( '' === $integration ) {
+			return;
+		}
+
+		Dispatcher::dispatch( 'connection_changed', new Connection_Changed( $integration, $connection_id ) );
+	}
+
+	/**
+	 * A row's app and connection, or null when the row is gone.
+	 *
+	 * @param int $id The row.
+	 *
+	 * @return array{integration: string, connection_id: string}|null
+	 */
+	private function identify( int $id ): ?array {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT integration, connection_id FROM {$this->table()} WHERE id = %d", $id ), ARRAY_A );
+
+		if ( ! is_array( $row ) ) {
+			return null;
+		}
+
+		return array(
+			'integration'   => (string) $row['integration'],
+			'connection_id' => (string) $row['connection_id'],
+		);
+	}
+
+	/**
+	 * Whether a caller's transaction is open: a savepoint outside one is
+	 * ignored, and releasing it then reports that it does not exist.
+	 *
+	 * @return bool|null Null when the database answered neither.
+	 */
+	private function in_caller_transaction(): ?bool {
+
+		global $wpdb;
+
+		$errors = $wpdb->suppress_errors( true );
+
+		try {
+			if ( false === $wpdb->query( 'SAVEPOINT automator_identity_handover_probe' ) ) {
+				return null;
+			}
+
+			return false !== $wpdb->query( 'RELEASE SAVEPOINT automator_identity_handover_probe' );
+		} finally {
+			$wpdb->suppress_errors( $errors );
+		}
+	}
+
+	/**
+	 * Open the handover's transaction, or its savepoint inside a caller's.
+	 *
+	 * @param bool $nested Whether a caller's transaction is open.
+	 *
+	 * @return bool Whether the database opened it.
+	 */
+	private function begin_handover( bool $nested ): bool {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transaction control.
+		return false !== ( $nested ? $wpdb->query( 'SAVEPOINT automator_identity_handover' ) : $wpdb->query( 'START TRANSACTION' ) );
+	}
+
+	/**
+	 * Commit the handover, or release its savepoint.
+	 *
+	 * @param bool $nested Whether a caller's transaction is open.
+	 *
+	 * @return bool Whether the database took it.
+	 */
+	private function end_handover( bool $nested ): bool {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transaction control.
+		return false !== ( $nested ? $wpdb->query( 'RELEASE SAVEPOINT automator_identity_handover' ) : $wpdb->query( 'COMMIT' ) );
+	}
+
+	/**
+	 * Roll the handover back, leaving a caller's transaction as it was.
+	 *
+	 * @param bool $nested Whether a caller's transaction is open.
+	 *
+	 * @return void
+	 */
+	private function undo_handover( bool $nested ): void {
+
+		global $wpdb;
+
+		if ( $nested ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transaction control.
+			$wpdb->query( 'ROLLBACK TO SAVEPOINT automator_identity_handover' );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transaction control.
+			$wpdb->query( 'RELEASE SAVEPOINT automator_identity_handover' );
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Transaction control.
+		$wpdb->query( 'ROLLBACK' );
+	}
+
+	/**
+	 * The handover's writes, inside its transaction: the holder, locked, gives
+	 * the identity up, then the row takes it.
+	 *
+	 * @param Connection        $row         The row taking the identity, as read.
+	 * @param string            $identity_id The identity it takes.
+	 * @param Identity_Handover $handover    The row that holds it.
+	 *
+	 * @return bool Whether both rows were written as named.
+	 */
+	private function write_handover( Connection $row, string $identity_id, Identity_Handover $handover ): bool {
+
+		global $wpdb;
+
+		$now = current_time( 'mysql', true );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; a locking read inside the handover's transaction.
+		$holder = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT is_default, metadata FROM {$this->table()} WHERE id = %d AND BINARY integration = BINARY %s AND BINARY connection_id = BINARY %s AND BINARY identity_id = BINARY %s AND platform_version = %s FOR UPDATE",
+				$handover->local_id(),
+				$handover->integration(),
+				$handover->connection_id(),
+				$handover->identity_id(),
+				Connection::PLATFORM_VERSION_V3
+			),
+			ARRAY_A
+		);
+
+		if ( '' !== (string) $wpdb->last_error || ! is_array( $holder ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
+		$retired = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$this->table()} SET identity_id = NULL, status = %s, metadata = %s, is_default = 0, updated_at = %s WHERE id = %d",
+				$handover->retired_status(),
+				$handover->retired_metadata( isset( $holder['metadata'] ) ? (string) $holder['metadata'] : null ),
+				$now,
+				$handover->local_id()
+			)
+		);
+
+		if ( 1 !== $retired ) {
+			return false;
+		}
+
+		$takes_default = '1' === (string) $holder['is_default'] ? 1 : 0;
+
+		if ( '' === (string) $row->identity_id() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
+			$moved = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$this->table()} SET identity_id = %s, is_default = GREATEST(is_default, %d), updated_at = %s WHERE id = %d AND BINARY integration = BINARY %s AND BINARY connection_id = BINARY %s AND identity_id IS NULL",
+					$identity_id,
+					$takes_default,
+					$now,
+					$row->id(),
+					$row->integration(),
+					$row->connection_id()
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
+			$moved = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$this->table()} SET identity_id = %s, is_default = GREATEST(is_default, %d), updated_at = %s WHERE id = %d AND BINARY integration = BINARY %s AND BINARY connection_id = BINARY %s AND BINARY identity_id = BINARY %s",
+					$identity_id,
+					$takes_default,
+					$now,
+					$row->id(),
+					$row->integration(),
+					$row->connection_id(),
+					(string) $row->identity_id()
+				)
+			);
+		}
+
+		return 1 === $moved;
+	}
+
+	/**
+	 * The drop's writes, inside its transaction: the replaced row, locked as
+	 * it was read, passes its default flag to the kept row, then goes.
+	 *
+	 * @param Connection $replaced The row of the replaced connection, as read.
+	 * @param Connection $kept     The row of the connection that replaced it.
+	 *
+	 * @return bool Whether every write was taken; true too when the replaced row was already gone.
+	 */
+	private function write_drop( Connection $replaced, Connection $kept ): bool {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; a locking read inside the drop's transaction.
+		$held = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT is_default FROM {$this->table()} WHERE id = %d AND BINARY integration = BINARY %s AND BINARY connection_id = BINARY %s FOR UPDATE",
+				$replaced->id(),
+				$replaced->integration(),
+				$replaced->connection_id()
+			)
+		);
+
+		if ( '' !== (string) $wpdb->last_error ) {
+			return false;
+		}
+
+		if ( null === $held ) {
+			return true;
+		}
+
+		if ( '1' === (string) $held ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
+			$promoted = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$this->table()} SET is_default = 1, updated_at = %s WHERE id = %d AND BINARY integration = BINARY %s",
+					current_time( 'mysql', true ),
+					$kept->id(),
+					$kept->integration()
+				)
+			);
+
+			// The kept row must take it, or the app would be left with no default.
+			if ( 1 !== $promoted ) {
+				return false;
+			}
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
+		$dropped = $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->table()} WHERE id = %d", $replaced->id() ) );
+
+		return 1 === $dropped;
+	}
+
+	/**
+	 * ` AND {column} NOT IN (%d, …)` for the ids given, or '' for none: the
+	 * caller passes the ids to prepare() after its own arguments.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int[]  $ids    The row ids left out.
+	 * @param string $column The id column, as the query names it.
+	 *
+	 * @return string
+	 */
+	private function not_in_ids( array $ids, string $column ): string {
+
+		if ( array() === $ids ) {
+			return '';
+		}
+
+		return ' AND ' . $column . ' NOT IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+	}
 
 	/**
 	 * @param string              $where
@@ -841,12 +1442,12 @@ final class Connection_Registry {
 	 * @param string $integration The integration.
 	 * @param int $except_id The ID.
 	 */
-	private function demote_other_defaults( string $integration, int $except_id ): void {
+	private function demote_other_defaults( string $integration, int $except_id ): bool {
 
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
-		$wpdb->query(
+		return false !== $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$this->table()} SET is_default = 0, updated_at = %s WHERE integration = %s AND is_default = 1 AND id <> %d",
 				current_time( 'mysql', true ),
@@ -854,6 +1455,163 @@ final class Connection_Registry {
 				$except_id
 			)
 		);
+	}
+
+	/**
+	 * Take the lock that serializes replacements of one integration's rows.
+	 *
+	 * @param string $integration The integration.
+	 *
+	 * @return string|null The lock's name; null when another replacement held it too long.
+	 */
+	private function lock_integration( string $integration ): ?string {
+
+		global $wpdb;
+
+		$lock = 'automator_conn_' . substr( hash( 'sha256', DB_NAME . ':' . $wpdb->prefix . ':' . $integration ), 0, 32 );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A mutex must be taken on the database itself, never cached.
+		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, 5 ) ) ? $lock : null;
+	}
+
+	/**
+	 * @param string $lock The lock {@see self::lock_integration()} took.
+	 *
+	 * @return void
+	 */
+	private function release( string $lock ): void {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Releases the mutex taken above.
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+	}
+
+	/**
+	 * What {@see self::store_replacing()} can put back: the replaced row as stored, and the integration's default rows.
+	 *
+	 * @param int    $replaced_id The row replaced; 0 for none.
+	 * @param string $integration The integration.
+	 *
+	 * @return array{row: array<string,mixed>|null, defaults: int[]}|null Null when the database did not answer: nothing may be replaced.
+	 */
+	private function snapshot( int $replaced_id, string $integration ): ?array {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+		$row = 0 < $replaced_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$this->table()} WHERE id = %d", $replaced_id ), ARRAY_A ) : null;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+		$defaults = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$this->table()} WHERE integration = %s AND is_default = 1", $integration ) );
+
+		if ( '' !== (string) $wpdb->last_error || ( 0 < $replaced_id && ! is_array( $row ) ) ) {
+			return null;
+		}
+
+		return array(
+			'row'      => is_array( $row ) ? $row : null,
+			'defaults' => array_map( 'intval', is_array( $defaults ) ? $defaults : array() ),
+		);
+	}
+
+	/**
+	 * Whether the database holds the new row as the only default, and not the row it replaced.
+	 *
+	 * @param int                 $id          The new row's id.
+	 * @param array<string,mixed> $data        The new row.
+	 * @param int                 $replaced_id The row replaced; 0 for none.
+	 *
+	 * @return bool
+	 */
+	private function holds_replacement( int $id, array $data, int $replaced_id ): bool {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+		if ( null === $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$this->table()} WHERE id = %d AND connection_id = %s", $id, $data['connection_id'] ) ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+		if ( 0 < $replaced_id && null !== $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$this->table()} WHERE id = %d", $replaced_id ) ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+		if ( 1 === $data['is_default'] && '0' !== (string) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$this->table()} WHERE integration = %s AND is_default = 1 AND id <> %d", $data['integration'], $id ) ) ) {
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Put the table back as {@see self::snapshot()} saw it: the new row gone, the replaced row back (if it was taken),
+	 * the default rows default again. Each step is safe to run when the unit already rolled back.
+	 *
+	 * @param int                                              $id          The new row's id; 0 when none was inserted.
+	 * @param array{row: array<string,mixed>|null, defaults: int[]} $before      The snapshot.
+	 * @param string                                           $integration The integration.
+	 *
+	 * @return void
+	 */
+	private function restore( int $id, array $before, string $integration ): void {
+
+		global $wpdb;
+
+		if ( 0 < $id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+			$wpdb->delete( $this->table(), array( 'id' => $id ), array( '%d' ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+		if ( null !== $before['row'] && null === $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$this->table()} WHERE id = %d", (int) $before['row']['id'] ) ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+			$wpdb->insert( $this->table(), $before['row'] );
+		}
+		if ( array() !== $before['defaults'] ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, read or written on the database itself.
+			$wpdb->query( $wpdb->prepare( "UPDATE {$this->table()} SET is_default = 1 WHERE integration = %s AND id IN (" . implode( ',', array_map( 'intval', $before['defaults'] ) ) . ')', $integration ) );
+		}
+	}
+
+	/**
+	 * Run writes to the connections table as one unit: all kept, or none. A transaction, or a savepoint inside the
+	 * caller's own (a START there would commit it).
+	 *
+	 * @param callable(): bool $work The writes; false (or a throw) undoes them.
+	 *
+	 * @return bool Whether the writes were kept.
+	 */
+	private function in_one_unit( callable $work ): bool {
+
+		global $wpdb;
+
+		$savepoint = 'automator_connections_' . bin2hex( random_bytes( 8 ) );
+		// SAVEPOINT is ignored outside a transaction, and its RELEASE then fails: probe without START committing a caller's transaction.
+		$errors = $wpdb->suppress_errors( true );
+		try {
+			$nested = false !== $wpdb->query( 'SAVEPOINT ' . $savepoint ) && false !== $wpdb->query( 'RELEASE SAVEPOINT ' . $savepoint );
+		} finally {
+			$wpdb->suppress_errors( $errors );
+		}
+
+		if ( false === $wpdb->query( $nested ? 'SAVEPOINT ' . $savepoint : 'START TRANSACTION' ) ) {
+			return false;
+		}
+
+		$kept = false;
+		try {
+			if ( $work() ) {
+				$kept = false !== $wpdb->query( $nested ? 'RELEASE SAVEPOINT ' . $savepoint : 'COMMIT' );
+			}
+		} finally {
+			if ( ! $kept ) {
+				$wpdb->query( $nested ? 'ROLLBACK TO SAVEPOINT ' . $savepoint : 'ROLLBACK' );
+				if ( $nested ) {
+					$wpdb->query( 'RELEASE SAVEPOINT ' . $savepoint );
+				}
+			}
+		}
+
+		return $kept;
 	}
 	/**
 	 * Update status.
@@ -884,39 +1642,110 @@ final class Connection_Registry {
 	 * Update status + merge `$extra_metadata` into the row's metadata
 	 * JSON, preserving any existing keys not overlapping the merge.
 	 *
+	 * The merge is a compare-and-set: the write lands only while the row
+	 * still holds the metadata it was merged from, byte for byte. A write
+	 * that landed in between (a connection sync's rebind: its
+	 * `binding_epoch`, the account fields) is read and merged again, up to
+	 * {@see self::MERGE_ATTEMPTS} times, so it is never overwritten. No JSON
+	 * function of the database is needed: none is on every MySQL and MariaDB
+	 * WordPress runs on.
+	 *
+	 * @since 8.0.0
+	 * @since 8.3.0 A compare-and-set; false for a row that is gone.
+	 *
 	 * @param array<string, mixed> $extra_metadata
 	 *
-	 * @return bool Whether the database took the write.
+	 * @return bool Whether the row holds the status and the merged metadata:
+	 *              false when it is gone, the database refused, or other
+	 *              writes changed it on every attempt.
 	 */
 	private function update_status_with_metadata( int $id, string $status, array $extra_metadata ): bool {
 
-		global $wpdb;
+		$row = $this->status_and_metadata( $id );
 
-		$table    = $this->table();
-		$existing = array();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
-		$row = $wpdb->get_row(
-			$wpdb->prepare( 'SELECT metadata FROM `' . esc_sql( $table ) . '` WHERE id = %d', $id ),
-			ARRAY_A
-		);
-		if ( is_array( $row ) && ! empty( $row['metadata'] ) ) {
-			$decoded = json_decode( (string) $row['metadata'], true );
-			if ( is_array( $decoded ) ) {
-				$existing = $decoded;
+		for ( $attempt = 1; null !== $row; ++$attempt ) {
+			$merged  = (string) wp_json_encode( array_merge( self::decoded_metadata( $row['metadata'] ), $extra_metadata ) );
+			$written = $this->write_status_if_metadata_is( $id, $status, $merged, $row['metadata'] );
+
+			if ( null === $written || 0 < $written ) {
+				return null !== $written;
+			}
+
+			// Nothing changed: the row moved on since the read, or it already held exactly this.
+			$row = $this->status_and_metadata( $id );
+
+			if ( null !== $row && $status === $row['status'] && $merged === $row['metadata'] ) {
+				return true;
+			}
+
+			if ( self::MERGE_ATTEMPTS <= $attempt ) {
+				return false;
 			}
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write.
-		return false !== $wpdb->update(
-			$table,
-			array(
-				'status'     => $status,
-				'metadata'   => (string) wp_json_encode( array_merge( $existing, $extra_metadata ) ),
-				'updated_at' => current_time( 'mysql', true ),
-			),
-			array( 'id' => $id ),
-			array( '%s', '%s', '%s' ),
-			array( '%d' )
+		return false;
+	}
+
+	/**
+	 * A row's status and its metadata as stored, for a compare-and-set.
+	 *
+	 * @param int $id The row.
+	 *
+	 * @return array{status: string, metadata: string|null}|null Null when the row is gone or the read failed.
+	 */
+	private function status_and_metadata( int $id ): ?array {
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table; live state read, must not be cached.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT status, metadata FROM {$this->table()} WHERE id = %d", $id ), ARRAY_A );
+
+		if ( '' !== (string) $wpdb->last_error || ! is_array( $row ) ) {
+			return null;
+		}
+
+		return array(
+			'status'   => (string) $row['status'],
+			'metadata' => isset( $row['metadata'] ) ? (string) $row['metadata'] : null,
 		);
+	}
+
+	/**
+	 * Write a row's status and metadata, only while it still holds `$read`.
+	 *
+	 * @param int         $id       The row.
+	 * @param string      $status   The status to write.
+	 * @param string      $metadata The metadata JSON to write.
+	 * @param string|null $read     The metadata the row was read with; null for none.
+	 *
+	 * @return int|null Rows changed (0 when the row no longer holds `$read`, or already held this); null when the database refused.
+	 */
+	private function write_status_if_metadata_is( int $id, string $status, string $metadata, ?string $read ): ?int {
+
+		global $wpdb;
+
+		$now = current_time( 'mysql', true );
+		$sql = null === $read
+			? $wpdb->prepare( "UPDATE {$this->table()} SET status = %s, metadata = %s, updated_at = %s WHERE id = %d AND metadata IS NULL", $status, $metadata, $now, $id )
+			: $wpdb->prepare( "UPDATE {$this->table()} SET status = %s, metadata = %s, updated_at = %s WHERE id = %d AND BINARY metadata = BINARY %s", $status, $metadata, $now, $id, $read );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table write, a compare-and-set on the metadata just read.
+		$changed = $wpdb->query( $sql );
+
+		return false === $changed ? null : (int) $changed;
+	}
+
+	/**
+	 * A row's metadata JSON as an array; none when it is empty or not a JSON object.
+	 *
+	 * @param string|null $json The stored metadata.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function decoded_metadata( ?string $json ): array {
+
+		$decoded = null === $json || '' === $json ? null : json_decode( $json, true );
+
+		return is_array( $decoded ) ? $decoded : array();
 	}
 }

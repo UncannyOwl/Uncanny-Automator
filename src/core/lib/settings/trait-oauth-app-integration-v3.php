@@ -79,6 +79,17 @@ trait OAuth_App_Integration_V3 {
 	protected $oauth_v3_state_ttl_seconds = 600;
 
 	/**
+	 * The state the last start in this request sent, '' when none did: an app
+	 * that binds something to its own start (an intent its return acts on)
+	 * reads this, never the per-user transient a later start overwrites.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var string
+	 */
+	protected $oauth_v3_started_state = '';
+
+	/**
 	 * Build the platform OAuth start URL by issuing a server-side GET to
 	 * `/app/v1/oauth/{slug}/start` with license headers, capturing the
 	 * 302 `Location:`, and handing it to the browser as `redirect_url`.
@@ -182,7 +193,7 @@ trait OAuth_App_Integration_V3 {
 			// from the answer's type, as it is everywhere else.
 			$failure = Platform_Failure::from_response( Response::from_wp_response( $response, 0.0 ) );
 			if ( null !== $failure ) {
-				throw new Exception( wp_kses( Platform_Failure_Message::for_failure( $failure, (string) $this->get_name() )->text(), array() ) );
+				throw new V3_OAuth_Start_Refused( wp_kses( Platform_Failure_Message::for_failure( $failure, (string) $this->get_name() )->text(), array() ), $failure ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The message is escaped; $failure is the platform answer object, never output.
 			}
 
 			throw new Exception(
@@ -210,6 +221,10 @@ trait OAuth_App_Integration_V3 {
 	 * fields land directly off the callback redirect — no follow-up
 	 * roundtrip per platform P3.1-bis.
 	 *
+	 * A refused sign-in comes back to the same address with `error` and the
+	 * state: an error alert and the settings page, never an exception
+	 * ({@see self::v3_sign_in_refusal_text()}).
+	 *
 	 * @since 8.0.0 A.8.
 	 *
 	 * @param mixed $manager Action_Manager (unused — kept for trait-shape parity).
@@ -222,26 +237,19 @@ trait OAuth_App_Integration_V3 {
 
 		unset( $manager );
 
-		// Provider error params win over the happy-path decode (same UX
-		// rationale as the legacy trait — "user cancelled OAuth consent"
-		// shouldn't dump the user on a WP 500 page).
-		$error_params = array( 'error', 'connect', 'auth_error' );
-		foreach ( $error_params as $param ) {
-			if ( isset( $_GET[ $param ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$error_code    = sanitize_text_field( wp_unslash( $_GET[ $param ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$error_detail  = isset( $_GET['error_message'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-					? sanitize_text_field( wp_unslash( $_GET['error_message'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-					: '';
-				$error_message = ( '' !== $error_detail && $error_detail !== $error_code )
-					? sprintf( '%s: %s', $error_code, $error_detail )
-					: $error_code;
-				$this->register_oauth_error_alert( $error_message );
+		// A refused sign-in wins over the happy-path decode (same UX rationale
+		// as the legacy trait — "user cancelled OAuth consent" shouldn't dump
+		// the user on a WP 500 page). The platform sends its type in `error`.
+		if ( isset( $_GET['error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$type = sanitize_text_field( wp_unslash( $_GET['error'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-				return array(
-					'success'      => false,
-					'redirect_url' => $this->get_settings_page_url(),
-				);
-			}
+			// An empty message is the settings page's generic error.
+			$this->register_oauth_error_alert( $this->v3_sign_in_refusal_text( $type ) );
+
+			return array(
+				'success'      => false,
+				'redirect_url' => $this->get_settings_page_url(),
+			);
 		}
 
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
@@ -282,22 +290,58 @@ trait OAuth_App_Integration_V3 {
 		);
 		if ( '' !== $identity_id ) {
 			$row_data['identity_id'] = $identity_id;
+		}
 
-			// A row for this identity can still be on file: one the reconnect
-			// leg does not disconnect (it only takes the ACTIVE default — a
-			// row marked requires_reauth / revoked / expired stays), or a
-			// plain Connect while one exists. store() is insert-only and
-			// returns 0 on the (integration, identity_id) UNIQUE collision,
-			// which would silently keep the STALE connection_id/signature
-			// while the UI reports success. Replace the stale row explicitly;
-			// the platform reactivates the same connection for the same
-			// identity.
-			$existing = $registry->get_by_identity( $slug, $identity_id );
-			if ( null !== $existing ) {
-				$registry->delete( $existing->id() );
+		$store = static function () use ( $registry, $slug, $identity_id, $row_data, $connection_id ) {
+			// A connection has one row (`uq_connection_id`): a sign-in inside the
+			// platform's grace window brings back the same connection, whose
+			// old row (another identity id, or none) would make the insert below
+			// fail and keep the old row in place. Its row is replaced.
+			$same = $registry->get_by_connection_id( $connection_id );
+			if ( null !== $same ) {
+				$registry->delete( $same->id() );
+			}
+			if ( '' !== $identity_id ) {
+				// A row for this identity can still be on file: one the reconnect
+				// leg does not disconnect (it only takes the ACTIVE default — a
+				// row marked requires_reauth / revoked / expired stays), or a
+				// plain Connect while one exists. store() is insert-only and
+				// returns 0 on the (integration, identity_id) UNIQUE collision,
+				// which would silently keep the STALE connection_id/signature
+				// while the UI reports success. Replace the stale row explicitly;
+				// the platform reactivates the same connection for the same
+				// identity.
+				$existing = $registry->get_by_identity( $slug, $identity_id );
+				if ( null !== $existing ) {
+					$registry->delete( $existing->id() );
+				}
+			}
+			if ( 0 === $registry->store( $row_data ) ) {
+				throw new \RuntimeException( 'The connection could not be stored.' );
+			}
+		};
+
+		// An app that must not store a sign-in while it ends another login on
+		// the platform (Slack keeps one login: a DELETE for an old login must
+		// never meet the sign-in that restores it) stores through its own hook.
+		if ( method_exists( $this, 'store_v3_oauth_connection' ) ) {
+			$this->store_v3_oauth_connection( $connection_id, $store );
+		} else {
+			try {
+				$store();
+			} catch ( \RuntimeException $e ) {
+				$message = esc_html_x( "The connection couldn't be saved. Please try connecting again.", 'OAuth callback', 'uncanny-automator' );
+				$this->register_oauth_error_alert( $message );
+				throw new Exception( esc_html( $message ) );
 			}
 		}
-		$registry->store( $row_data );
+
+		// An app that keeps more in step after a connect (the Google apps
+		// re-read the connection list: one sign-in can bring the account's
+		// other apps back) says so by defining the hook.
+		if ( method_exists( $this, 'after_v3_oauth_connected' ) ) {
+			$this->after_v3_oauth_connected( $slug, $identity_id );
+		}
 
 		// Display CII (name/email/avatar_url) lands via
 		// `get_account_info_from_vault_cached()` on first settings render —
@@ -311,6 +355,44 @@ trait OAuth_App_Integration_V3 {
 			'success'      => true,
 			'redirect_url' => $this->get_settings_page_url(),
 		);
+	}
+
+	/**
+	 * What the settings page tells about a sign-in the platform sent back
+	 * refused (platform #1163).
+	 *
+	 * The return carries the refusal's type and the state the start sent. Its
+	 * timestamp and signature are not verified: there is no key for them yet,
+	 * as on the success path. The state is verified and used up as the success
+	 * path does it. Only a return whose state was this user's own start is told
+	 * by its type ({@see Platform_Failure_Message::for_sign_in_refusal()}), so
+	 * a link that is not theirs (no state, a used or expired one, another
+	 * user's, a forged one) cannot make the page explain a refusal: it gets
+	 * the generic error, and no words from the link. So does a type with no
+	 * sentence of the plugin's. The type itself goes to the debug log only.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $type The refusal's type, sanitized.
+	 *
+	 * @return string The alert's sentence, or '' for the generic error.
+	 */
+	private function v3_sign_in_refusal_text( string $type ): string {
+
+		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The OAuth state is this return's nonce, verified below.
+
+		$slug = $this->get_v3_oauth_slug();
+		$own  = '' !== $state && $this->verify_v3_state_nonce( $slug, $state );
+
+		automator_log(
+			sprintf( 'The %1$s sign-in came back refused: %2$s (%3$s).', $slug, $type, '' === $state ? 'no state' : ( $own ? 'own state, used up' : 'state not verified' ) ),
+			'OAuth_App_Integration_V3',
+			false
+		);
+
+		$sentence = Platform_Failure_Message::for_sign_in_refusal( $type, (string) $this->get_name(), $slug );
+
+		return null !== $sentence && $own ? $sentence->text() : '';
 	}
 
 	/**
@@ -444,19 +526,17 @@ trait OAuth_App_Integration_V3 {
 	}
 
 	/**
-	 * Resolve the integration's lower-case slug as the platform expects
-	 * it (`/v3/dropbox` → `dropbox`). Single source of truth so the URL
-	 * builder + registry write + transient key all agree.
+	 * The app's slug on the platform (`dropbox`, `google_docs`), from its
+	 * helpers ({@see \Uncanny_Automator\App_Integrations\App_Helpers::get_platform_slug()}).
+	 * Single source of truth so the URL builder, the registry write and the
+	 * transient key all agree with the `integration` the platform's
+	 * connection list gives the same connection.
 	 *
 	 * @return string
 	 */
 	private function get_v3_oauth_slug(): string {
 
-		$endpoint = (string) $this->helpers->get_api_endpoint();
-		// Strip any leading `vN/` prefix.
-		$slug = preg_replace( '#^v\d+/#', '', $endpoint );
-
-		return strtolower( (string) $slug );
+		return (string) $this->helpers->get_platform_slug();
 	}
 
 	/**
@@ -488,6 +568,7 @@ trait OAuth_App_Integration_V3 {
 			$state,
 			$this->oauth_v3_state_ttl_seconds
 		);
+		$this->oauth_v3_started_state = $state;
 
 		return $state;
 	}

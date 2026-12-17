@@ -903,8 +903,8 @@ class Wp_Helpers {
  * @return bool True if the comment should be blocked due to Akismet spam detection, false otherwise.
  */
 	public function should_block_comment_by_akismet( $trigger, $comment_approved, $commentdata ) {
-		// If user has not enabled Akismet checkbox, skip filtering
-		if ( ! filter_var( $trigger['meta']['AKISMET_CHECK'], FILTER_VALIDATE_BOOLEAN ) ) {
+		// If user has not enabled Akismet checkbox, skip filtering. No saved value (the checkbox only shows while Akismet is active) reads as unchecked, the field's default.
+		if ( ! filter_var( $trigger['meta']['AKISMET_CHECK'] ?? false, FILTER_VALIDATE_BOOLEAN ) ) {
 			return false;
 		}
 

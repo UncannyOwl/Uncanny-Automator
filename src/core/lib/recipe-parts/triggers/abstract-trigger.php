@@ -36,6 +36,11 @@ abstract class Trigger {
 	use \Uncanny_Automator\Item_Requirements;
 
 	/**
+	 * One object per trigger: per class, or per code for a class that stands for many codes.
+	 */
+	use Item_Code_Identity;
+
+	/**
 	 * True while constructing via late_construct(). When set, the constructor
 	 * skips the `automator_triggers` filter registration — the registry stub
 	 * was already placed by Trigger_Metadata_Loader.
@@ -211,13 +216,11 @@ abstract class Trigger {
 	 */
 	final public function __construct( ...$dependencies ) {
 
-		// Prevent double-instantiation — Free and Pro may both try to load the same trigger.
-		static $instantiated = array();
-		$fqcn                = static::class;
-		if ( isset( $instantiated[ $fqcn ] ) ) {
+		// One object per item: per class, or per code for a class that stands for many codes
+		// (Item_Code_Identity). Free and Pro may both try to load the same trigger.
+		if ( ! $this->claim_item_identity() ) {
 			return;
 		}
-		$instantiated[ $fqcn ] = true;
 
 		$this->dependencies = $dependencies;
 
@@ -233,6 +236,10 @@ abstract class Trigger {
 		$this->apply_definition();
 
 		$this->setup_trigger();
+
+		if ( ! $this->is_built_for_its_code( $this->get_code() ) ) {
+			return;
+		}
 
 		// Deferred mode: the registry stub is already in place via
 		// Trigger_Metadata_Loader, AND the loader already registered a lazy
@@ -343,6 +350,31 @@ abstract class Trigger {
 			// Always reset even if the constructor throws — a leaked flag
 			// would make subsequent eager constructions silently skip the
 			// filter registration.
+			static::$deferred_construction = false;
+		}
+
+		return $instance;
+	}
+
+	/**
+	 * Construct the trigger for deferred execution, for one code of a class that stands for many
+	 * codes: late_construct() through for_code(). A code built already returns its object.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $code            The trigger code.
+	 * @param mixed  ...$dependencies Same signature as the public constructor.
+	 *
+	 * @return static
+	 */
+	public static function late_construct_for_code( $code, ...$dependencies ) {
+
+		static::$deferred_construction = true;
+
+		try {
+			$instance = static::for_code( $code, ...$dependencies );
+		} finally {
+			// Always reset, as late_construct() does.
 			static::$deferred_construction = false;
 		}
 
@@ -599,6 +631,19 @@ abstract class Trigger {
 	}
 
 	/**
+	 * The node-test provider for this trigger, or null when it offers no tests in the recipe builder.
+	 *
+	 * A trigger that offers tests overrides this with its provider's class name.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string|null
+	 */
+	public function node_test_provider(): ?string {
+		return null;
+	}
+
+	/**
 	 * This function will run for each trigger instance in each recipe;
 	 *
 	 * @param mixed ...$args
@@ -767,9 +812,12 @@ abstract class Trigger {
 			$this->token_values = $this->hydrate_tokens( $this->trigger, $this->hook_args );
 			$this->save_tokens( $this->get_code(), $this->token_values );
 
+			$charge_key = $this->charge_key( $this->trigger, $this->hook_args );
+
 			$do_action = array(
 				'trigger_entry' => $this->trigger,
-				'entry_args'    => $this->trigger_records,
+				// The charge reads its key from here; complete_trigger() gets the records without it.
+				'entry_args'    => is_string( $charge_key ) && '' !== $charge_key ? $this->trigger_records + array( 'charge_key' => $charge_key ) : $this->trigger_records,
 				'trigger_args'  => $this->hook_args,
 			);
 
@@ -790,6 +838,23 @@ abstract class Trigger {
 		}
 
 		do_action( 'automator_after_maybe_trigger_complete', $do_action, $this );
+	}
+
+	/**
+	 * The key that makes this run's credit charge count once, however often it is
+	 * sent: the platform records a key once per license and site. Null, the
+	 * default, sends the charge without a key, as before. A trigger that can name
+	 * its event stably (a platform event id) overrides this.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $trigger   The trigger that is completing.
+	 * @param array $hook_args The hook's arguments.
+	 *
+	 * @return string|null 1 to 256 of letters, digits, `.`, `_`, `:` and `-`, or null.
+	 */
+	protected function charge_key( $trigger, $hook_args ) {
+		return null;
 	}
 
 	/**

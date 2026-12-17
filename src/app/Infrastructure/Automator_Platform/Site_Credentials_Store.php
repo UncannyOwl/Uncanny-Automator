@@ -3,6 +3,9 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+
 /**
  * Site-level credential channel: signing-secret, fingerprint, site_id, callback URL.
  *
@@ -32,9 +35,11 @@ namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
 final class Site_Credentials_Store {
 
 	/**
-	 * Rotation grace: how long the previous secret remains accepted.
+	 * Rotation grace: how long the previous secret remains accepted. The platform signs every callback with the
+	 * current secret, read at each delivery, so only a callback signed just before the change and still in flight
+	 * needs the previous one. Ten minutes is the platform's own overlap for site-to-platform signatures.
 	 */
-	private const GRACE_SECONDS = 24 * HOUR_IN_SECONDS;
+	private const GRACE_SECONDS = 600;
 
 	/**
 	 * Persist credentials. If the active secret changes, the prior value is
@@ -51,15 +56,6 @@ final class Site_Credentials_Store {
 	public function store( array $credentials ): void {
 
 		$incoming = isset( $credentials['signing_secret'] ) ? (string) $credentials['signing_secret'] : '';
-		$existing = $this->signing_secret();
-
-		// Rotate: prior active → previous slot (sealed like the active
-		// slot). Only on actual change. Not autoloaded — read only on
-		// inbound callback verification, never on the front-end hot path.
-		if ( '' !== $incoming && '' !== (string) $existing && $existing !== $incoming ) {
-			automator_update_option( 'automator_platform_site_signing_secret_previous', self::seal( (string) $existing ), false );
-			automator_update_option( 'automator_platform_credentials_rotated_at', time(), false );
-		}
 
 		$field_to_option = array(
 			'signing_secret'                 => 'automator_platform_site_signing_secret',
@@ -119,8 +115,57 @@ final class Site_Credentials_Store {
 				|| 'registered_license_fingerprint' === $field
 				|| 'registered_site_name' === $field;
 
+			if ( 'signing_secret' === $field ) {
+				$this->store_signing_secret( $value, $autoload, $incoming );
+				continue;
+			}
+
 			automator_update_option( $option_key, $value, $autoload );
 		}
+	}
+
+	/**
+	 * Store the active signing secret. A secret that replaces another shifts the prior one into the `previous` slot
+	 * (sealed like the active slot) and stamps the rotation, only on an actual change. Not autoloaded — read only on
+	 * inbound callback verification, never on the front-end hot path.
+	 *
+	 * The prior secret is the one the database holds under the option's lock: a read that did not answer is never
+	 * taken for "no secret", and two answers landing together rotate one after the other. When the lock cannot be
+	 * had, the new secret is still stored (the platform sends it once; losing it leaves the site unable to sign),
+	 * without a rotation: callbacks signed with the old secret are refused until the platform's next re-verification.
+	 *
+	 * @param string $sealed   The new secret, sealed.
+	 * @param bool   $autoload Whether the active secret autoloads.
+	 * @param string $incoming The new secret, plain.
+	 *
+	 * @return void
+	 */
+	private function store_signing_secret( string $sealed, bool $autoload, string $incoming ): void {
+
+		$change = static function ( $current ) use ( $sealed, $incoming ) {
+			$existing = self::unseal( (string) $current );
+			if ( '' !== $incoming && '' !== $existing && $existing !== $incoming ) {
+				// The previous slot first: a request that dies after it leaves the old secret accepted.
+				if ( ! automator_update_option( 'automator_platform_site_signing_secret_previous', self::seal( $existing ), false ) ) {
+					throw new RuntimeException( 'The outgoing signing secret was not kept.' );
+				}
+				automator_update_option( 'automator_platform_credentials_rotated_at', time(), false );
+			}
+
+			return $sealed;
+		};
+		// Two tries: a lock held for a moment by another registration answer is waited for twice.
+		for ( $try = 1; $try <= 2; ++$try ) {
+			try {
+				( new Locked_Option_Change() )->change( 'automator_platform_site_signing_secret', $change, '', $autoload, false );
+				return;
+			} catch ( RuntimeException $unlocked ) {
+				$failure = $unlocked;
+			}
+		}
+
+		automator_log( 'The platform signing secret was stored without rotating the previous one: ' . $failure->getMessage(), 'Site_Credentials_Store', false );
+		automator_update_option( 'automator_platform_site_signing_secret', $sealed, $autoload );
 	}
 
 	/**

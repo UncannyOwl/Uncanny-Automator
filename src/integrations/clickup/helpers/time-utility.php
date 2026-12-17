@@ -52,7 +52,9 @@ class Time_Utility {
 	 * Converts a date and time into a Unix timestamp in milliseconds.
 	 *
 	 * If the date is empty, returns null as per business policy.
-	 * If the time is empty, defaults to '00:00:00'.
+	 * If the time is empty, it is midnight ('00:00:00', parsed as 'H:i:s'
+	 * whatever the site's time format). A time of '0' is empty too.
+	 * An ISO 8601 date or a 10-digit Unix timestamp ignores the time.
 	 *
 	 * @param string $date The date string (e.g., '2024-12-06').
 	 * @param string $time The time string (e.g., '14:00:00').
@@ -69,7 +71,7 @@ class Time_Utility {
 
 		// Normalize inputs.
 		$date = trim( $date );
-		$time = empty( trim( $time ) ) ? '00:00:00' : trim( $time );
+		$time = trim( $time );
 
 		// Check for ISO 8601 format.
 		if ( $this->is_iso_8601( $date ) ) {
@@ -84,9 +86,15 @@ class Time_Utility {
 			return (int) $date * 1000; // Convert to milliseconds.
 		}
 
+		// A blank time is midnight. Parse it with a fixed format: the site's time format (such as 'g:i a') cannot read '00:00:00'.
+		// Resolved only here: an ISO 8601 date or a Unix timestamp above ignores the time.
+		// empty() reads '0' as blank too, as this method always has.
+		$time_format = empty( $time ) ? 'H:i:s' : $this->handle_time_format( $time );
+		$time        = empty( $time ) ? '00:00:00' : $time;
+
 		// Combine date and time for parsing.
 		$date_time_string = "{$date} {$time}";
-		$date_time_format = $this->handle_date_format( $date ) . ' ' . $this->handle_time_format( $time );
+		$date_time_format = $this->handle_date_format( $date ) . ' ' . $time_format;
 
 		// Parse using the configured timezone, date format, and time format.
 		$date_time_object = DateTime::createFromFormat(

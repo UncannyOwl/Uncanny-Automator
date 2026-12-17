@@ -82,9 +82,10 @@ class Class_Resolver {
 			$custom_namespace = apply_filters( 'automator_external_class_namespace', $custom_namespace, $class_name, $file_name, $file );
 			$class_name       = apply_filters( 'automator_external_class_with_namespace', $custom_namespace . '\\' . $class_name, $class_name, $file_name, $file );
 
-			if ( self::validate_namespace( $class_name, $file_name, $file, $integration_name ) ) {
-				return apply_filters( 'automator_recipes_class_name', $class_name, $file, $file_name );
-			}
+			// No validate_namespace() here: it answered nothing this method used, and its
+			// ReflectionClass autoloaded the class, so naming a file included it. The
+			// recipe-part loader names every file of an active integration before it asks
+			// whether a recipe uses it; every caller includes the file itself when it builds.
 		}
 
 		return apply_filters( 'automator_recipes_class_name', $class_name, $file, $file_name );

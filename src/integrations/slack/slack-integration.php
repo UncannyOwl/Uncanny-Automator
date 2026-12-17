@@ -19,10 +19,11 @@ class Slack_Integration extends App_Integration {
 	 */
 	public static function get_config() {
 		return array(
-			'integration'  => 'SLACK',       // Integration code.
-			'name'         => 'Slack',       // Integration name.
-			'api_endpoint' => 'v2/slack',    // Automator API server endpoint.
-			'settings_id'  => 'slack-api',   // Settings ID ( Settings url / tab id ).
+			'integration'   => 'SLACK',       // Integration code.
+			'name'          => 'Slack',       // Integration name.
+			'api_endpoint'  => 'v2/slack',    // Automator API server endpoint; Slack_Route sends a signed-in site to `v3/slack`.
+			'settings_id'   => 'slack-api',   // Settings ID ( Settings url / tab id ).
+			'platform_slug' => 'slack',       // Slack's slug on the Automator App Platform.
 		);
 	}
 
@@ -59,14 +60,29 @@ class Slack_Integration extends App_Integration {
 		new SLACK_ADDUSERTOCHANNEL( $this->dependencies );
 		new SLACK_SENDDIRECTMESSAGE( $this->dependencies );
 		new SLACK_SENDMESSAGE( $this->dependencies );
+
+		// Triggers the platform delivers.
+		new Slack_Message_Posted( $this->dependencies );
+		new Slack_Message_Mention_Keyword( $this->dependencies );
+		new Slack_Reaction_Added( $this->dependencies );
+		new Slack_Person_Joined( $this->dependencies );
+		new Slack_Channel_Joined( $this->dependencies );
+		new Slack_File_Shared( $this->dependencies );
+		new Slack_Channel_Created( $this->dependencies );
 	}
 
 	/**
-	 * Check if app is connected.
+	 * Check if app is connected: by the `/v2` bot token, as before; once the
+	 * gate deleted it, by the site's own `slack` connection.
 	 *
 	 * @return bool
 	 */
 	protected function is_app_connected() {
+		$route = $this->helpers->route();
+		if ( ! $route->has_local_token() ) {
+			return null !== $route->connection();
+		}
+
 		try {
 			$this->helpers->get_credentials();
 			return true;
@@ -81,11 +97,16 @@ class Slack_Integration extends App_Integration {
 	 * @return void
 	 */
 	public function register_hooks() {
-		// Get users handler.
-		add_action( 'wp_ajax_automator_slack_get_users', array( $this->helpers, 'get_user_options_ajax' ) );
-		// Get channels handler.
-		add_action( 'wp_ajax_automator_slack_get_channels', array( $this->helpers, 'get_channel_options_ajax' ) );
-		// Get joinable channels handler.
-		add_action( 'wp_ajax_automator_slack_get_joinable_channels', array( $this->helpers, 'get_joinable_channel_options_ajax' ) );
+		// Deletes the local /v2 bot token once Slack is proven on /v3.
+		$this->helpers->local_token_retirement()->register();
+
+		// Turns each Slack event the platform delivers into its trigger's hook.
+		( new Slack_Event_Fanout() )->register();
+
+		// Keeps the platform's list of watched channels equal to the live triggers and the listening switches.
+		( new Slack_Trigger_Intent() )->register();
+
+		// Refuses a trigger save that could never run with the listening switches as they are.
+		( new Slack_Trigger_Save_Refusals() )->register();
 	}
 }

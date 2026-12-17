@@ -33,9 +33,20 @@ class Add_Wp_User_Manager_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'class' => 'WP_User_Manager' ) );
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return class_exists( 'WP_User_Manager' );
+		return self::dependency()->is_met();
 	}
 }

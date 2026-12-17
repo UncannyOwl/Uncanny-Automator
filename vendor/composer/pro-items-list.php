@@ -527,6 +527,32 @@ function automator_pro_items_list() {
 				),
 			),
 		),
+		'BACKWPUP' => array(
+			'name'       => 'BackWPup',
+			'pro_only'   => 'no',
+			'elite_only' => 'no',
+			'triggers'   => array(
+				array(
+					'name'     => esc_html_x( '{{A backup job}} is cancelled', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( '{{A backup job}} is started', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+			'actions'    => array(
+				array(
+					'name'     => esc_html_x( 'Cancel the running backup job', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+		),
 		'BB' => array(
 			'name'       => 'bbpress',
 			'pro_only'   => 'no',
@@ -905,6 +931,37 @@ function automator_pro_items_list() {
 			),
 			'actions'    => array(),
 		),
+		'BIT_FORM' => array(
+			'name'       => 'Bit Form',
+			'pro_only'   => 'no',
+			'elite_only' => 'no',
+			'triggers'   => array(
+				array(
+					'name'     => esc_html_x( 'A double opt-in confirmation email is sent for {{a form}}', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'An entry of {{a form}} is updated', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+			'actions'    => array(
+				array(
+					'name'     => esc_html_x( "Get {{a form entry}}'s details", 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'Move {{a form entry}} to the trash', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+		),
 		'BO' => array(
 			'name'       => 'BadgeOS',
 			'pro_only'   => 'no',
@@ -1122,6 +1179,44 @@ function automator_pro_items_list() {
 				),
 				array(
 					'name'     => esc_html_x( "Add a post to the user's {{activity}} stream", 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+		),
+		'BUSINESS_DIRECTORY' => array(
+			'name'       => 'Business Directory Plugin',
+			'pro_only'   => 'no',
+			'elite_only' => 'no',
+			'triggers'   => array(
+				array(
+					'name'     => esc_html_x( 'A listing expires in {{a category}}', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'A listing is renewed in {{a category}}', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( "A payment's status changes to {{a status}}", 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'A listing subscription is cancelled', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+			'actions'    => array(
+				array(
+					'name'     => esc_html_x( 'Cancel the subscription and remove {{a listing}}', 'Automator Pro item', 'uncanny-automator' ),
 					'is_pro'   => true,
 					'is_elite' => false,
 				),
@@ -2167,6 +2262,20 @@ function automator_pro_items_list() {
 				),
 			),
 		),
+		'FLUENT_SMTP' => array(
+			'name'       => 'FluentSMTP',
+			'pro_only'   => 'no',
+			'elite_only' => 'no',
+			'triggers'   => array(
+				array(
+					'name'     => esc_html_x( 'A connection starts failing its health check', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+			'actions'    => array(),
+		),
 		'FORMATTER' => array(
 			'name'       => 'Formatter',
 			'pro_only'   => 'yes',
@@ -2213,6 +2322,36 @@ function automator_pro_items_list() {
 				),
 			),
 			'actions'    => array(),
+		),
+		'GEODIRECTORY' => array(
+			'name'       => 'GeoDirectory',
+			'pro_only'   => 'no',
+			'elite_only' => 'no',
+			'triggers'   => array(
+				array(
+					'name'     => esc_html_x( '{{A listing}} is saved', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+			'actions'    => array(
+				array(
+					'name'     => esc_html_x( 'Create {{a listing}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'Delete {{a listing}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'Update {{a field}} on {{a listing}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
 		),
 		'GF' => array(
 			'name'       => 'Gravity Forms',
@@ -4353,6 +4492,59 @@ function automator_pro_items_list() {
 				),
 			),
 		),
+		'SUPPORTCANDY' => array(
+			'name'       => 'SupportCandy',
+			'pro_only'   => 'no',
+			'elite_only' => 'no',
+			'triggers'   => array(
+				array(
+					'name'     => esc_html_x( 'A customer is deleted', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'A note is added to a ticket', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'A ticket is deleted', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'A user registers through the support portal', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'logged-in',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+			'actions'    => array(
+				array(
+					'name'     => esc_html_x( 'Add a note to {{a ticket}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'Assign {{a ticket}} to {{an agent}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'Delete {{a ticket}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+				array(
+					'name'     => esc_html_x( 'Update the status of {{a ticket}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+		),
 		'SURECART' => array(
 			'name'       => 'SureCart',
 			'pro_only'   => 'no',
@@ -4390,6 +4582,26 @@ function automator_pro_items_list() {
 				),
 			),
 			'actions'    => array(),
+		),
+		'SUREMAIL' => array(
+			'name'       => 'SureMail',
+			'pro_only'   => 'no',
+			'elite_only' => 'no',
+			'triggers'   => array(
+				array(
+					'name'     => esc_html_x( 'A retried email is marked {{a status}}', 'Automator Pro item', 'uncanny-automator' ),
+					'type'     => 'anonymous',
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
+			'actions'    => array(
+				array(
+					'name'     => esc_html_x( 'Resend {{an email}}', 'Automator Pro item', 'uncanny-automator' ),
+					'is_pro'   => true,
+					'is_elite' => false,
+				),
+			),
 		),
 		'SURE_FORMS' => array(
 			'name'       => 'SureForms',

@@ -37,15 +37,22 @@ class Add_Wp_Mail_Smtp_Pro_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'network_plugin' => 'wp-mail-smtp-pro/wp_mail_smtp.php' ) );
+	}
+
+	/**
 	 * Method plugin_active
 	 *
 	 * @return bool
 	 */
 	public function plugin_active() {
-		if ( ! function_exists( 'is_plugin_active' ) ) {
-			include_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-
-		return is_plugin_active( 'wp-mail-smtp-pro/wp_mail_smtp.php' );
+		return self::dependency()->is_met();
 	}
 }

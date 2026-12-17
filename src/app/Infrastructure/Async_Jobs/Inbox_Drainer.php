@@ -4,6 +4,7 @@ declare( strict_types=1 );
 namespace Uncanny_Automator\App\Infrastructure\Async_Jobs;
 
 use Uncanny_Automator\App\Events\Dispatcher;
+use Uncanny_Automator\App\Events\Dtos\App_Event_Received;
 use Uncanny_Automator\App\Infrastructure\Database\Database;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Platform_Inbox_Store;
 use Uncanny_Automator\App\Infrastructure\Exceptions\Store_Exception;
@@ -305,7 +306,8 @@ class Inbox_Drainer {
 			isset( $payload['result'] ) && is_array( $payload['result'] ) ? $payload['result'] : array(),
 			isset( $payload['error'] ) && is_array( $payload['error'] ) ? $payload['error'] : array(),
 			isset( $payload['credits'] ) && is_array( $payload['credits'] ) ? $payload['credits'] : array(),
-			(string) ( $payload['request_id'] ?? '' )
+			(string) ( $payload['request_id'] ?? '' ),
+			isset( $payload['warnings'] ) && is_array( $payload['warnings'] ) ? $payload['warnings'] : array()
 		);
 
 		$this->store->mark_done( (int) $row['ID'] );
@@ -314,6 +316,9 @@ class Inbox_Drainer {
 	/**
 	 * Hand a vendor event to its integration, mark its row done, run the
 	 * triggers it queued, and record the runs it started.
+	 *
+	 * The delivery is announced first (`app_event_received`), so the app's
+	 * picker caches are emptied before its triggers or actions run.
 	 *
 	 * The row is done once the event hook has returned and before the queued
 	 * triggers run. A listener that throws on the event hook reaches the
@@ -342,6 +347,9 @@ class Inbox_Drainer {
 	 * @return void
 	 */
 	private function dispatch_vendor_event( int $row_id, string $integration, array $data, string $event_name ): void {
+
+		// Something changed at the app: what the site read from it is read again before anything acts on the event.
+		Dispatcher::dispatch( 'app_event_received', new App_Event_Received( $integration, $event_name ) );
 
 		$source = $this->sources->find( $integration );
 

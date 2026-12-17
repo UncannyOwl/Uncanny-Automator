@@ -24,6 +24,15 @@ trait App_Helpers_Option_Data {
 	protected $option_prefix = '';
 
 	/**
+	 * The app's slug on the Automator App Platform, which its picker caches are filed under.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	abstract public function get_platform_slug();
+
+	/**
 	 * Set the option prefix.
 	 *
 	 * @param string $option_prefix The option prefix.
@@ -62,12 +71,20 @@ trait App_Helpers_Option_Data {
 	 *
 	 * Retrieves cached data with timestamp expiration checking.
 	 *
-	 * @param string $option_key    The full option key (use get_option_key() to build).
-	 * @param int    $refresh_check Cache duration in seconds. Default DAY_IN_SECONDS.
+	 * A picker's options (the default) written before the app's latest purge
+	 * read as due for a refresh, whatever their age: a purge empties what it
+	 * knows, and this covers a value kept before its name was filed (one saved
+	 * before this release).
+	 *
+	 * @since 8.3.0 Picker options written before the app's latest purge are due for a refresh.
+	 *
+	 * @param string $option_key     The full option key (use get_option_key() to build).
+	 * @param int    $refresh_check  Cache duration in seconds. Default DAY_IN_SECONDS.
+	 * @param bool   $picker_options Whether the data is remote options a picker offers. False for the app's own state.
 	 *
 	 * @return array{data: array, timestamp: int, refresh: bool} Cached data with refresh flag.
 	 */
-	public function get_app_option( $option_key, $refresh_check = DAY_IN_SECONDS ) {
+	public function get_app_option( $option_key, $refresh_check = DAY_IN_SECONDS, $picker_options = true ) {
 		$data = automator_get_option(
 			$option_key,
 			array(
@@ -77,15 +94,39 @@ trait App_Helpers_Option_Data {
 		);
 
 		$timestamp = $data['timestamp'] ?? 0;
+		$refresh   = ( time() - $timestamp ) > $refresh_check;
+
+		if ( ! $refresh && $picker_options ) {
+			$refresh = $this->written_before_purge( (int) $timestamp );
+		}
 
 		return array(
 			'data'      => $data['data'] ?? array(),
 			'timestamp' => $timestamp,
-			'refresh'   => ( time() - $timestamp ) > $refresh_check,
+			'refresh'   => $refresh,
 		);
 	}
 
 	/**
+	 * Whether picker options written at `$timestamp` are older than the app's latest purge.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int $timestamp When they were written.
+	 *
+	 * @return bool
+	 */
+	private function written_before_purge( $timestamp ) {
+		$slug = (string) $this->get_platform_slug();
+
+		if ( '' === trim( $slug ) ) {
+			return false;
+		}
+
+		return \Uncanny_Automator\App\Infrastructure\automator_picker_caches()->written_before_purge( $slug, $timestamp );
+	}
+
+		/**
 	 * Delete App Option.
 	 *
 	 * Removes a cached option entirely. Useful for cache invalidation
@@ -104,12 +145,31 @@ trait App_Helpers_Option_Data {
 	 *
 	 * Saves data with current timestamp for cache expiration tracking.
 	 *
-	 * @param string $option_key The full option key (use get_option_key() to build).
-	 * @param mixed  $data       The data to cache.
+	 * A picker's remote options (the default) are filed with the app's picker
+	 * caches, so every trip empties them (connections changed, an event
+	 * delivered, a call refused for the account); a read that began before
+	 * another request emptied them is not kept; and an empty answer is never
+	 * kept, so a picker never serves "No results found" from the cache: the
+	 * option is deleted and the next read asks the app again.
+	 *
+	 * @since 8.3.0 Files picker options with the app's picker caches.
+	 *
+	 * @param string $option_key     The full option key (use get_option_key() to build).
+	 * @param mixed  $data           The data to cache.
+	 * @param bool   $picker_options Whether the data is remote options a picker offers. False for the app's own state.
 	 *
 	 * @return void
 	 */
-	public function save_app_option( $option_key, $data ) {
+	public function save_app_option( $option_key, $data, $picker_options = true ) {
+		if ( $picker_options && empty( $data ) ) {
+			automator_delete_option( $option_key );
+			return;
+		}
+
+		if ( $picker_options ) {
+			$this->track_picker_option( $option_key );
+		}
+
 		automator_update_option(
 			$option_key,
 			array(
@@ -118,6 +178,27 @@ trait App_Helpers_Option_Data {
 			),
 			false
 		);
+	}
+
+	/**
+	 * Watch an option of picker options, so its write is filed with the app's
+	 * picker caches (and not kept when another request emptied them since this
+	 * one started).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $option_key The full option key.
+	 *
+	 * @return void
+	 */
+	private function track_picker_option( $option_key ) {
+		$slug = (string) $this->get_platform_slug();
+
+		if ( '' === trim( $slug ) || '' === trim( (string) $option_key ) ) {
+			return;
+		}
+
+		\Uncanny_Automator\App\Infrastructure\automator_picker_caches()->track_option( $slug, (string) $option_key );
 	}
 
 	////////////////////////////////////////////////////////////

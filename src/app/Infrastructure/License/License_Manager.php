@@ -117,11 +117,16 @@ class License_Manager implements License_Provider_Interface, Mcp_License_Provide
 	 * @return string 'pro', 'free', or empty string.
 	 */
 	public function get_type(): string {
-		if ( $this->is_pro_loaded() && 'valid' === automator_get_option( 'uap_automator_pro_license_status' ) ) {
+		return $this->license_type( false );
+	}
+
+	/** Select the active license through the same policy for cached and fresh reads. */
+	private function license_type( bool $fresh ): string {
+		if ( $this->is_pro_loaded() && 'valid' === automator_get_option( 'uap_automator_pro_license_status', false, $fresh ) ) {
 			return 'pro';
 		}
 
-		if ( 'valid' === automator_get_option( 'uap_automator_free_license_status' ) ) {
+		if ( 'valid' === automator_get_option( 'uap_automator_free_license_status', false, $fresh ) ) {
 			return 'free';
 		}
 
@@ -146,13 +151,27 @@ class License_Manager implements License_Provider_Interface, Mcp_License_Provide
 	 * @return string The license key, or empty string if no valid type.
 	 */
 	public function get_key(): string {
-		$type = $this->get_type();
+		return $this->key_for_type( $this->get_type(), false );
+	}
+
+	/**
+	 * Read authorization past the option cache, without changing the default reader.
+	 *
+	 * @since 8.3.0
+	 * @return string
+	 */
+	public function get_fresh_key(): string {
+		return $this->key_for_type( $this->license_type( true ), true );
+	}
+
+	/** Read the selected license's key with the requested cache policy. */
+	private function key_for_type( string $type, bool $fresh ): string {
 
 		if ( '' === $type ) {
 			return '';
 		}
 
-		$key = automator_get_option( 'uap_automator_' . $type . '_license_key' );
+		$key = automator_get_option( 'uap_automator_' . $type . '_license_key', false, $fresh );
 
 		return is_string( $key ) ? $key : '';
 	}

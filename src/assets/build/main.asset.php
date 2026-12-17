@@ -7,5 +7,5 @@
 		'wp-escape-html',
 		'wp-i18n'
 	),
-	'version' => '7c8d77b5fc8c76a7a249'
+	'version' => '5bb78d1d2301f62d27ea'
 );

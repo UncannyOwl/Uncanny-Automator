@@ -3,6 +3,9 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
 
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Value_Objects\Challenge_Blocker;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Value_Objects\Redirect_Target;
+
 /**
  * Where this site's registration with the Automator platform stands — the one
  * answer every surface reads (registration and move handoff R1): the
@@ -49,10 +52,25 @@ final class Registration_Status {
 
 	/**
 	 * The platform is confirming this site (an attempt is in flight, since
-	 * `since`); once a check of this site's address failed, `reason` names what
-	 * it came to and `status` its HTTP status.
+	 * `since`, at `challenge_url`); once a check of this site's address failed,
+	 * `reason` names what it came to, `status` its HTTP status, and
+	 * `blocked_by` / `redirect_to` who blocked it and where a redirect pointed.
+	 * `unproven_since` is when the first attempt that ended unproven ended;
+	 * `stalled` says the registration has stayed unproven for longer than
+	 * {@see STALLED_AFTER} and the last check failed, so it needs attention.
 	 */
 	public const PENDING = 'pending';
+
+	/**
+	 * How long a registration may stay unproven, across attempts, before a
+	 * pending one whose last check of this site's address failed needs the
+	 * admin's attention (#10311, decided by the integration lead: six hours).
+	 * Each attempt lasts minutes and the refusal ladder spaces them out, so
+	 * by then the cause is not passing.
+	 *
+	 * @since 8.3.0
+	 */
+	public const STALLED_AFTER = 6 * HOUR_IN_SECONDS;
 
 	/** The platform asked this site to register again; the next check does. */
 	public const REVERIFYING = 'reverifying';
@@ -72,7 +90,8 @@ final class Registration_Status {
 	/**
 	 * The platform could not reach this site's challenge endpoint
 	 * (`challenge_url`; `reason` and `status`: why the attempt ended, or what
-	 * the challenge's last try came to).
+	 * the challenge's last try came to, with `blocked_by` and `redirect_to`
+	 * when the platform named who blocked it).
 	 */
 	public const UNREACHABLE = 'unreachable';
 
@@ -99,7 +118,8 @@ final class Registration_Status {
 
 	/**
 	 * States in which registration could not be confirmed after an attempt:
-	 * the admin is told, and offered the re-check.
+	 * the admin is told, and offered the re-check. A PENDING status needs
+	 * attention too once it is `stalled` ({@see needs_attention()}).
 	 */
 	private const NEEDS_ATTENTION = array( self::REFUSED, self::UNREACHABLE, self::RETRYING );
 
@@ -118,9 +138,19 @@ final class Registration_Status {
 	private $state;
 
 	/**
-	 * @var array{since: int, until: int, at: int, status: int, type: string, description: string, challenge_url: string, reason: string, holds_dispatch: bool}
+	 * @var array{since: int, until: int, at: int, status: int, type: string, description: string, challenge_url: string, reason: string, platform_reason: string, holds_dispatch: bool, unproven_since: int, stalled: bool}
 	 */
 	private $details;
+
+	/**
+	 * @var Challenge_Blocker|null
+	 */
+	private $blocked_by;
+
+	/**
+	 * @var Redirect_Target|null
+	 */
+	private $redirect_to;
 
 	/**
 	 * @param string               $state   One of the constants.
@@ -128,8 +158,8 @@ final class Registration_Status {
 	 */
 	private function __construct( string $state, array $details ) {
 
-		$this->state   = $state;
-		$this->details = array(
+		$this->state       = $state;
+		$this->details     = array(
 			'since'           => (int) ( $details['since'] ?? 0 ),
 			'until'           => (int) ( $details['until'] ?? 0 ),
 			'at'              => (int) ( $details['at'] ?? 0 ),
@@ -140,7 +170,11 @@ final class Registration_Status {
 			'reason'          => (string) ( $details['reason'] ?? '' ),
 			'platform_reason' => (string) ( $details['platform_reason'] ?? '' ),
 			'holds_dispatch'  => (bool) ( $details['holds_dispatch'] ?? false ),
+			'unproven_since'  => (int) ( $details['unproven_since'] ?? 0 ),
+			'stalled'         => self::PENDING === $state && (bool) ( $details['stalled'] ?? false ),
 		);
+		$this->blocked_by  = Challenge_Blocker::from_wire( $details['blocked_by'] ?? null );
+		$this->redirect_to = null !== $this->blocked_by && $this->blocked_by->is_redirect() ? Redirect_Target::from_wire( $details['redirect_to'] ?? null ) : null;
 	}
 
 	/**
@@ -149,7 +183,12 @@ final class Registration_Status {
 	 *                                      description, challenge_url, reason —
 	 *                                      whichever the state has — and, for a
 	 *                                      refusal, platform_reason and
-	 *                                      holds_dispatch.
+	 *                                      holds_dispatch; for a failed check,
+	 *                                      blocked_by and redirect_to (the
+	 *                                      platform's codes, read as
+	 *                                      {@see Challenge_Blocker} and
+	 *                                      {@see Redirect_Target}); for PENDING,
+	 *                                      unproven_since and stalled.
 	 *
 	 * @return self
 	 */
@@ -172,10 +211,52 @@ final class Registration_Status {
 	}
 
 	/**
-	 * @return bool Whether an attempt failed and the admin should be told.
+	 * @return bool Whether an attempt failed and the admin should be told: a
+	 *              refused, unreachable or retrying registration, or a pending
+	 *              one that is {@see is_stalled()}.
 	 */
 	public function needs_attention(): bool {
-		return in_array( $this->state, self::NEEDS_ATTENTION, true );
+		return in_array( $this->state, self::NEEDS_ATTENTION, true ) || $this->details['stalled'];
+	}
+
+	/**
+	 * Whether this pending registration has stayed unproven for longer than
+	 * {@see STALLED_AFTER} and the last check of this site's address failed;
+	 * decided by {@see Platform_Site_Registration::status()}, which holds the clock.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	public function is_stalled(): bool {
+		return $this->details['stalled'];
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return int Unix time the first attempt that ended unproven ended, kept across attempts until a registration succeeds; 0 when none did.
+	 */
+	public function unproven_since(): int {
+		return $this->details['unproven_since'];
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return Challenge_Blocker|null Who blocked the last check of this site's address; null when the platform named no one.
+	 */
+	public function blocked_by(): ?Challenge_Blocker {
+		return $this->blocked_by;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return Redirect_Target|null Where the last check was redirected; null unless it was, to a target the platform named.
+	 */
+	public function redirect_to(): ?Redirect_Target {
+		return $this->redirect_to;
 	}
 
 	/**
@@ -265,9 +346,12 @@ final class Registration_Status {
 	 * Report-safe form for the system status page: no secret is ever part of
 	 * a status.
 	 *
-	 * @return array{state: string, since: int, until: int, at: int, status: int, type: string, description: string, challenge_url: string, reason: string}
+	 * @return array{state: string, since: int, until: int, at: int, status: int, type: string, description: string, challenge_url: string, reason: string, platform_reason: string, holds_dispatch: bool, unproven_since: int, stalled: bool, blocked_by: string, redirect_to: string}
 	 */
 	public function to_array(): array {
-		return array( 'state' => $this->state ) + $this->details;
+		return array( 'state' => $this->state ) + $this->details + array(
+			'blocked_by'  => null !== $this->blocked_by ? $this->blocked_by->code() : '',
+			'redirect_to' => null !== $this->redirect_to ? $this->redirect_to->url() : '',
+		);
 	}
 }

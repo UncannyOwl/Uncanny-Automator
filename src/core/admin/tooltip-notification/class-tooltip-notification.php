@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -82,15 +83,7 @@ class Automator_Tooltip_Notification {
 			);
 		}
 
-		// Get the user's tooltips visibility from user meta
-		$tooltips_visibility = get_user_meta( $user_id, 'automator_tooltips_visibility', true );
-
-		if ( ! is_array( $tooltips_visibility ) ) {
-			$tooltips_visibility = array();
-		}
-
-		$tooltips_visibility[ $tooltip_id ] = time();
-		$update_result                      = update_user_meta( $user_id, 'automator_tooltips_visibility', $tooltips_visibility );
+		$update_result = self::set_visibility( $user_id, (string) $tooltip_id, time() );
 
 		if ( ! $update_result ) {
 			return new WP_REST_Response(
@@ -110,6 +103,58 @@ class Automator_Tooltip_Notification {
 			),
 			200
 		);
+	}
+
+	/**
+	 * Record a time in the user's tooltip visibility map without losing what else it holds.
+	 *
+	 * The map is one user meta row. It is changed from what the database holds now ({@see Locked_Option_Change::change_meta()}): a
+	 * failed read, or a map that is not an array, changes nothing.
+	 *
+	 * @param int    $user_id    The user.
+	 * @param string $key        The tooltip id, or a marker key.
+	 * @param int    $time       Unix time to record.
+	 * @param bool   $only_once  Keep the time already recorded for the key instead of replacing it.
+	 *
+	 * @return bool Whether the map holds a time for the key. False when the map could not be read or kept.
+	 */
+	public static function set_visibility( $user_id, $key, $time, $only_once = false ) {
+
+		$user_id = absint( $user_id );
+
+		if ( 0 === $user_id ) {
+			return false;
+		}
+
+		try {
+			Locked_Option_Change::change_meta(
+				'user',
+				$user_id,
+				'automator_tooltips_visibility',
+				static function ( $map ) use ( $key, $time, $only_once ) {
+
+					if ( null === $map || '' === $map ) {
+						$map = array();
+					}
+
+					if ( ! is_array( $map ) ) {
+						throw new \RuntimeException( 'The tooltip map is not in the expected form, so it was not changed.' );
+					}
+
+					if ( $only_once && isset( $map[ $key ] ) ) {
+						return $map;
+					}
+
+					$map[ $key ] = $time;
+
+					return $map;
+				}
+			);
+		} catch ( \RuntimeException $unchanged ) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

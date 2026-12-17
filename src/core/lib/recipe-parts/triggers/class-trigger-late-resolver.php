@@ -112,7 +112,10 @@ class Trigger_Late_Resolver {
 		$deps        = Integration::load_arguments_for( $integration, $fqcn );
 
 		try {
-			$candidate = $fqcn::late_construct( ...$deps );
+			// A class that stands for many codes is built for this code.
+			$candidate = self::stands_for_many_codes( $fqcn )
+				? $fqcn::late_construct_for_code( $code, ...$deps )
+				: $fqcn::late_construct( ...$deps );
 		} catch ( \Throwable $e ) {
 			automator_log(
 				'Trigger_Late_Resolver failed for ' . $code . ': ' . $e->getMessage(),
@@ -140,6 +143,19 @@ class Trigger_Late_Resolver {
 
 		self::$instances[ $code ] = $candidate;
 		return $candidate;
+	}
+
+	/**
+	 * Whether a trigger class stands for many codes.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $fqcn Trigger class.
+	 *
+	 * @return bool
+	 */
+	private static function stands_for_many_codes( $fqcn ) {
+		return method_exists( $fqcn, 'stands_for_many_codes' ) && true === $fqcn::stands_for_many_codes();
 	}
 
 	/**

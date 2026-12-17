@@ -89,13 +89,33 @@ final class Copy_Quarantine_State {
 
 	/**
 	 * Whether connection resolution must fail closed right now. True for every
-	 * engaged state (`prepared`, `active`, `failed`); false only once the
-	 * lifecycle has completed and the flag is cleared.
+	 * engaged state (`prepared`, `active`, `failed`), and while the flag can't
+	 * be read: an unread flag is no proof the lifecycle completed. False only
+	 * once it is read cleared.
 	 *
 	 * @return bool
 	 */
 	public function is_blocking(): bool {
 
-		return '' !== $this->state();
+		try {
+			return $this->is_blocking_strictly();
+		} catch ( \RuntimeException $error ) {
+			return true;
+		}
+	}
+
+	/**
+	 * {@see is_blocking()}, for a caller that must stop on an unread flag rather than read it as blocking: a
+	 * disconnect, which would otherwise find no connection and clear the site's settings.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 *
+	 * @throws \RuntimeException When the flag can't be read.
+	 */
+	public function is_blocking_strictly(): bool {
+
+		return '' !== (string) automator_options()->get_option_or_fail( self::OPTION, '' );
 	}
 }

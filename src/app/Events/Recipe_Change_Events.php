@@ -5,6 +5,7 @@ namespace Uncanny_Automator\App\Events;
 
 use Uncanny_Automator\App\Events\Dtos\Recipe_Changed;
 use Uncanny_Automator\App\Infrastructure\Cache\Recipe_Cache;
+use Uncanny_Automator\App\Infrastructure\Database\Database;
 
 /**
  * Reports what one recipe operation changed: one `automator_event_recipe_changed`,
@@ -36,7 +37,15 @@ use Uncanny_Automator\App\Infrastructure\Cache\Recipe_Cache;
  * The touched recipes are invalidated before the event, so a listener reads the saved values,
  * and again after the listeners and the fan-out, even when one throws, because the cached tree holds field values.
  *
+ * A recipe's modified time says when the recipe last changed, whatever changed: one of its settings,
+ * one of its items, or an item's configuration. WordPress moves that time only when the recipe post
+ * itself is updated, and an item is a post of its own and a setting is post meta. So every operation
+ * that noted a change ends by moving the modified time of each recipe it touched
+ * (`Recipe_Store::mark_modified()`), before the invalidation and the event. An operation that noted
+ * nothing, such as a refused write, moves none.
+ *
  * @since 8.0.0
+ * @since 8.3.0 An operation that noted a change moves the modified time of each recipe it touched.
  */
 final class Recipe_Change_Events {
 
@@ -170,7 +179,10 @@ final class Recipe_Change_Events {
 	 * @return void
 	 */
 	private static function dispatch( Recipe_Changed $event, array $recipes, array $changes ): void {
+		$recipe_store = Database::get_recipe_store();
+
 		foreach ( $recipes as $recipe_id ) {
+			$recipe_store->mark_modified( (int) $recipe_id );
 			Recipe_Cache::invalidate( (int) $recipe_id );
 		}
 

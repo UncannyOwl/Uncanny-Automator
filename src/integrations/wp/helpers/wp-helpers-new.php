@@ -716,7 +716,8 @@ class Wp_Helpers extends Abstract_Helpers {
 	 */
 	public function should_block_comment_by_akismet( $trigger, $comment_approved, $commentdata ) {
 
-		if ( ! filter_var( $trigger['meta']['AKISMET_CHECK'], FILTER_VALIDATE_BOOLEAN ) ) {
+		// No saved value (the checkbox only shows while Akismet is active) reads as unchecked, the field's default.
+		if ( ! filter_var( $trigger['meta']['AKISMET_CHECK'] ?? false, FILTER_VALIDATE_BOOLEAN ) ) {
 			return false;
 		}
 

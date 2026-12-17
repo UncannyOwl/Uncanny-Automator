@@ -6,6 +6,7 @@ namespace Uncanny_Automator\App\Infrastructure\License;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Request;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Client_Interface;
 use Uncanny_Automator\App\Infrastructure\Exceptions\Api_Exception;
+use Uncanny_Automator\App\Infrastructure\Exceptions\Credits_Exhausted_Exception;
 use Uncanny_Automator\App\Plan\Services\Plan_Service;
 
 /**
@@ -78,7 +79,7 @@ class Credit_Manager {
 		$limit      = isset( $license['usage_limit'] ) ? intval( $license['usage_limit'] ) : 0;
 
 		if ( $paid_usage >= $limit ) {
-			throw new Api_Exception( esc_html__( 'Not enough credits', 'uncanny-automator' ) );
+			throw new Credits_Exhausted_Exception( esc_html__( 'Not enough credits', 'uncanny-automator' ) );
 		}
 
 		return true;
@@ -111,25 +112,39 @@ class Credit_Manager {
 	/**
 	 * Charge one credit for an API usage.
 	 *
-	 * Validates that credits are available, then sends a reduce_credits
-	 * request to the API.
+	 * Unkeyed requests check the cached balance. Keyed requests let the platform
+	 * resolve an already recorded charge before applying its balance gate.
 	 *
 	 * The reduction response is only a command acknowledgement. It is not the
 	 * complete license and allocation document returned by get_credits, so it
 	 * must never replace the shared license transient.
 	 *
-	 * @param array|null $trigger_data Optional trigger data for context.
+	 * @param array|null $trigger_data Optional context, including an ASCII charge_key
+	 *                                 of 1–256 letters, digits, periods, underscores,
+	 *                                 colons or hyphens.
 	 *
 	 * @return array The legacy-formatted API response array.
 	 *
 	 * @throws \Exception If no credits available or API call fails.
 	 */
 	public function charge( ?array $trigger_data = null ): array {
-		$this->has_credits();
+		$body = array( 'action' => 'reduce_credits' );
+
+		if ( null !== $trigger_data && array_key_exists( 'charge_key', $trigger_data ) ) {
+			$key = $trigger_data['charge_key'];
+			if ( ! is_string( $key ) || 1 !== preg_match( '/\A[A-Za-z0-9._:-]{1,256}\z/', $key ) ) {
+				throw new Api_Exception( esc_html__( 'Invalid charge key', 'uncanny-automator' ), 400 );
+			}
+
+			$this->license_manager->validate();
+			$body['charge_key'] = $key;
+		} else {
+			$this->has_credits();
+		}
 
 		$request = new Request(
 			'v2/credits',
-			array( 'action' => 'reduce_credits' )
+			$body
 		);
 
 		$response = $this->api_client->send( $request );

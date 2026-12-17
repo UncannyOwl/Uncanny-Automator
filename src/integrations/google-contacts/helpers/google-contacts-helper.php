@@ -56,17 +56,10 @@ class Google_Contacts_Helpers extends App_Helpers {
 
 		} catch ( Exception $e ) {
 
-			// Clear the connection.
+			// Clear the connection; the shared caller's sentence says why.
 			$this->clear_connection();
 
-			// Customize the error message.
-			$error_message = sprintf(
-				'An error has occured while fetching the resource owner: (%s) %s',
-				absint( $e->getCode() ),
-				esc_html( $e->getMessage() )
-			);
-
-			throw new Exception( esc_html( $error_message ), absint( $e->getCode() ) );
+			throw new Exception( esc_html( $e->getMessage() ), absint( $e->getCode() ) );
 		}
 	}
 

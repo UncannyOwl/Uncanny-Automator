@@ -10,6 +10,7 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\Refused_Bef
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\Platform_Request_Builder;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\Platform_Request_Options;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Error_Exception;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Warning;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Failure_Message;
 use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
@@ -397,14 +398,15 @@ abstract class Caller {
 			$this->dispatch_guard()->hold_while_the_site_address_is_answered();
 		}
 
-		$options = $options->with_background_key( $this->background_key_for_call( $explicit_action_data, $options ) );
+		$options = $options->with_background_key( $this->background_key_for_call( $explicit_action_data, $options ) )
+			->with_write_key( $this->write_key_for_call( $explicit_action_data, $is_modern ) );
 
 		$this->sent_connection_id = '';
 
 		try {
 			$params   = $this->request_params( $body, $action_data, $options, $is_modern );
 			$response = $is_modern && $options->includes_credentials()
-				? $this->send_with_connection( $params )
+				? $this->send_with_connection( $params, $options->pinned_connection_id() )
 				: $this->make_api_call( $params );
 
 			$accepted = $this->accepted_in_background( $response, $options );
@@ -425,7 +427,70 @@ abstract class Caller {
 			$this->check_for_errors( $response, $args );
 		}
 
+		if ( $is_modern ) {
+			$this->note_warnings_on_owner( $response );
+		}
+
+		if ( $explicit_action_data ) {
+			$this->note_write_connection_on_owner();
+		}
+
 		return $response;
+	}
+
+	/**
+	 * The connection the last `/v3` call went with, '' when it went with none (a `/v2` call, or one without
+	 * credentials). What the answer describes belongs to that connection's account, whichever is the default by the
+	 * time it is read.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function last_sent_connection_id(): string {
+
+		return $this->sent_connection_id;
+	}
+
+	/**
+	 * Tell the owner action which connection its own write was sent with, so what the write made is filed under that
+	 * connection's account ({@see \Uncanny_Automator\Recipe\App_Action::executing_connection_id()}). A call with no
+	 * owner, or an owner that cannot take it, changes nothing.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	private function note_write_connection_on_owner(): void {
+
+		if ( ! is_object( $this->owner_action ) || ! method_exists( $this->owner_action, 'note_write_connection' ) ) {
+			return;
+		}
+
+		$this->owner_action->note_write_connection( $this->sent_connection_id );
+	}
+
+	/**
+	 * Hand the owner action the steps the platform did not do although it did
+	 * the call ({@see Platform_Warning}), so the run completes with a notice
+	 * instead of a plain success. A call with no owner, or an owner that cannot
+	 * take them, changes nothing.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $response The platform's answer, with `warnings` when there are any.
+	 *
+	 * @return void
+	 */
+	private function note_warnings_on_owner( array $response ): void {
+
+		$warnings = Platform_Warning::list_from( $response['warnings'] ?? null );
+
+		if ( array() === $warnings || ! is_object( $this->owner_action ) || ! method_exists( $this->owner_action, 'note_platform_warnings' ) ) {
+			return;
+		}
+
+		$this->owner_action->note_platform_warnings( $warnings );
 	}
 
 	/**
@@ -451,6 +516,36 @@ abstract class Caller {
 		}
 
 		return $this->owner_action->background_dispatch_key();
+	}
+
+	/**
+	 * The `Idempotency-Key` the owner action names for this call, or null.
+	 *
+	 * Asked only for the action's own `/v3` call (a lookup passes no action
+	 * data, and a dropdown read has no owner), and asked for every such call,
+	 * background or not, so the owner counts its writes the same way each
+	 * time it runs. The options attach it only to a plain write; the caller's
+	 * own key still wins. The key is worked out once per call, so a resend
+	 * of the same call after a connection repair carries it again.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param bool $explicit_action_data Whether the caller passed action data itself.
+	 * @param bool $is_modern            Whether the endpoint is /v3 or later.
+	 *
+	 * @return string|null
+	 */
+	private function write_key_for_call( bool $explicit_action_data, bool $is_modern ): ?string {
+
+		if ( ! $explicit_action_data || ! $is_modern ) {
+			return null;
+		}
+
+		if ( ! is_object( $this->owner_action ) || ! method_exists( $this->owner_action, 'next_write_key' ) ) {
+			return null;
+		}
+
+		return $this->owner_action->next_write_key();
 	}
 
 	/**
@@ -550,7 +645,7 @@ abstract class Caller {
 	private function with_credentials( array $body, bool $is_modern, array $args ): array {
 
 		if ( $is_modern ) {
-			return array_merge( $body, $this->dispatch_envelope() );
+			return array_merge( $body, $this->dispatch_envelope( is_string( $args['connection_id'] ?? null ) ? $args['connection_id'] : '' ) );
 		}
 
 		$body[ $this->get_credential_request_key() ] = $this->get_api_request_credentials( $args );
@@ -619,17 +714,18 @@ abstract class Caller {
 	 * Read fresh on every call: the stored row can change under a request
 	 * (connection sync repairs it from the platform's list).
 	 *
+	 * A call pinned to a connection ({@see Platform_Request_Options::pinned_connection_id()}) carries that
+	 * connection's envelope, read fresh, and never another.
+	 *
+	 * @param string $pinned The connection the call must go with, '' for the app's default.
+	 *
 	 * @return array{connection_id: string, connection_signature: string}
 	 * @throws Exception When the helpers cannot give an envelope.
 	 * @throws \Uncanny_Automator\App\Infrastructure\Connections\Connection_Not_Found_Exception When there is no connection to send with.
 	 */
-	private function dispatch_envelope(): array {
+	private function dispatch_envelope( string $pinned = '' ): array {
 
-		if ( ! method_exists( $this->helpers, 'get_credentials' ) ) {
-			throw new Exception( 'Helpers class does not have a get_credentials method' );
-		}
-
-		$envelope = $this->helpers->get_credentials();
+		$envelope = '' === $pinned ? $this->v3_dispatch_credentials() : $this->pinned_dispatch_credentials( $pinned );
 		if ( ! is_array( $envelope ) ) {
 			throw new Exception( 'V3 envelope must be an array (per Contract H)' );
 		}
@@ -638,17 +734,70 @@ abstract class Caller {
 	}
 
 	/**
+	 * The credentials a `/v3` request is sent with: the helpers' standard
+	 * envelope. An app whose helpers keep a `/v2` token under
+	 * get_credentials() while its calls move to `/v3` answers its platform
+	 * connection's envelope here instead ({@see \Uncanny_Automator\App_Integrations\App_Platform_Route}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return mixed The envelope, with `connection_id` and `connection_signature`.
+	 * @throws Exception When the helpers cannot give an envelope.
+	 * @throws \Uncanny_Automator\App\Infrastructure\Connections\Connection_Not_Found_Exception When there is no connection to send with.
+	 */
+	protected function v3_dispatch_credentials() {
+
+		if ( ! method_exists( $this->helpers, 'get_credentials' ) ) {
+			throw new Exception( 'Helpers class does not have a get_credentials method' );
+		}
+
+		return $this->helpers->get_credentials();
+	}
+
+	/**
+	 * The envelope of the connection `$connection_id`, read fresh: a row of this app that is active, `/v3` and
+	 * signed. Never the default in its place: a call pinned to a connection the site no longer holds is refused.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $connection_id The connection the call must go with.
+	 *
+	 * @return array{connection_id: string, connection_signature: string}
+	 * @throws \Uncanny_Automator\App\Infrastructure\Connections\Connection_Not_Found_Exception When the site no longer holds that connection, or it can't be used.
+	 */
+	private function pinned_dispatch_credentials( string $connection_id ): array {
+
+		$registry = \Uncanny_Automator\App\Infrastructure\automator_connection_registry();
+		$row      = null === $registry ? null : $registry->get_by_connection_id( $connection_id );
+		$slug     = method_exists( $this->helpers, 'get_platform_slug' ) ? strtolower( (string) $this->helpers->get_platform_slug() ) : '';
+
+		if ( null === $row || $slug !== $row->integration() || ! $row->is_active()
+			|| \Uncanny_Automator\App\Infrastructure\Connections\Connection::PLATFORM_VERSION_V3 !== $row->platform_version()
+			|| '' === (string) $row->connection_signature() ) {
+			$gone = new \Uncanny_Automator\App\Infrastructure\Connections\Connection_Not_Found_Exception( esc_html_x( 'The account this started with is no longer connected here. Please try again.', 'Automator App Platform', 'uncanny-automator' ), \Uncanny_Automator\App\Recipe_Runner\Services\Error_Code::APP_NOT_CONNECTED );
+			throw $gone;
+		}
+
+		return array(
+			'connection_id'        => $row->connection_id(),
+			'connection_signature' => (string) $row->connection_signature(),
+		);
+	}
+
+	/**
 	 * Send a request made with the site's connection — once more when
 	 * connection sync repaired the row in the meantime
 	 * ({@see Connection_Repair_Retry}, which holds the rule: exactly one more
 	 * send, with the envelope the site holds now).
 	 *
-	 * @param array $params The request parameters; the body carries the envelope that was sent.
+	 * @param array  $params The request parameters; the body carries the envelope that was sent.
+	 * @param string $pinned The connection the call must go with, '' for the app's default: a repair sends again
+	 *                       with that connection's envelope only.
 	 *
 	 * @return array The response array.
 	 * @throws Exception The platform's answer, or a transport failure.
 	 */
-	private function send_with_connection( array $params ): array {
+	private function send_with_connection( array $params, string $pinned = '' ): array {
 
 		return ( new Connection_Repair_Retry() )->send(
 			$params,
@@ -656,8 +805,8 @@ abstract class Caller {
 				$this->sent_connection_id = (string) ( $request['body']['connection_id'] ?? '' );
 				return $this->make_api_call( $request );
 			},
-			function (): array {
-				return $this->dispatch_envelope();
+			function () use ( $pinned ): array {
+				return $this->dispatch_envelope( $pinned );
 			}
 		);
 	}
@@ -732,17 +881,17 @@ abstract class Caller {
 	 *  - `v2/slack`               → legacy (Slim)
 	 *  - `slack` (no prefix)      → legacy
 	 *
+	 * The rule is the platform's, kept in one place
+	 * ({@see Platform_Request_Builder::is_modern_endpoint()}), so a resend
+	 * from the logs reads a call's generation the same way.
+	 *
 	 * @param string $endpoint The integration's `api_endpoint` config value.
 	 *
 	 * @return bool
 	 */
 	private function is_modern_endpoint_version( string $endpoint ): bool {
 
-		if ( ! preg_match( '#^v(\d+)/#', $endpoint, $matches ) ) {
-			return false;
-		}
-
-		return (int) $matches[1] >= 3;
+		return Platform_Request_Builder::is_modern_endpoint( $endpoint );
 	}
 
 	/**
@@ -757,6 +906,10 @@ abstract class Caller {
 	 * other call in the action to it (a lookup before the write, say) puts
 	 * several uap_api_log rows on one action, and a resend replays the first.
 	 *
+	 * Null too while the owner runs outside a recipe (the Agent's run-action
+	 * tool): there is no action log row to log a lookup against. Its writes
+	 * pass their action data themselves, as in a recipe.
+	 *
 	 * @return array|null
 	 */
 	private function owner_action_data(): ?array {
@@ -766,6 +919,10 @@ abstract class Caller {
 		}
 
 		if ( ! $this->is_modern_endpoint_version( (string) $this->api_endpoint ) ) {
+			return null;
+		}
+
+		if ( method_exists( $this->owner_action, 'runs_outside_recipe' ) && $this->owner_action->runs_outside_recipe() ) {
 			return null;
 		}
 
@@ -822,6 +979,8 @@ abstract class Caller {
 			throw $failure;
 		}
 
+		$this->refuse_with_platform_sentence( $e );
+
 		$this->check_for_errors(
 			array(
 				'error'      => $e->getMessage(),
@@ -829,6 +988,73 @@ abstract class Caller {
 			),
 			$args
 		);
+	}
+
+	/**
+	 * A `/v2` 401 says the platform's sentence (seen live, 2026-11-21: a revoked Google grant showed
+	 * the customer Google's raw token-refresh detail). A 401 whose detail matches a registered
+	 * pattern, in any case ({@see self::registered_error_for()}), keeps that pattern's sentence and
+	 * link, and every other failure its detail.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Exception $e The failure.
+	 *
+	 * @return void
+	 * @throws Action_Error_Exception With the platform's sentence.
+	 */
+	private function refuse_with_platform_sentence( Exception $e ) {
+
+		// The answer's detail and sentence: from the legacy sender, or from the platform client, which also sends `/v2` calls.
+		if ( $e instanceof \Uncanny_Automator\Api_Server_Error_Exception ) {
+			$status   = (int) $e->getCode();
+			$detail   = $e->getMessage();
+			$sentence = $e->platform_message();
+		} elseif ( $e instanceof Platform_Error_Exception ) {
+			// Only a `/v2` answer reaches here (check_for_failure() tells a `/v3` one first). `/v2` is frozen as it
+			// shipped: its sentence is the message, else the description.
+			$status   = $e->failure()->status();
+			$detail   = $e->failure()->description();
+			$sentence = trim( $e->failure()->message() );
+			$sentence = '' !== $sentence ? $sentence : trim( $detail );
+		} else {
+			return;
+		}
+
+		if ( 401 !== $status || '' === $sentence || null !== $this->registered_error_for( $detail ) ) {
+			return;
+		}
+
+		throw Action_Error_Exception::from_http_status( esc_html( $sentence ), 401 );
+	}
+
+	/**
+	 * The registered error an answer's text names: the first pattern
+	 * ({@see self::register_error_messages()}) the text contains, matched
+	 * without case, so a pattern an integration registers as its vendor
+	 * writes it (ClickUp's `OAUTH_025`) is found in any answer. The one match
+	 * for the 4xx check and for the `/v2` 401's sentence.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $text The answer's error text.
+	 *
+	 * @return array|string|null The pattern's error as registered (`message` and `help_link`, or the message
+	 *                           itself), or null when no pattern is in the text.
+	 */
+	private function registered_error_for( string $text ) {
+
+		if ( '' === $text ) {
+			return null;
+		}
+
+		foreach ( $this->error_messages as $pattern => $error ) {
+			if ( '' !== (string) $pattern && false !== stripos( $text, (string) $pattern ) ) {
+				return $error;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -880,18 +1106,16 @@ abstract class Caller {
 
 		$error_text = $this->get_error_text( $response );
 
-		// Match against registered patterns first (e.g. credential errors).
-		if ( $error_text ) {
-			foreach ( $this->error_messages as $pattern => $error ) {
-				if ( false !== strpos( $error_text, $pattern ) ) {
-					// The pattern's own message replaces the vendor's, so the code
-					// comes from the vendor's text.
-					throw new Action_Error_Exception(
-						esc_html( $this->format_error_message( $error ) ),
-						Error_Code::from_http_status( absint( $response['statusCode'] ?? 0 ), $error_text ) // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- An Error_Code slug, never output.
-					);
-				}
-			}
+		// Match against registered patterns first (e.g. credential errors), without case.
+		$error = false !== $error_text ? $this->registered_error_for( $error_text ) : null;
+
+		if ( null !== $error ) {
+			// The pattern's own message replaces the vendor's, so the code
+			// comes from the vendor's text.
+			throw new Action_Error_Exception(
+				esc_html( $this->format_error_message( $error ) ),
+				Error_Code::from_http_status( absint( $response['statusCode'] ?? 0 ), $error_text ) // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- An Error_Code slug, never output.
+			);
 		}
 
 		// Surface the real platform/vendor message. When nothing usable is
@@ -998,11 +1222,18 @@ abstract class Caller {
 	/**
 	 * Format error message with help link
 	 *
-	 * @param array $error The error.
+	 * @since 8.3.0 A registered error may be its message alone, a string.
+	 *
+	 * @param array|string $error The error: `message` and an optional `help_link`, or the message itself.
 	 *
 	 * @return string
 	 */
 	protected function format_error_message( $error ) {
+		// A pattern registered with its message alone.
+		if ( is_string( $error ) ) {
+			return esc_html( $error );
+		}
+
 		// If the message is not set, return an empty string.
 		if ( ! isset( $error['message'] ) ) {
 			return '';
@@ -1025,12 +1256,15 @@ abstract class Caller {
 	/**
 	 * Register additional error messages
 	 *
+	 * A pattern matches an answer's text in any case ({@see self::registered_error_for()}).
+	 *
 	 * @param array $messages Additional error messages to register
 	 * Format: [
 	 *     'pattern' => [
 	 *         'message'   => 'User-friendly message with [optional help link](%s)',
 	 *         'help_link' => 'settings|https://help.example.com',
-	 *     ]
+	 *     ],
+	 *     'other pattern' => 'User-friendly message, without a link',
 	 * ]
 	 *
 	 * @return void

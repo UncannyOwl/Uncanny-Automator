@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Facebook;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Uncanny_Automator\Traits\Singleton;
 use Exception;
 
@@ -124,6 +125,41 @@ class Facebook_Bridge {
 	}
 
 	/**
+	 * Change the Facebook credentials from what the database holds now.
+	 *
+	 * A read the database did not answer, or a lock that stays held, throws and writes nothing.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param callable $change Takes the stored credentials (an empty array when none) and returns the new ones.
+	 *
+	 * @return array The credentials now stored.
+	 *
+	 * @throws \RuntimeException When the option could not be read or the change was not kept.
+	 */
+	public function change_facebook_credentials( $change ) {
+		return ( new Locked_Option_Change() )->change( self::CREDENTIALS_OPTION_KEY, $change, array(), true, false );
+	}
+
+	/**
+	 * Change the Facebook pages settings from what the database holds now.
+	 *
+	 * A read the database did not answer, or a lock that stays held, throws and writes nothing: the page list is
+	 * never rebuilt from "no pages".
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param callable $change Takes the stored pages (an empty array when none) and returns the new ones.
+	 *
+	 * @return array The pages now stored.
+	 *
+	 * @throws \RuntimeException When the option could not be read or the change was not kept.
+	 */
+	public function change_facebook_pages_settings( $change ) {
+		return ( new Locked_Option_Change() )->change( self::PAGES_OPTION_KEY, $change, array(), true, false );
+	}
+
+	/**
 	 * Get Facebook pages settings.
 	 *
 	 * @return array
@@ -240,7 +276,13 @@ class Facebook_Bridge {
 		$pages = $this->fetch_linked_pages( $api );
 
 		if ( ! empty( $pages ) ) {
-			$this->update_facebook_pages_settings( $pages );
+			// Replaced under the pages lock, so it is ordered with a refresh of one page's Instagram account.
+			// An account the Instagram step stored for a page is not carried over: a reconnect asks for it again.
+			$this->change_facebook_pages_settings(
+				static function () use ( $pages ) {
+					return $pages;
+				}
+			);
 		}
 
 		return $pages;
@@ -379,13 +421,29 @@ class Facebook_Bridge {
 		$user_info = $this->fetch_user_info( $api, $credentials['fb_user_id'] );
 
 		if ( ! empty( $user_info ) ) {
-			$credentials['user-info'] = $user_info;
-			$this->update_facebook_credentials( $credentials );
+			// The user info answers for the account read above: set on what is stored now, and only while it is that account.
+			try {
+				$this->change_facebook_credentials(
+					function ( $stored ) use ( $user_info, $credentials ) {
+						$stored = is_array( $stored ) ? $stored : array();
+						if ( (string) ( $stored['fb_user_id'] ?? '' ) !== (string) $credentials['fb_user_id'] ) {
+							return $stored;
+						}
+						$stored['user-info'] = $user_info;
+						return $stored;
+					}
+				);
+			} catch ( \RuntimeException $unchanged ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+				// The account stays connected without its name and picture; nothing was written.
+			}
 		}
 
 		// Fetch and store linked pages.
 		try {
 			$this->fetch_and_store_linked_pages( $api );
+		} catch ( \RuntimeException $unsaved ) {
+			// The new account's pages could not be saved, so the old account's list would stay: the connect reports it.
+			throw $unsaved;
 		} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
 			// Catch and continue.
 		}

@@ -329,12 +329,19 @@ final class Register_Dispatch {
 		$body['attempt_id']     = $attempt['attempt_id'];
 		$body['attempt_secret'] = $attempt['attempt_secret'];
 		$body['challenge_url']  = $this->wire->challenge_url();
+		if ( ! $this->challenge->record_challenge_url( $attempt['attempt_id'], $body['challenge_url'] ) ) {
+			// The attempt was replaced or could not be written: nothing would name the address the platform calls.
+			return false;
+		}
 
 		// The attempt is on file from here, so a concurrent request's tick sees
 		// it pending. Until the platform answers this register it cannot redeem
 		// the attempt, and a poll now would read the 404 as "unknown attempt"
 		// and abandon it. Hold polls for the round trip; the 202 releases them.
-		$this->challenge->hold_polls_until( $this->challenge->now() + Platform_Http::TIMEOUT_SECONDS );
+		if ( ! $this->challenge->hold_polls_until( $attempt['attempt_id'], $this->challenge->now() + Platform_Http::TIMEOUT_SECONDS ) ) {
+			// Without the hold a concurrent poll could abandon the attempt before the platform has it: nothing is sent.
+			return false;
+		}
 
 		$response = (array) $this->http->post( $this->wire->register_url(), $body, $headers );
 
@@ -359,7 +366,7 @@ final class Register_Dispatch {
 		// before its first try can only read a 425.
 		if ( 202 === $status ) {
 			$retry_after = $answer->retry_after();
-			$this->challenge->hold_polls_until( 0 < $retry_after ? $this->challenge->now() + $retry_after : 0 );
+			$this->challenge->hold_polls_until( $attempt['attempt_id'], 0 < $retry_after ? $this->challenge->now() + $retry_after : 0 );
 			// The wait ends, the refusal ladder does not: the attempt can still
 			// end unconfirmed, and a site the platform never reaches must climb.
 			$this->backoff->clear_window();
@@ -368,7 +375,7 @@ final class Register_Dispatch {
 		}
 
 		if ( 200 !== $status || array() === $payload ) {
-			$this->handle_refused_register( $answer, $is_drift, $is_move );
+			$this->handle_refused_register( $answer, $is_drift, $is_move, $attempt['attempt_id'] );
 			return false;
 		}
 
@@ -377,7 +384,7 @@ final class Register_Dispatch {
 		// valid M4 proof, or the gate-off platform) completes the registration
 		// here, so the attempt this request carried is now stale.
 		$this->backoff->clear_backoff();
-		$this->challenge->clear_attempt();
+		$this->challenge->end_attempt( $attempt['attempt_id'] );
 		$this->schedule->sync();
 		$this->recorder->persist_registration( $payload, $callback_url );
 
@@ -398,10 +405,11 @@ final class Register_Dispatch {
 	 *        register — classifies the backoff.
 	 * @param bool            $is_move  Whether the register asked for a
 	 *        move.
+	 * @param string          $attempt_id The attempt the register carried.
 	 *
 	 * @return void
 	 */
-	private function handle_refused_register( Register_Answer $answer, bool $is_drift, bool $is_move = false ): void {
+	private function handle_refused_register( Register_Answer $answer, bool $is_drift, bool $is_move = false, string $attempt_id = '' ): void {
 
 		$status = $answer->status();
 
@@ -446,8 +454,9 @@ final class Register_Dispatch {
 		// A non-2xx register did NOT start a challenge handshake, so any C1
 		// attempt begun for this request is stale — drop it so the next tick
 		// respects the backoff window instead of polling completion for an
-		// attempt the platform never accepted. (Only a 202 keeps the attempt.)
-		$this->challenge->clear_attempt();
+		// attempt the platform never accepted. (Only a 202 keeps the attempt.) Only the attempt this register
+		// carried: one that replaced it meanwhile is another request's.
+		$this->challenge->end_attempt( $attempt_id );
 		$this->schedule->sync();
 
 		// A register the platform answered without the challenge looked the

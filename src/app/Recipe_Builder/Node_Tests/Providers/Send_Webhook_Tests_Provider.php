@@ -13,12 +13,12 @@ use Uncanny_Automator\App\Recipe_Builder\Node_Tests\Value_Objects\Run_Result;
 
 /**
  * Send-webhook launch tests: optional payload preview plus the required
- * live send. Serves the whole send-webhook family — the bootstrap
- * registers this class once per family identity
- * ({@see Node_Tests_Bootstrap::SEND_WEBHOOK_FAMILY}); every member
- * renders the same shared field group, so execution is identity-agnostic.
- * The identity methods below return the canonical WEBHOOKS/WPSENDWEBHOOK
- * pair, used only by instance-based registration. Tokens ship raw
+ * live send. Serves the whole send-webhook family: `Recipe\Webhook_Action`
+ * names this class for every action on it, and the registry keeps it under
+ * each action's own identity. Every member renders the same shared field
+ * group, so execution is identity-agnostic. The identity methods below
+ * return the canonical WEBHOOKS/WPSENDWEBHOOK pair, used only by
+ * instance-based registration. Tokens ship raw
  * ({{...}} strings are sent as-is — tests run with no trigger context).
  */
 final class Send_Webhook_Tests_Provider implements Node_Test_Provider {
@@ -152,7 +152,16 @@ final class Send_Webhook_Tests_Provider implements Node_Test_Provider {
 	private function validate_format( array $data ): Run_Result {
 		$data_type = $this->bridge->get_data_type( $data );
 		$preview   = $this->bridge->get_fields( $data, $data_type, true );
-		$preview   = is_string( $preview ) ? stripcslashes( $preview ) : (string) wp_json_encode( $preview, JSON_PRETTY_PRINT );
+
+		// A raw JSON body is shown exactly as it is sent: stripping backslashes would undo its own escapes.
+		if ( Send_Webhook_Bridge::RAW_JSON === $data_type ) {
+			return Run_Result::passed(
+				esc_html_x( 'Payload preview generated.', 'Node tests', 'uncanny-automator' ),
+				"```json\n{$preview}\n```"
+			);
+		}
+
+		$preview = is_string( $preview ) ? stripcslashes( $preview ) : (string) wp_json_encode( $preview, JSON_PRETTY_PRINT );
 
 		return Run_Result::passed(
 			esc_html_x( 'Payload preview generated.', 'Node tests', 'uncanny-automator' ),
@@ -176,21 +185,23 @@ final class Send_Webhook_Tests_Provider implements Node_Test_Provider {
 			);
 		}
 
-		$data_type    = $this->bridge->get_data_type( $data );
+		// The method is asked for once, and the format follows it, as a run does.
 		$request_type = $this->bridge->request_type( $data );
+		$data_type    = $this->bridge->get_data_type( $data, $request_type );
 
 		// Headers before the body: a form-data body is delimited by the boundary its Content-Type header names.
 		$headers = $this->bridge->get_headers( $data, $data_type, $context->get_node_id() );
 
-		$args = array(
-			'method'  => $request_type,
-			'body'    => $this->bridge->get_fields( $data, $data_type ),
-			'timeout' => 30,
+		$args = $this->bridge->filter_request(
+			array(
+				'method'  => $request_type,
+				'body'    => $this->bridge->get_fields( $data, $data_type ),
+				'timeout' => 30,
+			),
+			$headers,
+			$data,
+			(string) ( $context->get_node()['code'] ?? '' )
 		);
-
-		if ( ! empty( $headers ) ) {
-			$args['headers'] = $headers;
-		}
 
 		$response = $this->bridge->call_webhook( $url, $args, $request_type );
 
@@ -214,9 +225,10 @@ final class Send_Webhook_Tests_Provider implements Node_Test_Provider {
 		}
 
 		// Keep the legacy side effect, from a successful answer only, as a run saves them: captured response
-		// leafs feed the action tokens.
+		// leafs feed the action tokens. Slashed, because the store unslashes: a key with an accent or a quote
+		// keeps its JSON escapes.
 		$tokens = $this->bridge->collect_response_tokens( $response );
-		Database::get_action_store()->update_meta( $context->get_node_id(), 'webhook_response_tokens', wp_json_encode( $tokens ) );
+		Database::get_action_store()->update_meta( $context->get_node_id(), 'webhook_response_tokens', wp_slash( wp_json_encode( $tokens ) ) );
 
 		return Run_Result::passed(
 			esc_html_x( 'Data was sent to the webhook successfully.', 'Node tests', 'uncanny-automator' ),

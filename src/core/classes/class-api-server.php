@@ -6,6 +6,7 @@ use Exception;
 use Uncanny_Automator\App\Infrastructure\Api_Log\Api_Log_Compressor;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Dispatch\License_Key_Requirement;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Request;
+use Uncanny_Automator\App\Infrastructure\Exceptions\Credits_Exhausted_Exception;
 use Uncanny_Automator\App\Infrastructure\License\Payment_Required_Message;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -57,11 +58,23 @@ class Api_Server {
 	private function __construct() {
 
 		self::$url = apply_filters( 'automator_api_url', AUTOMATOR_API_URL );
+	}
 
-		// The license headers of a platform request are Platform_Headers_Injector's
-		// and its default timeout Platform_Default_Timeout's, both registered by
-		// Application_Bootstrap. Only the trigger charge is still registered here.
-		add_filter( 'automator_trigger_should_complete', array( $this, 'maybe_log_trigger' ), 10, 3 );
+	/**
+	 * Charge a completing trigger's run: the `automator_trigger_should_complete`
+	 * listener Application_Bootstrap adds on every request, by class name, so
+	 * the class loads only once a trigger completes.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $process_further Whether the trigger completes.
+	 * @param mixed $args            The trigger's run arguments.
+	 * @param mixed $trigger         The completing trigger.
+	 *
+	 * @return mixed
+	 */
+	public static function charge_trigger_run( $process_further, $args, $trigger ) {
+		return self::get_instance()->maybe_log_trigger( $process_further, $args, $trigger );
 	}
 
 	/**
@@ -296,7 +309,7 @@ class Api_Server {
 		if ( isset( $response_body['error'] ) && isset( $response_body['error']['description'] ) ) {
 			$error = $response_body['error']['description'];
 			automator_log( $error, 'api_call returned an error: ' );
-			throw new Exception( esc_html( $error ), absint( $response_body['statusCode'] ) );
+			throw new Api_Server_Error_Exception( esc_html( $error ), absint( $response_body['statusCode'] ), esc_html( is_string( $response_body['error']['message'] ?? null ) ? $response_body['error']['message'] : '' ) );
 		}
 
 		// Handle response body that has [data][error][message] (e.g. Instagram user media publish limit exceeded).
@@ -335,6 +348,12 @@ class Api_Server {
 		$request = array();
 
 		$request = $api->maybe_add_optional_params( $request, $params );
+
+		// A call that first went out as JSON is resent as JSON (Request::with_json_body()).
+		if ( ! empty( $params['json_body'] ) && isset( $request['body'] ) && is_array( $request['body'] ) ) {
+			$request['body']    = (string) wp_json_encode( $request['body'] );
+			$request['headers'] = array_merge( isset( $request['headers'] ) && is_array( $request['headers'] ) ? $request['headers'] : array(), array( 'Content-Type' => 'application/json' ) );
+		}
 
 		$request = apply_filters( 'automator_call', $request, $params );
 
@@ -470,7 +489,11 @@ class Api_Server {
 	 */
 	public function charge_usage( $trigger_data = null ) {
 
-		self::has_credits();
+		if ( is_array( $trigger_data ) && array_key_exists( 'charge_key', $trigger_data ) ) {
+			self::has_valid_license();
+		} else {
+			self::has_credits();
+		}
 
 		try {
 			return self::get_credit_manager()->charge( is_array( $trigger_data ) ? $trigger_data : null );
@@ -547,6 +570,11 @@ class Api_Server {
 			'body'     => isset( $params['body'] ) && is_array( $params['body'] ) ? $params['body'] : array(),
 			'action'   => isset( $params['action'] ) ? $params['action'] : null,
 		);
+
+		// A JSON call stays one when this row is resent in turn.
+		if ( ! empty( $params['json_body'] ) ) {
+			$compact_params['json_body'] = true;
+		}
 
 		$log = array(
 			'type'          => 'action',
@@ -652,18 +680,63 @@ class Api_Server {
 		);
 
 		try {
-			$api_response   = $this->charge_usage();
+			$api_response   = $this->charge_usage( $args['entry_args'] ?? null );
 			$credits        = $api_response['credits'];
 			$log['balance'] = isset( $credits['balance'] ) ? $credits['balance'] : null;
 			$log['price']   = isset( $credits['price'] ) ? $credits['price'] : null;
 		} catch ( Exception $e ) {
-			$log['response'] = $e->getMessage();
+			$refusal         = self::exhausted_credits_as_upgrade_message( $e );
+			$log['response'] = $refusal->getMessage();
 			$process_further = false;
 		}
 
 		$this->add_log( $log );
 
+		if ( isset( $refusal ) ) {
+			$this->close_refused_run( $args['entry_args'] ?? null, $refusal );
+		}
+
 		return $process_further;
+	}
+
+	/**
+	 * A trigger run the site refuses because a free account has no credits left reads as the run the platform refuses
+	 * for the same reason does: the upgrade message, with its link. Any other refusal is untouched.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Exception $e Why the charge was refused.
+	 *
+	 * @return Exception
+	 */
+	private static function exhausted_credits_as_upgrade_message( Exception $e ): Exception {
+
+		if ( $e instanceof Credits_Exhausted_Exception ) {
+			return new Exception( esc_html( Payment_Required_Message::CREDIT_LIMIT ), 402 );
+		}
+
+		return $e;
+	}
+
+	/**
+	 * Close the run of a trigger whose charge was refused, with the refusal as the run's error, as a refused app
+	 * action's run closes. Left open it would read In progress, with no reason, for good. Recipe_Runner::fail_trigger()
+	 * decides which runs stay open.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed     $entry   The trigger run's records.
+	 * @param Exception $refusal Why the charge was refused.
+	 *
+	 * @return void
+	 */
+	private function close_refused_run( $entry, Exception $refusal ) {
+
+		if ( ! isset( $entry['recipe_id'], $entry['user_id'], $entry['recipe_log_id'], $entry['trigger_id'] ) ) {
+			return;
+		}
+
+		Automator()->recipe_runner->fail_trigger( absint( $entry['recipe_id'] ), absint( $entry['user_id'] ), absint( $entry['recipe_log_id'] ), absint( $entry['trigger_id'] ), $refusal );
 	}
 
 	/**

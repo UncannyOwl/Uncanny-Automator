@@ -2,6 +2,9 @@
 
 namespace Uncanny_Automator\Integrations\Slack;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+use Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
+
 /**
  * Class SLACK_SENDDIRECTMESSAGE
  *
@@ -11,6 +14,11 @@ namespace Uncanny_Automator\Integrations\Slack;
  * @property Slack_Api_Caller $api
  */
 class SLACK_SENDDIRECTMESSAGE extends \Uncanny_Automator\Recipe\App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup Action
@@ -49,10 +57,8 @@ class SLACK_SENDDIRECTMESSAGE extends \Uncanny_Automator\Recipe\App_Action {
 				'required'               => true,
 				'supports_custom_value'  => true,
 				'show_label_in_sentence' => true,
-				'ajax'                   => array(
-					'endpoint' => 'automator_slack_get_users',
-					'event'    => 'on_load',
-				),
+				'options'                => array(),
+				'remote_data'            => $this->helpers->remote_data_load_config( 'users_strict' ),
 			),
 			$this->helpers->get_bot_name_config(),
 			$this->helpers->get_bot_icon_config(),
@@ -81,6 +87,11 @@ class SLACK_SENDDIRECTMESSAGE extends \Uncanny_Automator\Recipe\App_Action {
 		);
 
 		$response = $this->api->chat_post_message( $message, $action_data );
+
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		if ( $this->deferred( $response ) ) {
+			return true;
+		}
 
 		if ( isset( $response['data']['error'] ) ) {
 			throw new \Exception( esc_html( $response['data']['error'] ), 400 );

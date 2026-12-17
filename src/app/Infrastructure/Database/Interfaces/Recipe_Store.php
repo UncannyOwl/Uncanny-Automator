@@ -39,6 +39,22 @@ interface Recipe_Store {
 	public function update_setting( int $recipe_id, string $setting_id, array $fields ): void;
 
 	/**
+	 * Targeted writer: set a recipe's modified time to the current time.
+	 *
+	 * For a write that changes the recipe and may leave the recipe post itself
+	 * untouched: one to an item, an item's configuration or a setting. The
+	 * time never moves back, and two writes in the same second share a value,
+	 * as two saves of any post do.
+	 * Fires no post hook. Does nothing for an id that is not a recipe.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param int $recipe_id The recipe post id.
+	 * @return void
+	 */
+	public function mark_modified( int $recipe_id ): void;
+
+	/**
 	 * Targeted writer — set the recipe's post status.
 	 *
 	 * Wraps `wp_update_post` and flushes the schema cache + Recipe_Cache.

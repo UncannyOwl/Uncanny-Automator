@@ -63,6 +63,12 @@ class Mailchimp_Tokens {
 	 * @return array
 	 */
 	public function register_tokens( $tokens = array(), $args = array() ) {
+		// The filter runs for every Mailchimp trigger; the triggers the platform alone delivers define their own.
+		$code = is_array( $args ) && is_array( $args['triggers_meta'] ?? null ) ? (string) ( $args['triggers_meta']['code'] ?? '' ) : '';
+		if ( '' !== $code && ! in_array( $code, $this->trigger_codes, true ) ) {
+			return $tokens;
+		}
+
 		return array(
 			array(
 				'tokenId'         => 'email',
@@ -209,11 +215,10 @@ class Mailchimp_Tokens {
 	 * @return bool
 	 */
 	private function is_recipe_or_rest() {
-		if ( isset( $_REQUEST['action'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$action = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( in_array( $action, array( 'heartbeat', 'wp-remove-post-lock' ), true ) ) {
-				return false;
-			}
+		$action = (string) automator_filter_input( 'action', INPUT_POST );
+		$action = '' !== $action ? $action : (string) automator_filter_input( 'action' );
+		if ( in_array( sanitize_text_field( $action ), array( 'heartbeat', 'wp-remove-post-lock' ), true ) ) {
+			return false;
 		}
 
 		return Automator()->helpers->recipe->is_edit_page() || Automator()->helpers->recipe->is_rest();

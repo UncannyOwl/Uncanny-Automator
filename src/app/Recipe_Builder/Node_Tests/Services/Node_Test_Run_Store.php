@@ -180,7 +180,8 @@ final class Node_Test_Run_Store {
 	}
 
 	/**
-	 * Write one of the node's postmeta maps.
+	 * Write one of the node's postmeta maps. Slashed, because update_post_meta() unslashes: a payload preview keeps
+	 * its JSON escapes and paths.
 	 *
 	 * @param string $kind     Node kind.
 	 * @param array  $node     Serialized wire node.
@@ -191,7 +192,7 @@ final class Node_Test_Run_Store {
 	private function write( string $kind, array $node, string $meta_key, array $map ): void {
 		$store = $this->store_for( $kind, $node );
 		if ( null !== $store ) {
-			$store->update_meta( (int) ( $node['id'] ?? 0 ), $meta_key, $map );
+			$store->update_meta( (int) ( $node['id'] ?? 0 ), $meta_key, wp_slash( $map ) );
 		}
 	}
 

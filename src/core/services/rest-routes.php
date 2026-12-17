@@ -280,7 +280,8 @@ function rest_api_init( WP_REST_Server $wp_rest_server ) {
 	 * Registers the replay endpoint.
 	 *
 	 * Re-executes a previous recipe run using its stored snapshot.
-	 * Creates a new recipe log with the same trigger data.
+	 * Creates a new recipe log with the same trigger data. A replay
+	 * keeps a snapshot only as run context and is never replayed in turn (409).
 	 *
 	 * #[Uncanny_Automator_Route('/wp-json/automator/v1/replay/:recipe_log_id')]
 	 */
@@ -301,6 +302,17 @@ function rest_api_init( WP_REST_Server $wp_rest_server ) {
 							'message' => 'Missing recipe_log_id.',
 						),
 						400
+					);
+				}
+
+				// A replay is never replayed in turn; its original run is. Checked before the snapshot: a replay keeps one as run context.
+				if ( Automator()->recipe_runner->is_replay( $recipe_log_id ) ) {
+					return new WP_REST_Response(
+						array(
+							'success' => false,
+							'message' => esc_html__( 'This run is a replay, so it cannot be replayed. Replay the original run instead.', 'uncanny-automator' ),
+						),
+						409
 					);
 				}
 
@@ -344,6 +356,27 @@ function rest_api_init( WP_REST_Server $wp_rest_server ) {
 
 				// Execute the replay.
 				$result = Automator()->recipe_runner->replay( $recipe_log_id );
+
+				if ( \Uncanny_Automator\App\Recipe_Runner\Services\Replay_Service::REFUSED_RUN_DELETED === $result->get_halt_code() ) {
+					return new WP_REST_Response(
+						array(
+							'success' => false,
+							'message' => esc_html_x( 'This run was deleted, so it cannot be replayed.', 'Replay REST error', 'uncanny-automator' ),
+						),
+						410
+					);
+				}
+
+				// A user who has used up the recipe's completions is refused, with the reason: it is not a fault.
+				if ( \Uncanny_Automator\App\Recipe_Runner\Services\Replay_Service::REFUSED_COMPLETION_LIMIT === $result->get_halt_code() ) {
+					return new WP_REST_Response(
+						array(
+							'success' => false,
+							'message' => esc_html__( 'This user has completed this recipe as many times as it allows, so it cannot run again.', 'uncanny-automator' ),
+						),
+						409
+					);
+				}
 
 				if ( $result->should_halt() ) {
 					// Log full reason internally, return generic message to client.

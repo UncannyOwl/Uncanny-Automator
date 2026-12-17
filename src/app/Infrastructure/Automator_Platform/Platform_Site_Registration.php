@@ -255,7 +255,10 @@ final class Platform_Site_Registration {
 		// drift gate untouched.
 		//
 		// An attempt that aged out unproven is abandoned first, with a backoff.
-		$this->poll->abandon_if_expired();
+		if ( $this->poll->abandon_if_expired() ) {
+			// Still on file, for the next tick: a register now would overwrite the only trace of what it owes.
+			return false;
+		}
 
 		$pending = $this->challenge->pending_attempt();
 		if ( null !== $pending ) {
@@ -534,7 +537,8 @@ final class Platform_Site_Registration {
 		$platform_rejection = $this->ledger->platform_rejection();
 		$refused_delivery   = $this->ledger->refused_delivery();
 		$superseded         = $this->ledger->is_attempt_superseded();
-		$refused_alone      = '' !== $refused_delivery && '' === $platform_rejection && ! $superseded;
+		$recovery_owed      = $this->ledger->is_recovery_owed();
+		$refused_alone      = '' !== $refused_delivery && '' === $platform_rejection && ! $superseded && ! $recovery_owed;
 		$accepted           = $this->register->dispatch();
 
 		$this->backoff->hold_backoff( Registration_Backoff::PERMANENT_BACKOFF_SECONDS );
@@ -542,7 +546,7 @@ final class Platform_Site_Registration {
 			$this->ledger->note_refused_delivery_reverified();
 		}
 
-		if ( $accepted && ! $superseded ) {
+		if ( $accepted && ! $superseded && ! $recovery_owed ) {
 			$this->report_inconclusive( $platform_rejection, $refused_delivery );
 		}
 
@@ -615,6 +619,10 @@ final class Platform_Site_Registration {
 	 *  2. copy_pending / move_pending — the admin's answer to the site-address
 	 *                 question is being registered; dispatch is held (R6);
 	 *  3. pending   — any other attempt is being confirmed, since it began;
+	 *                 stalled, and so needing attention, once the registration
+	 *                 has stayed unproven across attempts for longer than
+	 *                 {@see Registration_Status::STALLED_AFTER} and the last
+	 *                 check of this site's address failed;
 	 *  4. address_changed — a production site's address changed and the
 	 *                 question is open; dispatch is held (R6);
 	 *  5. registered — {@see is_settled()};
@@ -647,18 +655,7 @@ final class Platform_Site_Registration {
 		}
 
 		if ( $this->is_challenge_pending() ) {
-			$progress = $this->challenge->progress();
-			$checked  = null !== $progress && $progress->has_failed_check()
-				? array(
-					'reason' => $progress->last_outcome(),
-					'status' => $progress->last_http_status(),
-				)
-				: array();
-
-			return Registration_Status::of(
-				$this->challenge->is_move() ? Registration_Status::MOVE_PENDING : Registration_Status::PENDING,
-				array( 'since' => $this->challenge->begun_at() ) + $checked
-			);
+			return $this->pending_status();
 		}
 
 		if ( $this->address->is_address_question_open() ) {
@@ -702,6 +699,87 @@ final class Platform_Site_Registration {
 		}
 
 		return Registration_Status::of( Registration_Status::NOT_REGISTERED );
+	}
+
+	/**
+	 * Where a registration whose attempt is in flight stands: being confirmed
+	 * (a move's, or any other), with what the last check of this site's
+	 * address got once one failed. A registration that has stayed unproven
+	 * across attempts for longer than {@see Registration_Status::STALLED_AFTER}
+	 * is stalled when that last check failed too: the admin is told why and
+	 * offered the re-check, though a new attempt is running (#10311). A move
+	 * is never stalled here; the site-address notice follows it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Registration_Status
+	 */
+	private function pending_status(): Registration_Status {
+
+		$progress = $this->challenge->progress();
+		$failed   = null !== $progress && $progress->has_failed_check();
+		$details  = array(
+			'since'         => $this->challenge->begun_at(),
+			// The address the platform was given; an attempt whose register
+			// went out before it was kept was given the one the wire names.
+			'challenge_url' => '' !== $this->challenge->challenge_url() ? $this->challenge->challenge_url() : $this->wire->challenge_url(),
+		);
+
+		if ( $failed ) {
+			$blocker = $progress->last_blocked_by();
+			$target  = $progress->last_redirect_to();
+
+			$details += array(
+				'reason'      => $progress->last_outcome(),
+				'status'      => $progress->last_http_status(),
+				'blocked_by'  => null !== $blocker ? $blocker->code() : '',
+				'redirect_to' => null !== $target ? $target->url() : '',
+			);
+		}
+
+		if ( $this->challenge->is_move() ) {
+			return Registration_Status::of( Registration_Status::MOVE_PENDING, $details );
+		}
+
+		$unproven_since = $this->outcomes->first_unproven_at();
+
+		return Registration_Status::of(
+			Registration_Status::PENDING,
+			$details + array(
+				'unproven_since' => $unproven_since,
+				'stalled'        => $failed && 0 < $unproven_since && Registration_Status::STALLED_AFTER < $this->challenge->now() - $unproven_since,
+			)
+		);
+	}
+
+	/**
+	 * What the platform's last check of this site's address got, wherever
+	 * the registration stands: the failed check of the attempt in flight
+	 * (PENDING or MOVE_PENDING), else how the last attempt ended when the
+	 * platform could not confirm this site (UNREACHABLE); null when neither
+	 * holds. For a surface that tells a state of its own and still owes the
+	 * admin the reason, such as a copy being registered
+	 * ({@see \Uncanny_Automator\App\Presentation\Admin\Site_Address_Drift_Notice}),
+	 * which {@see status()} reports as COPY_PENDING.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Registration_Status|null
+	 */
+	public function last_check(): ?Registration_Status {
+
+		if ( $this->is_challenge_pending() ) {
+			$pending = $this->pending_status();
+
+			return '' !== $pending->reason() ? $pending : null;
+		}
+
+		$failure = $this->outcomes->last_failure();
+		if ( ! is_array( $failure ) || Registration_Status::UNREACHABLE !== ( $failure['state'] ?? '' ) ) {
+			return null;
+		}
+
+		return Registration_Status::of( Registration_Status::UNREACHABLE, $failure );
 	}
 
 	/**
@@ -852,11 +930,18 @@ final class Platform_Site_Registration {
 	 */
 	public function cancel_move(): void {
 
-		if ( ! $this->can_cancel_move() ) {
+		$pending = $this->challenge->pending_attempt();
+		if ( null === $pending || ! $this->can_cancel_move() ) {
 			return;
 		}
 
-		$this->challenge->clear_attempt();
+		// The platform has no cancel: a completion already sent can still commit there. So the attempt is ended
+		// under its lock, for that attempt only, and only while no completion was sent; once one was, the attempt
+		// stays to learn what the platform did, and ends by its own answer or expiry.
+		if ( null === $this->challenge->end_attempt( $pending['attempt_id'], true ) ) {
+			return;
+		}
+
 		$this->schedule->sync();
 
 		automator_log( 'The site move was cancelled before the platform confirmed it; nothing was moved.', 'Platform_Site_Registration', false );

@@ -34,9 +34,20 @@ class Add_Hf_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'function' => 'HappyForms' ) );
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return function_exists( 'HappyForms' );
+		return self::dependency()->is_met();
 	}
 }

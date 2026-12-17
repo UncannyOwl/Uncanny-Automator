@@ -2,14 +2,51 @@
 namespace Uncanny_Automator\Integrations\Mailchimp;
 
 use Exception;
-use Uncanny_Automator\App_Integrations\Api_Caller;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Caller;
 
 /**
  * Class Mailchimp_Api_Caller
  *
+ * Each call goes where Mailchimp_Route says (core's App_V3_Route_Caller):
+ * `/v3/mailchimp/<route>` on the site's platform connection once the take-over
+ * landed, or `/v2/mailchimp` with the site's `/v2` sign-in before that, or while
+ * the off-switch `automator_mailchimp_v3_actions` sends it back. Every `/v2`
+ * action has a `/v3` route that sends Mailchimp the same call and answers the
+ * same `data` ({@see self::V3_ROUTES}); on `/v3` the body goes as JSON, so a
+ * count stays a number.
+ *
  * @package Uncanny_Automator
+ *
+ * @property Mailchimp_App_Helpers $helpers
  */
-class Mailchimp_Api_Caller extends Api_Caller {
+class Mailchimp_Api_Caller extends App_V3_Route_Caller {
+
+	/** Where the calls go with the site's `/v2` sign-in. */
+	const V2_ENDPOINT = 'v2/mailchimp';
+
+	/** Where the calls go on the site's platform connection. */
+	const V3_ENDPOINT = 'v3/mailchimp';
+
+	/** Each `/v2` action, and the `/v3` route that sends Mailchimp the same call. */
+	const V3_ROUTES = array(
+		'get_lists'                       => 'list-audiences',
+		'get_list_categories'             => 'list-interest-categories',
+		'get_interests'                   => 'list-interests',
+		'get_list_fields'                 => 'list-merge-fields',
+		'get_segments'                    => 'list-segments',
+		'get_list_segments'               => 'list-static-segments',
+		'get_email_templates'             => 'list-templates',
+		'get_subscriber'                  => 'get-subscriber',
+		'add_subscriber'                  => 'add-subscriber',
+		'update_subscriber'               => 'update-subscriber',
+		'update_subscriber_tags'          => 'update-subscriber-tags',
+		'update_subscriber_tags_add_list' => 'add-subscriber-with-tags',
+		'add_subscriber_note'             => 'add-subscriber-note',
+		'delete_subscriber'               => 'delete-subscriber',
+		'add_campaign'                    => 'create-campaign',
+		'update_campaign_content'         => 'set-campaign-content',
+		'send_campaign'                   => 'send-campaign',
+	);
 
 	////////////////////////////////////////////////////////////
 	// Abstract methods
@@ -50,7 +87,7 @@ class Mailchimp_Api_Caller extends Api_Caller {
 	}
 
 	/**
-	 * Check for errors in API response.
+	 * Mailchimp's errors in a `/v2` answer. On `/v3` the shared caller tells every refusal (R11).
 	 *
 	 * @param array $response The API response.
 	 * @param array $args Additional arguments.
@@ -58,7 +95,7 @@ class Mailchimp_Api_Caller extends Api_Caller {
 	 * @return void
 	 * @throws Exception If the response indicates an error.
 	 */
-	public function check_for_errors( $response, $args = array() ) {
+	protected function check_for_v2_errors( $response, $args ) {
 		$status_code   = absint( $response['statusCode'] ?? 0 );
 		$success_codes = array( 200, 204 );
 
@@ -88,7 +125,7 @@ class Mailchimp_Api_Caller extends Api_Caller {
 
 		// The platform rejected the request itself: api_request() re-passes the
 		// description as a string on its exception path; an envelope carries
-		// message + upstream_detail.
+		// the readable message.
 		if ( empty( $error_message ) && ! empty( $response['error'] ) ) {
 			$error_message = $this->platform_error_message( $response['error'] );
 		}
@@ -107,7 +144,8 @@ class Mailchimp_Api_Caller extends Api_Caller {
 
 	/**
 	 * The platform's own error text: the description string from the exception
-	 * path, or the envelope's message plus the vendor detail when it adds to it.
+	 * path, or the envelope's message (else its description). The envelope's
+	 * upstream_detail is Mailchimp's raw text and is never shown.
 	 *
 	 * @param array|string $error The $response['error'] value.
 	 *
@@ -119,13 +157,80 @@ class Mailchimp_Api_Caller extends Api_Caller {
 		}
 
 		$message = (string) ( $error['message'] ?? '' );
-		$detail  = (string) ( $error['upstream_detail'] ?? ( $error['description'] ?? '' ) );
 
-		if ( '' !== $detail && $detail !== $message ) {
-			$message = trim( $message . ' ' . $detail );
+		if ( '' === $message ) {
+			$message = (string) ( $error['description'] ?? '' );
 		}
 
 		return $message;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function v2_endpoint(): string {
+		return self::V2_ENDPOINT;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function v3_endpoint(): string {
+		return self::V3_ENDPOINT;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function helpers_class(): string {
+		return Mailchimp_App_Helpers::class;
+	}
+
+	/**
+	 * Send a call where the route says; on `/v3` the body goes as JSON, as the routes type it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $body        The body, or the single action string.
+	 * @param mixed $action_data The action data, for the call that writes.
+	 * @param array $args        Method arguments.
+	 *
+	 * @return array
+	 * @throws Exception When the call fails.
+	 */
+	public function api_request( $body, $action_data = null, $args = array() ) {
+		if ( $this->on_v3() ) {
+			$args              = is_array( $args ) ? $args : array();
+			$args['json_body'] = true;
+		}
+
+		return parent::api_request( $body, $action_data, $args );
+	}
+
+	/**
+	 * The `/v2` body as its `/v3` route takes it: `action` names the route; every other field is the same.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param mixed $body The body, or the single action string.
+	 *
+	 * @return mixed
+	 */
+	protected function v3_body( $body ) {
+		$body   = is_string( $body ) ? array( 'action' => $body ) : $body;
+		$action = is_array( $body ) ? (string) ( $body['action'] ?? '' ) : '';
+
+		if ( isset( self::V3_ROUTES[ $action ] ) ) {
+			$body['action'] = self::V3_ROUTES[ $action ];
+		}
+
+		return $body;
 	}
 
 	////////////////////////////////////////////////////////////
@@ -157,19 +262,34 @@ class Mailchimp_Api_Caller extends Api_Caller {
 	 * @throws Exception
 	 */
 	public function get_lists() {
+		$v3       = $this->on_v3();
 		$response = $this->api_request( 'get_lists' );
-		return $this->extract_response_data( $response, 'lists' );
+		$lists    = $this->extract_response_data( $response, 'lists' );
+
+		// The `/v3` answer says which audiences hold this site's hand-pasted webhook; the move and the targets read it.
+		$connection = $v3 ? $this->helpers->route()->connection() : null;
+		if ( null !== $connection ) {
+			Mailchimp_Audiences::record( $connection->connection_id(), $lists );
+		}
+
+		return $lists;
 	}
 
 	/**
 	 * Create and send a campaign.
 	 *
-	 * @param array $campaign_data
+	 * On `/v3` each of the three writes carries the action's data, so each is sent with an Idempotency-Key of its
+	 * own and a retry never sends the campaign twice; on `/v2` they go out as they always did.
+	 *
+	 * @param array      $campaign_data The campaign.
+	 * @param array|null $action_data   The running action's data.
 	 *
 	 * @return array
 	 * @throws Exception
 	 */
-	public function create_and_send_campaign( $campaign_data ) {
+	public function create_and_send_campaign( $campaign_data, $action_data = null ) {
+		$write = $this->on_v3() ? $action_data : null;
+
 		// First create a campaign.
 		$campaign_schema = array(
 			'type'       => 'regular',
@@ -190,11 +310,11 @@ class Mailchimp_Api_Caller extends Api_Caller {
 			$campaign_schema['recipients']['segment_opts']['saved_segment_id'] = (int) $campaign_data['segment_id'];
 		}
 
+		// The classic editor ("template", Mailchimp's default) in both cases: a campaign made in the new editor
+		// ("multichannel") is a block-editor document, and Mailchimp refuses the raw HTML set on it below.
+		$campaign_schema['content_type'] = 'template';
 		if ( ! empty( $campaign_data['template_id'] ) && '-1' !== $campaign_data['template_id'] ) {
 			$campaign_schema['settings']['template_id'] = (int) $campaign_data['template_id'];
-			$campaign_schema['content_type']            = 'template';
-		} else {
-			$campaign_schema['content_type'] = 'multichannel';
 		}
 
 		$request_params = array(
@@ -202,7 +322,7 @@ class Mailchimp_Api_Caller extends Api_Caller {
 			'campaign_schema' => wp_json_encode( $campaign_schema ),
 		);
 
-		$add_campaign_response = $this->api_request( $request_params );
+		$add_campaign_response = $this->api_request( $request_params, $write );
 		$campaign_id           = $add_campaign_response['data']['id'];
 
 		// Put content if template was not set.
@@ -217,7 +337,7 @@ class Mailchimp_Api_Caller extends Api_Caller {
 				'campaign_id'      => $campaign_id,
 			);
 
-			$this->api_request( $request_params );
+			$this->api_request( $request_params, $write );
 		}
 
 		// Send campaign.
@@ -226,7 +346,7 @@ class Mailchimp_Api_Caller extends Api_Caller {
 			'campaign_id' => $campaign_id,
 		);
 
-		return $this->api_request( $request_params );
+		return $this->api_request( $request_params, $write );
 	}
 
 	/**
@@ -244,12 +364,7 @@ class Mailchimp_Api_Caller extends Api_Caller {
 		$user_hash  = $this->generate_user_email_hash( $user_email );
 
 		// Check if user already exists.
-		$existing_user = false;
-		try {
-			$existing_user = $this->get_list_user( $list_id, $user_hash );
-		} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-			// User doesn't exist, which is fine.
-		}
+		$existing_user = $this->get_list_user( $list_id, $user_hash );
 
 		// Merge fields should be pre-parsed by the action via trait.
 		$merge_fields = ! empty( $subscriber_data['merge_fields'] ) && is_array( $subscriber_data['merge_fields'] )
@@ -271,9 +386,11 @@ class Mailchimp_Api_Caller extends Api_Caller {
 		// Determine status based on double opt-in setting
 		$status = 'yes' === $subscriber_data['double_optin'] ? 'pending' : 'subscribed';
 
+		// The write is Mailchimp's upsert, which takes the status of a contact it creates from `status_if_new`.
 		$user_data = array(
 			'email_address' => $user_email,
 			'status'        => $status,
+			'status_if_new' => $status,
 			'merge_fields'  => $merge_fields,
 			'interests'     => $user_interests,
 		);
@@ -282,8 +399,9 @@ class Mailchimp_Api_Caller extends Api_Caller {
 			$user_data['language'] = $subscriber_data['lang_code'];
 		}
 
-		if ( 'yes' === $subscriber_data['update_existing'] ) {
-			$user_data['status_if_new'] = $status;
+		// Both are objects to Mailchimp: an empty PHP array would go as a list.
+		if ( empty( $user_data['merge_fields'] ) ) {
+			unset( $user_data['merge_fields'] );
 		}
 
 		if ( empty( $user_data['interests'] ) ) {
@@ -365,11 +483,16 @@ class Mailchimp_Api_Caller extends Api_Caller {
 	/**
 	 * Get a specific user from a list.
 	 *
+	 * On `/v3` a contact the audience doesn't hold is answered, not refused: `statusCode` 404 with Mailchimp's 404
+	 * body as `data` and no `error`. Every other failure (a refusal, a rate limit, a server error, a timeout) leaves
+	 * the question open and is thrown, so nothing is written over a contact the read couldn't see. On `/v2` a miss is
+	 * thrown by the app's check too, so any failure there reads as not there, as it always has.
+	 *
 	 * @param string $list_id
 	 * @param string $user_hash
 	 *
-	 * @return array|false
-	 * @throws Exception
+	 * @return array|false The member, or false when the audience doesn't hold the contact.
+	 * @throws Exception On `/v3`, when the read fails.
 	 */
 	public function get_list_user( $list_id, $user_hash ) {
 		$body = array(
@@ -377,14 +500,23 @@ class Mailchimp_Api_Caller extends Api_Caller {
 			'list_id'   => $list_id,
 			'user_hash' => $user_hash,
 		);
+		$v3   = $this->on_v3();
 
 		try {
-			$response = $this->api_request( $body );
-			return isset( $response['data'] ) ? $response['data'] : false;
+			$response = $this->request_on( $v3, $body );
 		} catch ( Exception $e ) {
-			// Return false if user doesn't exist.
+			if ( $v3 ) {
+				throw $e;
+			}
+
 			return false;
 		}
+
+		if ( 404 === (int) ( $response['statusCode'] ?? 0 ) && ! isset( $response['error'] ) ) {
+			return false;
+		}
+
+		return $response['data'] ?? false;
 	}
 
 	/**

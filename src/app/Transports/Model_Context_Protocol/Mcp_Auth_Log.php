@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace Uncanny_Automator\App\Transports\Model_Context_Protocol;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change_Busy_Exception;
+use Uncanny_Automator\App\Infrastructure\Database\Stores\Wp_Option_Store;
 use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Atomic_Option_Lock;
 
 /**
@@ -25,11 +29,15 @@ use Uncanny_Automator\App\Transports\Model_Context_Protocol\OAuth\Atomic_Option_
  * One ref names one cause: never share it with another cause or reuse a
  * retired number.
  *
- * Accepted trade-off, on purpose: the ring buffer is written with a plain
- * read-modify-write, so a concurrent trusted request can drop an entry. This
- * is a diagnostic aid for support, not an audit trail. Unauthenticated MCP
- * failures pass through one atomic, fixed-option sampling gate and share one
- * ring-buffer slot, so they cannot cycle all 200 support entries.
+ * The ring buffer changes under the option's lock, from what the database
+ * holds now ({@see Locked_Option_Change}): two requests logging at once keep
+ * both entries, and a read the database did not answer records nothing
+ * instead of replacing the whole log with one entry. An entry that cannot be
+ * saved (the lock stayed held, or the database did not answer) is dropped,
+ * never the log; this is a diagnostic aid for support, not an audit trail.
+ * Unauthenticated MCP failures pass through one atomic, fixed-option sampling
+ * gate and share one ring-buffer slot, so they cannot cycle all 200 support
+ * entries.
  */
 final class Mcp_Auth_Log {
 
@@ -71,23 +79,32 @@ final class Mcp_Auth_Log {
 			$entry['_unauthenticated_sample'] = true;
 		}
 
-		$log = self::all();
-		if ( isset( $entry['_unauthenticated_sample'] ) ) {
-			$log = array_values(
-				array_filter(
-					$log,
-					static function ( $stored_entry ): bool {
-						return ! is_array( $stored_entry ) || empty( $stored_entry['_unauthenticated_sample'] );
+		try {
+			Locked_Option_Change::for_wordpress()->change(
+				self::OPTION_NAME,
+				static function ( $stored ) use ( $entry ): array {
+					$log = self::stored_entries( $stored );
+					if ( isset( $entry['_unauthenticated_sample'] ) ) {
+						$log = array_values(
+							array_filter(
+								$log,
+								static function ( $stored_entry ): bool {
+									return ! is_array( $stored_entry ) || empty( $stored_entry['_unauthenticated_sample'] );
+								}
+							)
+						);
 					}
-				)
-			);
-		}
-		array_unshift( $log, $entry );
-		if ( count( $log ) > self::MAX_EVENTS ) {
-			$log = array_slice( $log, 0, self::MAX_EVENTS );
-		}
+					array_unshift( $log, $entry );
 
-		update_option( self::OPTION_NAME, $log, false );
+					return count( $log ) > self::MAX_EVENTS ? array_slice( $log, 0, self::MAX_EVENTS ) : $log;
+				},
+				array(),
+				false
+			);
+		} catch ( RuntimeException $not_saved ) {
+			// This entry is dropped; the stored log is untouched.
+			return;
+		}
 	}
 
 	/**
@@ -133,7 +150,16 @@ final class Mcp_Auth_Log {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function all(): array {
-		$log = get_option( self::OPTION_NAME, array() );
+		return self::stored_entries( get_option( self::OPTION_NAME, array() ) );
+	}
+
+	/**
+	 * The events a stored value holds, newest first, with untrusted fatal text replaced.
+	 *
+	 * @param mixed $log The stored value.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function stored_entries( $log ): array {
 		if ( ! is_array( $log ) ) {
 			return array();
 		}
@@ -198,10 +224,49 @@ final class Mcp_Auth_Log {
 	 * Remove every stored event.
 	 */
 	public static function clear(): bool {
-		$cleared = delete_option( self::OPTION_NAME ) || array() === self::all();
+		try {
+			Locked_Option_Change::for_wordpress()->change(
+				self::OPTION_NAME,
+				static function (): array {
+					return array();
+				},
+				array(),
+				false
+			);
+		} catch ( Locked_Option_Change_Busy_Exception $busy ) {
+			return false;
+		} catch ( RuntimeException $unreadable ) {
+			// A stored log that cannot be decoded blocks every locked change from it, so it could never be
+			// cleared. The administrator asked for it to be gone: the exact row read is deleted, only while it is
+			// still that row, and the log is cleared only when a strict read finds nothing.
+			if ( ! self::delete_damaged_log() ) {
+				return false;
+			}
+		}
 		delete_option( self::UNAUTHENTICATED_GATE_OPTION );
 
-		return $cleared;
+		return true;
+	}
+
+	/**
+	 * Delete the stored log row that could not be decoded, only while it is still the row read.
+	 *
+	 * @return bool Whether a strict read now finds no log.
+	 */
+	private static function delete_damaged_log(): bool {
+		$store = new Wp_Option_Store();
+
+		try {
+			$raw = $store->read( self::OPTION_NAME );
+			if ( null !== $raw ) {
+				$store->delete_if_unchanged( self::OPTION_NAME, $raw );
+			}
+			$store->forget( self::OPTION_NAME );
+
+			return null === $store->read( self::OPTION_NAME );
+		} catch ( RuntimeException $unread ) {
+			return false;
+		}
 	}
 
 	/**

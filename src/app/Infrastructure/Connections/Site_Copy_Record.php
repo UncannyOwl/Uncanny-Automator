@@ -3,6 +3,9 @@ declare( strict_types=1 );
 
 namespace Uncanny_Automator\App\Infrastructure\Connections;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+
 /**
  * What this site is, when it is a copy of another site — staging-copies
  * handoff R2.
@@ -64,7 +67,7 @@ final class Site_Copy_Record {
 	 *
 	 * @param string $answer ANSWER_ADOPT or ANSWER_KEEP_OFF.
 	 *
-	 * @return bool False for anything but the two answers.
+	 * @return bool False for anything but the two answers, and when the answer could not be saved.
 	 */
 	public function choose( string $answer ): bool {
 
@@ -72,11 +75,24 @@ final class Site_Copy_Record {
 			return false;
 		}
 
-		$record                = $this->read();
-		$record['answer']      = $answer;
-		$record['recorded_at'] = time();
+		// The answer is set on the record the database holds now: the source address a copy began with is kept, and a
+		// read that did not answer writes nothing (the admin is told it was not saved).
+		try {
+			( new Locked_Option_Change() )->change(
+				self::OPTION,
+				static function ( $stored ) use ( $answer ) {
+					$record                = is_array( $stored ) ? $stored : array();
+					$record['answer']      = $answer;
+					$record['recorded_at'] = time();
 
-		automator_update_option( self::OPTION, $record );
+					return $record;
+				},
+				array(),
+				true
+			);
+		} catch ( RuntimeException $unsaved ) {
+			return false;
+		}
 
 		return true;
 	}

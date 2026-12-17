@@ -2,6 +2,7 @@
 namespace Uncanny_Automator\Integrations\Google_Contacts;
 
 use Exception;
+use Uncanny_Automator\App_Integrations\Google_Created_Item_Log;
 
 /**
  * @property Google_Contacts_Helpers $helpers
@@ -10,6 +11,8 @@ use Exception;
  * @since 5.2
  */
 class CONTACT_GROUP_CREATE extends \Uncanny_Automator\Recipe\App_Action {
+
+	use Google_Created_Item_Log;
 
 	/**
 	 * Setups the action.
@@ -77,7 +80,19 @@ class CONTACT_GROUP_CREATE extends \Uncanny_Automator\Recipe\App_Action {
 			);
 
 			// Use injected API instance
-			$this->api->api_request( $body, $action_data );
+			$response = $this->api->api_request( $body, $action_data );
+			$group    = isset( $response['data'] ) && is_array( $response['data'] ) ? $response['data'] : array();
+
+			$this->log_created(
+				array(
+					'LABEL_NAME' => $group['name'] ?? '',
+					'LABEL_ID'   => $group['resourceName'] ?? '',
+				),
+				array(
+					'LABEL_NAME' => esc_html_x( 'Label name', 'Google Contacts', 'uncanny-automator' ),
+					'LABEL_ID'   => esc_html_x( 'Label ID', 'Google Contacts', 'uncanny-automator' ),
+				)
+			);
 
 		} catch ( \Exception $e ) {
 

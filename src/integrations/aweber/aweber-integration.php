@@ -6,6 +6,7 @@ namespace Uncanny_Automator\Integrations\Aweber;
  * Class Aweber_Integration
  *
  * @package Uncanny_Automator
+ * @property Aweber_App_Helpers $helpers
  */
 class Aweber_Integration extends \Uncanny_Automator\App_Integrations\App_Integration {
 
@@ -16,10 +17,11 @@ class Aweber_Integration extends \Uncanny_Automator\App_Integrations\App_Integra
 	 */
 	public static function get_config() {
 		return array(
-			'integration'  => 'AWEBER',
-			'name'         => 'AWeber',
-			'api_endpoint' => 'v2/aweber',
-			'settings_id'  => 'aweber',
+			'integration'   => 'AWEBER',
+			'name'          => 'AWeber',
+			'api_endpoint'  => 'v2/aweber',
+			'settings_id'   => 'aweber',
+			'platform_slug' => 'aweber',
 		);
 	}
 
@@ -58,31 +60,44 @@ class Aweber_Integration extends \Uncanny_Automator\App_Integrations\App_Integra
 		new AWEBER_SUBSCRIBER_ADD( $this->dependencies );
 		new AWEBER_SUBSCRIBER_UPDATE( $this->dependencies );
 		new AWEBER_SUBSCRIBER_TAG_ADD( $this->dependencies );
+
+		// Triggers.
+		new Aweber_Subscriber_Added_To_List( $this->dependencies );
+		new Aweber_Subscriber_Unsubscribed_From_List( $this->dependencies );
 	}
 
 	/**
-	 * Check if the app is connected
+	 * Check if the app is connected: by the `/v2` tokens, as before; once the gate deleted them, or on a site that
+	 * signed in on the platform, by the site's own `aweber` connection.
 	 *
 	 * @return bool
 	 */
 	protected function is_app_connected() {
-		try {
-			$credentials = $this->helpers->get_credentials();
-			return ! empty( $credentials['access_token'] );
-		} catch ( \Exception $e ) {
-			return false;
+		$route = $this->helpers->route();
+		if ( $route->has_local_token() ) {
+			return true;
 		}
+
+		return null !== $route->connection();
 	}
 
 	/**
-	 * Register AJAX hooks for dynamic field loading
+	 * Register hooks: the deletion of the `/v2` tokens once AWeber is proven on `/v3`, the events the platform
+	 * delivers, and the watched account.
 	 *
 	 * @return void
 	 */
 	public function register_hooks() {
-		// Register field loading handlers.
-		add_action( 'wp_ajax_automator_aweber_accounts_fetch', array( $this->helpers, 'accounts_fetch' ) );
-		add_action( 'wp_ajax_automator_aweber_list_fetch', array( $this->helpers, 'lists_fetch' ) );
-		add_action( 'wp_ajax_automator_aweber_custom_fields_fetch', array( $this->helpers, 'custom_fields_fetch' ) );
+		// Deletes the local /v2 tokens once AWeber is proven on /v3.
+		$this->helpers->local_token_retirement()->register();
+
+		// Turns each AWeber event the platform delivers into its trigger's hook.
+		( new Aweber_Event_Fanout() )->register();
+
+		// Keeps the platform's list of watched AWeber accounts equal to the live triggers.
+		( new Aweber_Trigger_Intent() )->register();
+
+		// Refuses a typed list that is no list UUID, before it is saved or published.
+		( new Aweber_Trigger_Save_Refusals() )->register();
 	}
 }

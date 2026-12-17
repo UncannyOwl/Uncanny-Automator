@@ -449,12 +449,18 @@ class Telegram_Webhooks extends App_Webhooks {
 			return $this->create_response( false, 'Invalid registration token' );
 		}
 
-		// Save channel data.
-		$this->store_channel_data(
+		// Save channel data. The registration message stays, so the owner can tap the button again.
+		if ( ! $this->store_channel_data(
 			$chat_data['id'],
 			$chat_data['title'] ?? 'Unknown Channel',
 			$chat_data['type'] ?? 'unknown'
-		);
+		) ) {
+			$this->answer_callback_query(
+				$query_id,
+				esc_html_x( 'The channel could not be saved. Please try again.', 'Telegram', 'uncanny-automator' )
+			);
+			return $this->create_response( false, 'Channel could not be saved' );
+		}
 
 		// Answer the callback query with success message.
 		$this->answer_callback_query(
@@ -561,20 +567,30 @@ class Telegram_Webhooks extends App_Webhooks {
 	 * @param string $title
 	 * @param string $type
 	 *
-	 * @return void
+	 * @return bool False when the stored channels could not be read or written: nothing was changed.
 	 */
 	private function store_channel_data( $id, $title, $type ) {
-		// Get existing data.
-		$data = $this->helpers->get_channel_data();
-		// Merge in the new data.
-		$data[ $id ] = array(
+		$channel = array(
 			'text'  => sprintf( '%s (%s)', $title, $type ),
 			'value' => $id,
 			'title' => $title,
 			'type'  => $type,
 		);
-		// Set the new data.
-		$this->helpers->set_channel_data( $data );
+
+		try {
+			// Merge into the channels the database holds now.
+			$this->helpers->change_channel_data(
+				static function ( array $data ) use ( $id, $channel ) {
+					$data[ $id ] = $channel;
+					return $data;
+				}
+			);
+		} catch ( \RuntimeException $unsaved ) {
+			unset( $unsaved );
+			return false;
+		}
+
+		return true;
 	}
 
 	////////////////////////////////////////////////////////////

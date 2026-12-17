@@ -204,6 +204,11 @@ class Discord_Settings extends App_Integration_Settings {
 	protected function handle_server_sync( $response = array(), $data = array() ) {
 		try {
 			$this->api->get_servers( true ); // Force refresh
+
+			if ( $this->api->server_list_save_failed() ) {
+				throw new Exception( esc_html_x( 'The servers were fetched but could not be saved. Please try again.', 'Discord', 'uncanny-automator' ) );
+			}
+
 			$this->register_alert(
 				array(
 					'type'    => 'success',

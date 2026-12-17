@@ -35,12 +35,23 @@ class Add_Uoa_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::built_in();
+	}
+
+	/**
 	 * Explicitly return true because WordPress is always active.
 	 *
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return true;
+		return self::dependency()->is_met();
 	}
 
 	/**

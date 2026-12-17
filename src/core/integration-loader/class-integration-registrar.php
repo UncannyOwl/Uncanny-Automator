@@ -11,6 +11,8 @@
 
 namespace Uncanny_Automator\Integration_Loader;
 
+use Uncanny_Automator\Integration_Dependency;
+use Uncanny_Automator\Recipe_Manifest;
 use Uncanny_Automator\Set_Up_Automator;
 use Uncanny_Automator\Utilities;
 
@@ -51,14 +53,43 @@ class Integration_Registrar {
 	private $directories_to_include = array();
 
 	/**
+	 * Each legacy integration's plugin dependency, by folder (Integration_Dependency::to_array()).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var array<string, array>|null Null until read from the generated file.
+	 */
+	private $dependencies;
+
+	/**
+	 * Main files left unloaded because their plugin is not active, by folder.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var array<string, string>
+	 */
+	private $skipped = array();
+
+	/**
+	 * Filters through which a third party decides per integration instance; while any has
+	 * a callback, every main file is built, as before.
+	 *
+	 * @since 8.3.0
+	 */
+	const DECIDING_FILTERS = array( 'automator_maybe_integration_active', 'automator_integrations_class_name', 'automator_all_integrations' );
+
+	/**
 	 * Integration_Registrar constructor.
 	 *
 	 * @param Class_Resolver     $resolver      Class name resolver.
 	 * @param Load_Error_Handler $error_handler Error handler.
+	 * @param array|null         $dependencies  Plugin dependencies by folder; null reads
+	 *                                          vendor/composer/autoload_integration_dependencies.php.
 	 */
-	public function __construct( Class_Resolver $resolver, Load_Error_Handler $error_handler ) {
+	public function __construct( Class_Resolver $resolver, Load_Error_Handler $error_handler, ?array $dependencies = null ) {
 		$this->resolver      = $resolver;
 		$this->error_handler = $error_handler;
+		$this->dependencies  = $dependencies;
 	}
 
 	/**
@@ -72,8 +103,14 @@ class Integration_Registrar {
 			return;
 		}
 
+		$skips_inactive = $this->skips_inactive();
+
 		foreach ( Set_Up_Automator::$auto_loaded_directories as $directory ) {
-			$this->register_directory( basename( $directory ) );
+			$this->register_directory( basename( $directory ), $skips_inactive );
+		}
+
+		if ( ! empty( $this->skipped ) ) {
+			Automator()->defer_inactive_integrations( array( $this, 'register_skipped' ) );
 		}
 
 		$this->active_directories = apply_filters( 'automator_active_integration_directories', $this->active_directories );
@@ -90,13 +127,18 @@ class Integration_Registrar {
 	 * (Automator_Registration's 1001/1002/1003) included, is recorded for the load-errors
 	 * notice and skips this integration only; the loop goes on to the next one.
 	 *
-	 * @since 8.0.0
+	 * A main file whose plugin is not active, by its declared dependency, is not loaded:
+	 * it is kept for register_skipped(), which a request that lists integrations runs.
 	 *
-	 * @param string $dir_name Directory name.
+	 * @since 8.0.0
+	 * @since 8.3.0 Leaves an inactive plugin's main file unloaded.
+	 *
+	 * @param string $dir_name       Directory name.
+	 * @param bool   $skips_inactive Whether an inactive plugin's main file may stay unloaded.
 	 *
 	 * @return void
 	 */
-	private function register_directory( $dir_name ) {
+	private function register_directory( $dir_name, $skips_inactive = false ) {
 
 		$file = $this->get_main_file( $dir_name );
 
@@ -108,11 +150,114 @@ class Integration_Registrar {
 		$class = basename( $file, '.php' );
 
 		try {
+			// Checking the dependency can run a plugin's autoloader, so it fails this integration only.
+			if ( $skips_inactive && $this->is_known_inactive( $dir_name ) ) {
+				$this->skipped[ $dir_name ] = $file;
+				return;
+			}
+
 			$class = $this->resolve_class( $file, $dir_name );
 			$this->register_integration( $class, $dir_name, $file );
 		} catch ( \Throwable $e ) {
 			$this->error_handler->handle( $class, $e );
 		}
+	}
+
+	/**
+	 * Build the integrations whose main file register_integrations() left unloaded, so
+	 * the catalog lists their name and icon. They stay inactive. Runs once: a second call
+	 * finds nothing left.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function register_skipped() {
+
+		$skipped       = $this->skipped;
+		$this->skipped = array();
+
+		foreach ( $skipped as $dir_name => $file ) {
+
+			$class = basename( $file, '.php' );
+
+			try {
+				$class = $this->resolve_class( $file, $dir_name );
+
+				if ( false !== Utilities::get_class_instance( $class ) ) {
+					continue;
+				}
+
+				include_once $file;
+
+				$this->store_integration_metadata( new $class(), $class );
+			} catch ( \Throwable $e ) {
+				$this->error_handler->handle( $class, $e );
+			}
+		}
+	}
+
+	/**
+	 * Whether a main file may stay unloaded when its plugin is inactive on this request.
+	 *
+	 * Not when the request loads every integration, nor while a third party decides
+	 * per instance through one of DECIDING_FILTERS.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	private function skips_inactive() {
+
+		if ( Recipe_Manifest::get_instance()->should_load_all() ) {
+			return false;
+		}
+
+		foreach ( self::DECIDING_FILTERS as $hook ) {
+			if ( has_filter( $hook ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether a folder's declared dependency says its plugin is not active.
+	 *
+	 * A folder with no declaration, one only its own code answers (runtime), or data this
+	 * version cannot read is not known inactive: it loads as before.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $dir_name Directory name.
+	 *
+	 * @return bool
+	 */
+	private function is_known_inactive( $dir_name ) {
+
+		$dependencies = $this->dependencies();
+		$dependency   = isset( $dependencies[ $dir_name ] ) ? Integration_Dependency::from_array( $dependencies[ $dir_name ] ) : null;
+
+		return null !== $dependency && $dependency->is_decided_without_loading() && ! $dependency->is_met();
+	}
+
+	/**
+	 * The plugin dependencies by folder, read once from the generated file.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<string, array>
+	 */
+	private function dependencies() {
+
+		if ( null === $this->dependencies ) {
+			$file               = UA_ABSPATH . 'vendor/composer/autoload_integration_dependencies.php';
+			$dependencies       = is_file( $file ) ? include $file : array();
+			$this->dependencies = is_array( $dependencies ) ? $dependencies : array();
+		}
+
+		return $this->dependencies;
 	}
 
 	/**

@@ -2,6 +2,8 @@
 namespace Uncanny_Automator\Integrations\Google_Contacts;
 
 use Uncanny_Automator\Settings\App_Integration_Settings;
+use Uncanny_Automator\Settings\Google_Resource_Table;
+use Uncanny_Automator\Settings\Google_Sign_In_Buttons;
 use Uncanny_Automator\Settings\OAuth_App_Integration;
 use Exception;
 
@@ -16,6 +18,8 @@ use Exception;
 class Google_Contacts_Settings extends App_Integration_Settings {
 
 	use OAuth_App_Integration;
+	use Google_Sign_In_Buttons;
+	use Google_Resource_Table;
 
 	/**
 	 * Set properties.
@@ -48,44 +52,14 @@ class Google_Contacts_Settings extends App_Integration_Settings {
 			// Update the connection status for proper templating.
 			$this->set_is_connected( false );
 
-			// Register an alert to inform the user.
+			// Say why, in the shared caller's sentence, as Calendar's page does.
 			$this->register_alert(
 				$this->get_error_alert(
-					sprintf(
-						// translators: 1: error code, 2: error message
-						esc_html_x( 'An error has occured while fetching the resource owner: (%1$s) %2$s', 'Google Contacts', 'uncanny-automator' ),
-						absint( $e->getCode() ),
-						esc_html( $e->getMessage() )
-					),
-					esc_html_x( 'Error exception', 'Google Contacts', 'uncanny-automator' )
+					esc_html( $e->getMessage() ),
+					esc_html_x( "Automator couldn't read the connected Google account", 'Google Contacts', 'uncanny-automator' )
 				)
 			);
 		}
-	}
-
-	/////////////////////////////////////////////////////////////
-	// Required Abstract method.
-	/////////////////////////////////////////////////////////////
-
-	/**
-	 * Get formatted account information for connected user info display
-	 *
-	 * @return array Formatted account information for UI display
-	 */
-	protected function get_formatted_account_info() {
-		// Get the account info.
-		$account = $this->helpers->get_account_info();
-
-		// Prepare main info with Google icon
-		$main_info  = ! empty( $account['name'] ) ? $account['name'] : $account['email'];
-		$main_info .= ' <uas-icon brand="google"></uas-icon>';
-
-		return array(
-			'avatar_type'  => ! empty( $account['avatar_uri'] ) ? 'image' : 'icon',
-			'avatar_value' => ! empty( $account['avatar_uri'] ) ? $account['avatar_uri'] : 'google',
-			'main_info'    => $main_info,
-			'additional'   => ! empty( $account['name'] ) && ! empty( $account['email'] ) ? $account['email'] : '',
-		);
 	}
 
 	/////////////////////////////////////////////////////////////
@@ -100,7 +74,7 @@ class Google_Contacts_Settings extends App_Integration_Settings {
 	public function output_main_disconnected_content() {
 		$this->output_disconnected_header(
 			esc_html_x(
-				'Connect Uncanny Automator to Google Contacts to automatically create contacts when users perform actions like submitting forms, joining groups and making purchases on your site. ',
+				'Connect Uncanny Automator to Google Contacts to create contacts from your recipes.',
 				'Google Contacts',
 				'uncanny-automator'
 			)
@@ -108,22 +82,6 @@ class Google_Contacts_Settings extends App_Integration_Settings {
 
 		// Output available recipe items.
 		$this->output_available_items();
-	}
-
-	/**
-	 * Output the OAuth connect button - overiding the abstract method.
-	 *
-	 * @return void
-	 */
-	public function output_oauth_connect_button() {
-		$this->output_action_button(
-			'oauth_init',
-			esc_html_x( 'Sign in with Google', 'Google Contacts', 'uncanny-automator' ),
-			array(
-				'class' => 'uap-settings-button-google',
-				'brand' => 'google',
-			)
-		);
 	}
 
 	/////////////////////////////////////////////////////////////
@@ -148,9 +106,15 @@ class Google_Contacts_Settings extends App_Integration_Settings {
 	 */
 	protected function validate_integration_credentials( $credentials ) {
 		if ( $this->has_missing_scopes( $credentials ) ) {
-			// TODO REVIEW - do we have a KB article or similar to offer a help link
-			// or more descriptive error message?
-			$this->register_oauth_error_alert( esc_html_x( 'missing_scope', 'Google Contacts', 'uncanny-automator' ) );
+			$this->register_alert(
+				$this->get_error_alert(
+					sprintf(
+						/* translators: %s: the app, e.g. "Google Contacts" */
+						esc_html_x( "Your connection to %s is incomplete. Please sign in again, tick every box on Google's screen, and allow access.", 'Google Contacts', 'uncanny-automator' ),
+						esc_html( $this->get_name() )
+					)
+				)
+			);
 		}
 
 		return $credentials;
@@ -208,5 +172,23 @@ class Google_Contacts_Settings extends App_Integration_Settings {
 		}
 
 		return $has_missing_scope;
+	}
+
+	/**
+	 * The connected panel holds the account, its buttons and the actions the site's recipes use: the single-account
+	 * notice is gone from the Google suite (the lead, 2026-11-24).
+	 *
+	 * @return void
+	 */
+	public function output_main_connected_content() {
+		$this->output_google_resource_cohort(
+			$this->google_actions_cohort(
+				array(
+					'GOOGLE_CONTACTS_CREATE'               => esc_html_x( 'Create a contact', 'Google Contacts', 'uncanny-automator' ),
+					'GOOGLE_CONTACTS_CONTACT_GROUP_CREATE' => esc_html_x( 'Create a label', 'Google Contacts', 'uncanny-automator' ),
+					'GOOGLE_CONTACTS_CONTACT_GROUP_ADD_TO' => esc_html_x( 'Add a label to a contact', 'Google Contacts', 'uncanny-automator' ),
+				)
+			)
+		);
 	}
 }

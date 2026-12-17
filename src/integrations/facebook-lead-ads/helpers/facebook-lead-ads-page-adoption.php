@@ -16,6 +16,7 @@ use Uncanny_Automator\App\Infrastructure\Connections\Connection;
 use Uncanny_Automator\App\Infrastructure\Connections\Owed_Work;
 use Uncanny_Automator\App\Infrastructure\Connections\Pending_Operation_Key;
 use Uncanny_Automator\App\Infrastructure\Connections\Platform_Connections_Api;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 
 /**
  * Moves each Facebook page the site already holds a token for to signed lead
@@ -78,6 +79,15 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 * @var string
 	 */
 	const REFUSALS_OPTION = 'automator_facebook_lead_ads_page_refusals';
+
+	/**
+	 * Cron event that records a rejected page token again when it could not be recorded.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var string
+	 */
+	const RECORD_REJECTED_HOOK = 'automator_facebook_lead_ads_record_token_rejected';
 
 	/**
 	 * Option holding the pages whose token the platform rejected, to adopt
@@ -215,6 +225,7 @@ class Facebook_Lead_Ads_Page_Adoption {
 		add_action( 'automator_facebook_lead_ads_page_adoption', array( $this, 'run_owed' ) );
 		add_action( 'automator_platform_site_heartbeat', array( $this, 'run_with_heartbeat' ), 20 );
 		add_action( 'admin_init', array( $this, 'run_owed_on_admin_load' ) );
+		add_action( self::RECORD_REJECTED_HOOK, array( $this, 'token_rejected' ) );
 	}
 
 	/**
@@ -278,14 +289,24 @@ class Facebook_Lead_Ads_Page_Adoption {
 			return;
 		}
 
-		$readopts = $this->readopts();
+		$recorded = $this->change_list(
+			self::READOPT_OPTION,
+			static function ( array $readopts ) use ( $page_id ) {
+				if ( ! isset( $readopts[ $page_id ] ) ) {
+					$readopts[ $page_id ] = time();
+				}
+				return $readopts;
+			}
+		);
 
-		if ( ! isset( $readopts[ $page_id ] ) ) {
-			$readopts[ $page_id ] = time();
-			automator_update_option( self::READOPT_OPTION, $readopts, false );
+		if ( $recorded ) {
+			$this->owe();
+			return;
 		}
 
-		$this->owe();
+		// A run owed with the page unrecorded would find it settled, and this delivery is not asked for again: the
+		// recording is tried again from cron, which keeps it across requests.
+		wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::RECORD_REJECTED_HOOK, array( $page_id ) );
 	}
 
 	/**
@@ -482,6 +503,14 @@ class Facebook_Lead_Ads_Page_Adoption {
 		$page_id = $page['id'];
 		$subject = Facebook_Lead_Ads_Page_Connections::INTEGRATION . ':' . $page_id;
 
+		try {
+			$key = $this->keys->key_for( 'adopt', $subject, hash( 'sha256', (string) wp_json_encode( array( $page['token'], $page['name'] ) ) ) );
+		} catch ( \RuntimeException $unkept ) {
+			// No key could be read or saved: nothing is sent under a new one, and the adoption is retried.
+			automator_log( 'Adopting the Facebook page ' . $page_id . ' waits: its key was not read or saved (' . $unkept->getMessage() . '); it will be retried.', 'Facebook_Lead_Ads_Page_Adoption', false );
+			return null;
+		}
+
 		$result = $this->api->adopt(
 			Facebook_Lead_Ads_Page_Connections::INTEGRATION,
 			array(
@@ -489,10 +518,10 @@ class Facebook_Lead_Ads_Page_Adoption {
 				'page_access_token' => $page['token'],
 			),
 			$page['name'],
-			$this->keys->key_for( 'adopt', $subject, hash( 'sha256', (string) wp_json_encode( array( $page['token'], $page['name'] ) ) ) )
+			$key
 		);
 
-		$this->keys->conclude( 'adopt', $subject, $result->http_status() );
+		$this->keys->conclude( 'adopt', $subject, $result->http_status(), $key );
 
 		if ( $result->is_refusal() ) {
 			$this->refuse( $page_id, self::REFUSAL_REASONS[ $result->outcome() ] );
@@ -638,12 +667,13 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 */
 	private function forget_readopt( $page_id ) {
 
-		$readopts = $this->readopts();
-
-		if ( isset( $readopts[ (string) $page_id ] ) ) {
-			unset( $readopts[ (string) $page_id ] );
-			automator_update_option( self::READOPT_OPTION, $readopts, false );
-		}
+		$this->change_list(
+			self::READOPT_OPTION,
+			static function ( array $readopts ) use ( $page_id ) {
+				unset( $readopts[ (string) $page_id ] );
+				return $readopts;
+			}
+		);
 	}
 
 	/**
@@ -655,12 +685,12 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 */
 	private function forget_readopts_except( array $pages ) {
 
-		$readopts = $this->readopts();
-		$kept     = array_intersect_key( $readopts, $pages );
-
-		if ( count( $kept ) !== count( $readopts ) ) {
-			automator_update_option( self::READOPT_OPTION, $kept, false );
-		}
+		$this->change_list(
+			self::READOPT_OPTION,
+			static function ( array $readopts ) use ( $pages ) {
+				return array_intersect_key( $readopts, $pages );
+			}
+		);
 	}
 
 	/**
@@ -692,13 +722,53 @@ class Facebook_Lead_Ads_Page_Adoption {
 	 */
 	private function refuse( $page_id, $reason ) {
 
-		$refusals             = $this->refusals();
-		$refusals[ $page_id ] = array(
-			'reason' => $reason,
-			'at'     => time(),
+		$this->change_list(
+			self::REFUSALS_OPTION,
+			static function ( array $refusals ) use ( $page_id, $reason ) {
+				$refusals[ $page_id ] = array(
+					'reason' => $reason,
+					'at'     => time(),
+				);
+				return $refusals;
+			}
 		);
+	}
 
-		automator_update_option( self::REFUSALS_OPTION, $refusals, false );
+	/**
+	 * Change one of the two lists from what the database holds now, under its lock, trying a few times.
+	 *
+	 * A read the database did not answer, or a lock that stays held, writes nothing and is logged. What was not
+	 * recorded is asked again: a page whose refusal was not kept is adopted and refused on the next run, a re-adoption
+	 * not forgotten is adopted again, and a rejected token is reported again by the platform's next signed lead.
+	 *
+	 * @param string   $option The option name.
+	 * @param callable $change Takes the stored list (an empty array when none) and returns the new one.
+	 *
+	 * @return bool Whether the list was changed (or already held the change).
+	 */
+	private function change_list( $option, $change ) {
+
+		$tries = 3;
+
+		for ( $try = 1; $try <= $tries; $try++ ) {
+			try {
+				( new Locked_Option_Change() )->change(
+					$option,
+					static function ( $stored ) use ( $change ) {
+						return $change( is_array( $stored ) ? $stored : array() );
+					},
+					array(),
+					false,
+					false
+				);
+
+				return true;
+			} catch ( \RuntimeException $unchanged ) {
+				automator_log( 'The list ' . $option . ' could not be changed (try ' . $try . ' of ' . $tries . '), so it was left as it is: ' . $unchanged->getMessage(), 'Facebook_Lead_Ads_Page_Adoption', false );
+			}
+		}
+
+		return false;
 	}
 
 	/**

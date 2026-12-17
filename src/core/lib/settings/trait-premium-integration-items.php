@@ -2,6 +2,7 @@
 namespace Uncanny_Automator\Settings;
 
 use Exception;
+use Uncanny_Automator\App\Integration_Catalog\Integration\Enums\Integration_Item_Types;
 
 /**
  * Trait for discovering available actions and triggers in premium integrations
@@ -43,6 +44,18 @@ trait Premium_Integration_Items {
 		// Get trigger or action items from the integration.
 		$items = $this->get_items_from_classes( $type );
 
+		// Items the app offers once it is set up (connected, its switch on) are hidden until then; a page that
+		// opts in lists them too, so a disconnected app shows everything it will enable.
+		if ( $this->lists_items_hidden_by_requirements() ) {
+			$hidden = Automator()->get_unavailable_items( 'actions' === $type ? Integration_Item_Types::ACTION : Integration_Item_Types::TRIGGER, (string) $this->get_integration() );
+			foreach ( $hidden as $definition ) {
+				$name = (string) ( $definition['select_option_name'] ?? '' );
+				if ( '' !== $name ) {
+					$items[] = preg_replace( '/\{\{([^}]+)\}\}/', '$1', $name );
+				}
+			}
+		}
+
 		// Adjust the ID for the filter name.
 		$integration_id = strtolower( $this->get_id() );
 
@@ -56,6 +69,18 @@ trait Premium_Integration_Items {
 
 		// Remove duplicates and reindex array
 		return array_values( array_unique( $items ) );
+	}
+
+	/**
+	 * Whether this page lists the items its integration hides until it is set up. Off by default: an item can be
+	 * hidden for reasons setting up the app won't change (a missing plugin, an older version).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	protected function lists_items_hidden_by_requirements(): bool {
+		return false;
 	}
 
 	/**

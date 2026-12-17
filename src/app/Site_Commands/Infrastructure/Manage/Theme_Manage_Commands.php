@@ -428,19 +428,15 @@ final class Theme_Manage_Commands implements Site_Command_Group {
 		if ( ! wp_is_auto_update_enabled_for_type( 'theme' ) ) {
 			throw new Command_Error( 'Automatic updates for themes are turned off on this site, by AUTOMATIC_UPDATER_DISABLED or DISALLOW_FILE_MODS in wp-config.php, or by a plugin. Nothing was changed.' );
 		}
-		$current = get_site_option( 'auto_update_themes', array() );
-		$current = is_array( $current ) ? array_values( array_filter( $current, 'is_string' ) ) : array();
-		if ( in_array( $name, $current, true ) === $enabled ) {
-			return Command_Output::text( sprintf( 'Auto-updates for the \'%s\' theme are already %s. Nothing was changed.', $name, $enabled ? 'on' : 'off' ) );
-		}
-
 		return Change_Session::run(
 			$this->budget(),
-			static function () use ( $current, $name, $enabled ): Command_Output {
-				$next = $enabled ? array_merge( $current, array( $name ) ) : array_values( array_diff( $current, array( $name ) ) );
-				update_site_option( 'auto_update_themes', array_values( array_unique( $next ) ) );
-				$saved = get_site_option( 'auto_update_themes', array() );
-				if ( ( is_array( $saved ) && in_array( $name, $saved, true ) ) !== $enabled ) {
+			static function () use ( $name, $enabled ): Command_Output {
+				// Whether it was already as asked is decided from the list as the database holds it now.
+				$result = Auto_Update_List::set( 'auto_update_themes', $name, $enabled );
+				if ( Auto_Update_List::ALREADY === $result ) {
+					return Command_Output::text( sprintf( 'Auto-updates for the \'%s\' theme are already %s. Nothing was changed.', $name, $enabled ? 'on' : 'off' ) );
+				}
+				if ( Auto_Update_List::VETOED === $result ) {
 					throw new Command_Error( 'WordPress did not save the change; a theme or plugin may have stopped it. Nothing was changed.' );
 				}
 				$note = has_filter( 'auto_update_theme' ) ? ' Code on this site filters auto_update_theme, which can override this setting.' : '';

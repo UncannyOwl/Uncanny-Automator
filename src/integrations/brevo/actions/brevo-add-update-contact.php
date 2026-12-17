@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Brevo;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 use Uncanny_Automator\Recipe\Log_Properties;
 
 /**
@@ -13,6 +14,9 @@ use Uncanny_Automator\Recipe\Log_Properties;
  * @property Brevo_Api_Caller $api
  */
 class BREVO_ADD_UPDATE_CONTACT extends \Uncanny_Automator\Recipe\App_Action {
+
+	// The write's `/v3` run tells the gate that deletes the `/v2` key once `/v3` is proven.
+	use App_V3_Route_Writes;
 
 	use Log_Properties;
 

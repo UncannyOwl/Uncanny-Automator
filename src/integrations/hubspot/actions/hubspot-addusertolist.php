@@ -2,7 +2,9 @@
 
 namespace Uncanny_Automator\Integrations\HubSpot;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 use Uncanny_Automator\Recipe\App_Action;
+use Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
 use Exception;
 
 /**
@@ -14,6 +16,11 @@ use Exception;
  * @property HubSpot_Api_Caller $api
  */
 class HUBSPOT_ADDUSERTOLIST extends App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Set up action
@@ -70,7 +77,8 @@ class HUBSPOT_ADDUSERTOLIST extends App_Action {
 		$list_id = $this->get_parsed_meta_value( $this->get_action_meta(), '' );
 		$email   = $user->user_email;
 
-		$this->api->add_contact_to_list( $list_id, $email, $action_data );
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		$this->deferred( $this->api->add_contact_to_list( $list_id, $email, $action_data ) );
 
 		return true;
 	}

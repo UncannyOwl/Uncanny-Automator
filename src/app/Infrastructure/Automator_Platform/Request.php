@@ -85,6 +85,21 @@ final class Request {
 	private $return_vendor_errors;
 
 	/**
+	 * Whether the body goes out as JSON.
+	 *
+	 * On `/v3` an array body goes out form-encoded, the encoding every action
+	 * route has always received. A route that reads its fields from a JSON body
+	 * asks for it: a DELETE with a body (a Google app's disconnect) has no
+	 * form-encoded convention a proxy keeps, and a map keyed by names a form
+	 * key cannot carry as they are (a `]`, a name that reads as a number) needs
+	 * JSON (`json_body` in the legacy params, so a resend from the log sends it
+	 * the same way).
+	 *
+	 * @var bool
+	 */
+	private $json_body = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param string                $endpoint      The API endpoint path.
@@ -116,6 +131,32 @@ final class Request {
 		$this->connection_id = $connection_id;
 
 		$this->return_vendor_errors = $return_vendor_errors;
+	}
+
+	/**
+	 * This request, sending its body as JSON.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return self
+	 */
+	public function with_json_body(): self {
+
+		$copy            = clone $this;
+		$copy->json_body = true;
+
+		return $copy;
+	}
+
+	/**
+	 * Whether the body goes out as JSON rather than in the encoding its surface uses.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	public function sends_json_body(): bool {
+		return $this->json_body;
 	}
 
 	/**
@@ -260,7 +301,9 @@ final class Request {
 			? (string) $body['connection_id']
 			: null;
 
-		return new self( $endpoint, $body, $method, $timeout, $action_data, $headers, $connection_id, ! empty( $params['return_vendor_errors'] ) );
+		$request = new self( $endpoint, $body, $method, $timeout, $action_data, $headers, $connection_id, ! empty( $params['return_vendor_errors'] ) );
+
+		return empty( $params['json_body'] ) ? $request : $request->with_json_body();
 	}
 
 	/**
@@ -288,6 +331,11 @@ final class Request {
 
 		if ( $this->return_vendor_errors ) {
 			$params['return_vendor_errors'] = true;
+		}
+
+		// A resend from the log sends the body as this request sent it.
+		if ( $this->json_body ) {
+			$params['json_body'] = true;
 		}
 
 		return $params;

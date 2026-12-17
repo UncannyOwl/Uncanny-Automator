@@ -56,7 +56,7 @@ class Constant_Contact_Custom_Fields {
 	 * @param string $custom_fields_json JSON string from transposed repeater.
 	 * @param Constant_Contact_App_Helpers $helpers The helpers instance.
 	 * @param Constant_Contact_API $api The API instance.
-	 * 
+	 *
 	 * @return array The processed custom fields array for API.
 	 */
 	public static function process_fields_for_api( $custom_fields_json, $helpers, $api ) {
@@ -73,7 +73,7 @@ class Constant_Contact_Custom_Fields {
 		}
 
 		$built_fields         = array();
-		$cached_custom_fields = self::fetch_custom_fields( $helpers, $api, false );
+		$cached_custom_fields = self::fields_for_write( $helpers, $api );
 
 		// Process each custom field.
 		foreach ( $fields as $field_id => $field_value ) {
@@ -117,12 +117,35 @@ class Constant_Contact_Custom_Fields {
 	}
 
 	/**
+	 * The custom fields a configured write is formatted from: the picker's list, read live when a trip emptied it.
+	 * When that live read fails, the list the last live read on the same connection gave, so a configured field
+	 * keeps its type and choices; with none, the failure stands.
+	 *
+	 * @param Constant_Contact_App_Helpers $helpers The helpers instance.
+	 * @param Constant_Contact_API         $api     The API instance.
+	 *
+	 * @return array The raw custom fields data.
+	 * @throws \Exception When the live read fails and the connection has no earlier read.
+	 */
+	private static function fields_for_write( $helpers, $api ) {
+		try {
+			return self::fetch_custom_fields( $helpers, $api, false );
+		} catch ( \Exception $e ) {
+			$last_read = $helpers->last_read_custom_fields();
+			if ( array() === $last_read ) {
+				throw $e;
+			}
+			return $last_read;
+		}
+	}
+
+	/**
 	 * Fetch custom fields from cache or API.
 	 *
 	 * @param Constant_Contact_App_Helpers $helpers The helpers instance.
 	 * @param Constant_Contact_API $api The API instance.
 	 * @param bool $refresh Whether to refresh the cache.
-	 * 
+	 *
 	 * @return array The raw custom fields data.
 	 */
 	private static function fetch_custom_fields( $helpers, $api, $refresh = false ) {
@@ -130,6 +153,8 @@ class Constant_Contact_Custom_Fields {
 		if ( ! $refresh ) {
 			$cached = automator_get_option( $helpers->get_const( 'OPTION_CUSTOM_FIELDS_REPEATER' ), false );
 			if ( false !== $cached ) {
+				// What the site read last names the fields for the tokens too.
+				$helpers->remember_custom_field_labels( (array) $cached );
 				return $cached;
 			}
 		}
@@ -142,6 +167,9 @@ class Constant_Contact_Custom_Fields {
 		}
 
 		$custom_fields = $response['data']['custom_fields'];
+
+		$helpers->remember_custom_field_labels( $custom_fields );
+		$helpers->remember_last_read_custom_fields( $custom_fields );
 
 		// Cache the results.
 		automator_update_option( $helpers->get_const( 'OPTION_CUSTOM_FIELDS_REPEATER' ), $custom_fields );

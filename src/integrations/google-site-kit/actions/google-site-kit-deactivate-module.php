@@ -2,6 +2,8 @@
 
 namespace Uncanny_Automator\Integrations\Google_Site_Kit;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
 use Uncanny_Automator\Recipe\Action;
 
 /**
@@ -109,12 +111,26 @@ class Google_Site_Kit_Deactivate_Module extends Action {
 			return false;
 		}
 
-		$active = get_option( Google_Site_Kit_Helpers::ACTIVE_MODULES_OPTION, array() );
-		$active = is_array( $active ) ? $active : array();
+		// Site Kit's own option: its writers don't take our lock, but our read is strict and our write conditional.
+		try {
+			Locked_Option_Change::for_wordpress()->change(
+				Google_Site_Kit_Helpers::ACTIVE_MODULES_OPTION,
+				function ( $stored ) use ( $slug ) {
 
-		if ( in_array( $slug, $active, true ) ) {
-			$active = array_values( array_diff( $active, array( $slug ) ) );
-			update_option( Google_Site_Kit_Helpers::ACTIVE_MODULES_OPTION, $active );
+					$active = is_array( $stored ) ? $stored : array();
+
+					if ( ! in_array( $slug, $active, true ) ) {
+						return $stored;
+					}
+
+					return array_values( array_diff( $active, array( $slug ) ) );
+				},
+				array(),
+				true,
+				false
+			);
+		} catch ( \RuntimeException $unchanged ) {
+			throw Action_Error_Exception::execution_failed( 'The Site Kit module list could not be read or saved, so it was not changed. Try again.' );
 		}
 
 		$this->hydrate_tokens(

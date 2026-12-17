@@ -23,6 +23,17 @@ class Add_Flsupport_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of( array( 'constant' => 'FLUENT_SUPPORT_VERSION' ) );
+	}
+
+	/**
 	 * Only load this integration and its triggers and actions if the related plugin is active
 	 *
 	 * @param $status
@@ -31,7 +42,7 @@ class Add_Flsupport_Integration {
 	 * @return bool
 	 */
 	public function plugin_active() {
-		return defined( 'FLUENT_SUPPORT_VERSION' );
+		return self::dependency()->is_met();
 	}
 
 	/**

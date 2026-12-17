@@ -17,7 +17,9 @@ namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
  *
  * Nothing is ever delivered to a local site, so while it is local: webhook
  * triggers stay off and `register-site-for-webhooks` is never sent (the
- * shared `/v3` caller refuses it before the request), owed trigger
+ * shared `/v3` caller refuses it before the request), no write turns a
+ * connection's trigger intent on (the intent client answers it as the
+ * platform's `409 SITE_IS_LOCAL` before the request), owed trigger
  * subscriptions are settled as not applicable, the move question is never
  * asked (a copy of a local site is a new local site), the staging-copy
  * and sharing controls are hidden, and app actions are never sent as

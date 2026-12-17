@@ -26,6 +26,17 @@ use Uncanny_Automator\App\Plan\Domain\Plan_Levels;
 class License_Resolver extends Abstract_Resolver {
 
 	/**
+	 * The scenario this resolver presents its dependencies with.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return License_Scenario
+	 */
+	protected function create_scenario() {
+		return new License_Scenario( $this->context );
+	}
+
+	/**
 	 * Check if should be evaluated.
 	 *
 	 * @param Dependency_Evaluatable $entity Entity object (Integration, Block, etc)

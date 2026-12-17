@@ -20,6 +20,18 @@ class Sendy_App_Helpers extends App_Helpers {
 	const LIST_TRANSIENT_KEY = 'automator_sendy_lists';
 
 	/**
+	 * The transients Sendy's lists are kept in: every trip empties them (the
+	 * app's connections changed).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_transients() {
+		return array( self::LIST_TRANSIENT_KEY );
+	}
+
+	/**
 	 * Set properties for App Integration framework.
 	 */
 	public function set_properties() {

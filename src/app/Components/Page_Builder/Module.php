@@ -12,6 +12,8 @@ namespace Uncanny_Automator\App\Components\Page_Builder;
 use Uncanny_Automator\App\Presentation\Admin\Page_Builder_Notice;
 
 use Uncanny_Automator\App\Application\Page_Builder\Can_Load_Page_Builder;
+use Uncanny_Automator\App\Infrastructure\Database\Stores\WP_Page_Builder_Content_Store;
+use Uncanny_Automator\App\Infrastructure\Page_Builder\Page_Builder_Content_Presence;
 use Uncanny_Automator\App\Infrastructure\Page_Builder\Page_Builder_Settings;
 use UncannyPageBuilder\Infrastructure\Persistence\SchemaInstallInProgressException;
 use UncannyPageBuilder\Infrastructure\Persistence\SourceTransactionsUnavailableException;
@@ -53,7 +55,7 @@ class Module {
 	 *
 	 * @var string
 	 */
-	const PAGE_OWNERSHIP_META_KEY = '_uncanny_page_builder_owned';
+	const PAGE_OWNERSHIP_META_KEY = WP_Page_Builder_Content_Store::OWNERSHIP_META_KEY;
 
 	/**
 	 * User option that held the fingerprint of the notice this user dismissed
@@ -117,15 +119,27 @@ class Module {
 	private $compatibility;
 
 	/**
+	 * Whether the site holds Page Builder content.
+	 *
+	 * @var Page_Builder_Content_Presence
+	 */
+	private $content;
+
+	/**
 	 * Constructor.
 	 *
 	 * The former Can_Load_Page_Builder argument remains accepted for binary
 	 * compatibility, but presentation policy no longer controls runtime boot.
 	 *
+	 * @since 8.3.0 Takes the content presence the boot gate reads.
+	 *
 	 * @param Can_Load_Page_Builder|Compatibility|null $legacy_gate_or_compatibility Deprecated gate or compatibility policy.
 	 * @param Compatibility|null                       $compatibility               Compatibility policy.
+	 * @param Page_Builder_Content_Presence|null       $content                     Whether the site holds Page Builder content.
 	 */
-	public function __construct( $legacy_gate_or_compatibility = null, ?Compatibility $compatibility = null ) {
+	public function __construct( $legacy_gate_or_compatibility = null, ?Compatibility $compatibility = null, ?Page_Builder_Content_Presence $content = null ) {
+		$this->content = $content ?? new Page_Builder_Content_Presence();
+
 		if ( $legacy_gate_or_compatibility instanceof Compatibility ) {
 			$this->compatibility = $legacy_gate_or_compatibility;
 			return;
@@ -145,6 +159,11 @@ class Module {
 	 */
 	public function register(): void {
 		add_action( 'plugins_loaded', array( $this, 'boot' ), 20 );
+		add_action( 'added_post_meta', array( $this->content, 'ownership_changed' ), 10, 3 );
+		add_action( 'updated_post_meta', array( $this->content, 'ownership_changed' ), 10, 3 );
+		add_action( 'deleted_post_meta', array( $this->content, 'ownership_changed' ), 10, 3 );
+		add_action( 'transition_post_status', array( $this->content, 'status_changed' ), 10, 3 );
+		add_action( 'deleted_post', array( $this->content, 'post_deleted' ), 10, 2 );
 		add_filter( 'site_status_tests', array( $this, 'register_site_health_test' ) );
 		add_filter( 'automator_system_report_get', array( $this, 'add_system_report' ) );
 
@@ -178,8 +197,9 @@ class Module {
 	 */
 	public function boot(): void {
 		try {
-			if ( ! $this->should_boot_page_builder() ) {
-				$this->set_status( 'inactive', 'Page Builder is disabled and no owned pages exist.' );
+			$skip_reason = $this->skip_reason();
+			if ( null !== $skip_reason ) {
+				$this->set_status( 'inactive', $skip_reason );
 				return;
 			}
 
@@ -586,71 +606,119 @@ class Module {
 	}
 
 	/**
-	 * Boot when the setting is enabled or an owned page exists.
+	 * Why this request does without Page Builder, or null when it boots.
 	 *
+	 * With the setting on, every Page Builder surface boots: admin screens,
+	 * AJAX, REST (Page Builder's own routes and the Agent's tools), cron,
+	 * WP-CLI and other command-line PHP, and XML-RPC. So does a page view by
+	 * a signed-in user who can use Page Builder: the toolbar offers them a
+	 * new page from any page. Any other page view boots only when the site
+	 * holds Page Builder content, which is also the whole gate with the
+	 * setting off.
 	 * A failed read must not hide an existing Page Builder page.
 	 *
-	 * @return bool
+	 * @since 8.3.0
+	 *
+	 * @return string|null
 	 */
-	private function should_boot_page_builder(): bool {
+	private function skip_reason(): ?string {
 		try {
-			if ( ( new Page_Builder_Settings() )->is_enabled( true ) ) {
-				return true;
+			$enabled = ( new Page_Builder_Settings() )->is_enabled( true );
+
+			if ( $enabled && ( ! $this->is_page_view() || $this->is_page_builder_user() ) ) {
+				return null;
 			}
 
-			return $this->has_owned_pages();
+			if ( $this->content->has_content() ) {
+				return null;
+			}
 		} catch ( \Throwable $throwable ) {
 			unset( $throwable );
 
-			return true;
+			return null;
 		}
+
+		return $enabled
+			? 'This page view needs no Page Builder: the site holds no Page Builder pages or global parts.'
+			: 'Page Builder is disabled and the site holds no Page Builder pages or global parts.';
 	}
 
 	/**
-	 * Check for an owned page without loading a Page Builder class.
+	 * Whether this request is a visitor's page view.
+	 *
+	 * Decided at plugins_loaded, before WordPress parses the request, so a
+	 * REST request is recognised by its address. An address that only looks
+	 * like one boots Page Builder, which costs time but breaks nothing.
+	 *
+	 * @since 8.3.0
 	 *
 	 * @return bool
-	 * @throws \RuntimeException When WordPress cannot read the ownership state.
 	 */
-	protected function has_owned_pages(): bool {
-		global $wpdb;
-
-		if (
-			! is_object( $wpdb )
-			|| ! isset( $wpdb->posts, $wpdb->postmeta )
-			|| ! method_exists( $wpdb, 'prepare' )
-			|| ! method_exists( $wpdb, 'get_var' )
-		) {
-			throw new \RuntimeException( 'WordPress cannot read Page Builder page ownership.' );
+	private function is_page_view(): bool {
+		if ( $this->is_command_line() || is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+			return false;
 		}
 
-		$query = $wpdb->prepare(
-			"SELECT pages.ID
-			FROM {$wpdb->posts} AS pages
-			INNER JOIN {$wpdb->postmeta} AS ownership ON ownership.post_id = pages.ID
-			WHERE ownership.meta_key = %s
-			AND ownership.meta_value = %s
-			AND pages.post_status IN (%s, %s)
-			LIMIT 1",
-			self::PAGE_OWNERSHIP_META_KEY,
-			'1',
-			'draft',
-			'publish'
-		);
-
-		if ( ! is_string( $query ) ) {
-			throw new \RuntimeException( 'WordPress cannot prepare the Page Builder ownership query.' );
+		foreach ( array( 'WP_CLI', 'XMLRPC_REQUEST', 'REST_REQUEST' ) as $constant ) {
+			if ( defined( $constant ) && constant( $constant ) ) {
+				return false;
+			}
 		}
 
-		// This direct query runs before custom post types register on init.
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$page_id = $wpdb->get_var( $query );
+		return ! $this->is_rest_address();
+	}
 
-		if ( isset( $wpdb->last_error ) && '' !== trim( (string) $wpdb->last_error ) ) {
-			throw new \RuntimeException( 'WordPress cannot read Page Builder page ownership.' );
+	/**
+	 * Whether the request's sign-in cookie belongs to a user who can use Page Builder.
+	 *
+	 * Reads the cookie without setting the current user, which WordPress
+	 * decides later in the request. The capability mirrors Page Builder's
+	 * allowed capability port, so this file never loads a Page Builder class;
+	 * a test holds the two together.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	private function is_page_builder_user(): bool {
+		if ( ! defined( 'LOGGED_IN_COOKIE' ) || empty( $_COOKIE[ LOGGED_IN_COOKIE ] ) ) {
+			return false;
 		}
 
-		return null !== $page_id;
+		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
+
+		return false !== $user_id && user_can( (int) $user_id, 'manage_options' );
+	}
+
+	/**
+	 * Whether PHP runs from the command line, where no visitor views a page.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	protected function is_command_line(): bool {
+		return 'cli' === PHP_SAPI || 'phpdbg' === PHP_SAPI;
+	}
+
+	/**
+	 * Whether the request address is a REST API address.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	private function is_rest_address(): bool {
+		if ( '' !== automator_request_input( 'rest_route' ) ) {
+			return true;
+		}
+
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] )
+			? wp_unslash( $_SERVER['REQUEST_URI'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared against the REST prefix only; never stored or printed.
+			: '';
+		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
+
+		return false !== strpos( trailingslashit( $path ), '/' . trim( rest_get_url_prefix(), '/' ) . '/' );
 	}
 
 	/**

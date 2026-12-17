@@ -10,6 +10,7 @@ use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Site_Regist
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Challenge_Progress;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Registration_Wire;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration_Status;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Value_Objects\Challenge_Blocker;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Sync;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice;
 use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Dismissal;
@@ -24,10 +25,16 @@ use Uncanny_Automator\App\Presentation\Admin\Notices\Notice_Screen;
  * the registration stands, and shows only when an attempt failed on a site
  * that depends on the registration ({@see Registration_Need}): the
  * platform refused it (with its description — the L286 host refusal among
- * them), could not reach this site's challenge endpoint (the URL is named),
- * or the last attempt failed in passing and is being retried. Never after a
- * first 202 — confirming takes seconds — and never for the site-address
- * question, which the drift notice asks.
+ * them), could not reach this site's challenge endpoint (the URL is named,
+ * with who blocked the last check and what to do when the platform said),
+ * or the last attempt failed in passing and is being retried. While an
+ * attempt is being confirmed it shows only once the registration is stalled
+ * ({@see Registration_Status::is_stalled()}): it has stayed unproven across
+ * attempts for longer than {@see Registration_Status::STALLED_AFTER} and the
+ * last check of this site's address failed, so the admin is told why though
+ * a new attempt is running (#10311). A first attempt, which confirms in
+ * seconds, never shows it. Never for the site-address question, which the
+ * drift notice asks.
  *
  * It also shows — the "header" control of Saad's L210 note — while a
  * connection sync is owed and retrying on its own has not done it within its
@@ -125,8 +132,9 @@ final class Site_Registration_Status_Notice extends Notice {
 
 	/**
 	 * Each way a registration can need attention (refused, at this site's
-	 * address too; unreachable, with each thing the last check got; being
-	 * retried), then connections out of sync.
+	 * address too; unreachable, with each thing the last check got and each
+	 * blocker the platform names; stalled while a new attempt is confirmed;
+	 * being retried), then connections out of sync.
 	 *
 	 * @return Notice_Message[]
 	 */
@@ -202,7 +210,7 @@ final class Site_Registration_Status_Notice extends Notice {
 				)
 			),
 		);
-		foreach ( array( 'timeout', 'tls', 'connection_failed', 'host_does_not_resolve', 'unknown_attempt', 'invalid_proof' ) as $check ) {
+		foreach ( array( 'timeout', 'tls', 'connection_failed', 'host_does_not_resolve', 'unknown_attempt', 'invalid_proof', Challenge_Progress::OUTCOME_BAD_ANSWER ) as $check ) {
 			$statuses[] = Registration_Status::of(
 				Registration_Status::UNREACHABLE,
 				array(
@@ -211,6 +219,56 @@ final class Site_Registration_Status_Notice extends Notice {
 				)
 			);
 		}
+		$blockers = array(
+			Challenge_Blocker::CLOUDFLARE_CHALLENGE => 403,
+			Challenge_Blocker::CLOUDFLARE_BLOCK     => 403,
+			Challenge_Blocker::CDN_BLOCK            => 403,
+			Challenge_Blocker::COUNTRY_BLOCK        => 403,
+			Challenge_Blocker::SERVER_FIREWALL      => 406,
+			Challenge_Blocker::BOT_PROTECTION       => 0,
+			Challenge_Blocker::PASSWORD_PROTECTED   => 401,
+			Challenge_Blocker::REST_LOGIN_REQUIRED  => 401,
+			Challenge_Blocker::ROUTE_MISSING        => 404,
+			Challenge_Blocker::SITE_ERROR           => 500,
+			Challenge_Blocker::NOT_WORDPRESS        => 404,
+			Challenge_Blocker::REDIRECT             => 301,
+			Challenge_Blocker::PAGE_INSTEAD         => 0,
+			Challenge_Blocker::OTHER                => 429,
+		);
+		foreach ( $blockers as $blocker => $http_status ) {
+			$statuses[] = Registration_Status::of(
+				Registration_Status::UNREACHABLE,
+				array(
+					'challenge_url' => $url,
+					'reason'        => 0 < $http_status ? Challenge_Progress::OUTCOME_HTTP_STATUS : Challenge_Progress::OUTCOME_BAD_ANSWER,
+					'status'        => $http_status,
+					'blocked_by'    => $blocker,
+					'redirect_to'   => Challenge_Blocker::REDIRECT === $blocker ? 'https://www.example.com' . $path : '',
+				)
+			);
+		}
+		$statuses[] = Registration_Status::of(
+			Registration_Status::PENDING,
+			array(
+				'since'          => time() - 2 * MINUTE_IN_SECONDS,
+				'challenge_url'  => $url,
+				'reason'         => Challenge_Progress::OUTCOME_HTTP_STATUS,
+				'status'         => 403,
+				'blocked_by'     => Challenge_Blocker::CLOUDFLARE_CHALLENGE,
+				'unproven_since' => time() - 7 * HOUR_IN_SECONDS,
+				'stalled'        => true,
+			)
+		);
+		$statuses[] = Registration_Status::of(
+			Registration_Status::PENDING,
+			array(
+				'since'          => time() - 2 * MINUTE_IN_SECONDS,
+				'challenge_url'  => $url,
+				'reason'         => 'timeout',
+				'unproven_since' => time() - 7 * HOUR_IN_SECONDS,
+				'stalled'        => true,
+			)
+		);
 		$statuses[] = Registration_Status::of(
 			Registration_Status::RETRYING,
 			array(

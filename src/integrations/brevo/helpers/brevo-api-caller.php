@@ -2,16 +2,30 @@
 
 namespace Uncanny_Automator\Integrations\Brevo;
 
-use Uncanny_Automator\App_Integrations\Api_Caller;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Platform_Error_Exception;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Caller;
 use Exception;
+
 /**
  * Class Brevo_Api_Caller
  *
  * @package Uncanny_Automator
  *
+ * Each call goes where Brevo_Route says (core's App_V3_Route_Caller):
+ * `/v3/brevo/<route>` on the site's platform connection, or `/v2/brevo` with
+ * the site's `/v2` key while its take-over has not landed or the off-switch
+ * sends it back. The route is decided once per call. Every `/v2` action is a
+ * `/v3` route of the same name, and its body less `action` is the `/v3` body.
+ *
  * @property Brevo_App_Helpers $helpers
  */
-class Brevo_Api_Caller extends Api_Caller {
+class Brevo_Api_Caller extends App_V3_Route_Caller {
+
+	/** Where the calls go with the site's `/v2` key. */
+	const V2_ENDPOINT = 'v2/brevo';
+
+	/** Where the calls go on the site's platform connection. */
+	const V3_ENDPOINT = 'v3/brevo';
 
 	/**
 	 * Set the properties.
@@ -24,6 +38,52 @@ class Brevo_Api_Caller extends Api_Caller {
 	}
 
 	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function v2_endpoint(): string {
+		return self::V2_ENDPOINT;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function v3_endpoint(): string {
+		return self::V3_ENDPOINT;
+	}
+
+	/**
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	protected function helpers_class(): string {
+		return Brevo_App_Helpers::class;
+	}
+
+	/**
+	 * The account Brevo names: its company and the account email, read on the route the call takes. The gate that
+	 * deletes the `/v2` key compares it on both paths ({@see Brevo_Local_Token}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array{company: string, email: string}
+	 * @throws Exception When Brevo, or the platform, refuses the read.
+	 */
+	public function read_account() {
+		$response = $this->api_request( 'get_account' );
+		$data     = is_array( $response['data'] ?? null ) ? $response['data'] : array();
+
+		return array(
+			'company' => is_string( $data['companyName'] ?? null ) ? $data['companyName'] : '',
+			'email'   => is_string( $data['email'] ?? null ) ? $data['email'] : '',
+		);
+	}
+
+	/**
 	 * Get account info.
 	 *
 	 * @param  array $account - Default account data.
@@ -32,14 +92,17 @@ class Brevo_Api_Caller extends Api_Caller {
 	 */
 	public function get_account_info( $account ) {
 
+		// The route the call goes on decides how an IP block is read.
+		$on_v3 = $this->on_v3();
+
 		// Get account from API.
 		try {
 			$response = $this->api_request( 'get_account' );
 		} catch ( Exception $e ) {
 			$error_message = $e->getMessage();
 
-			// Check if this is an IP blocking error.
-			if ( false !== strpos( $error_message, 'unrecognised' ) ) {
+			// Brevo blocks the platform's IP address.
+			if ( self::is_address_refusal( $e, $on_v3 ) ) {
 				$account['error'] = 'unauthorized-ip';
 				return $account;
 			}
@@ -60,13 +123,51 @@ class Brevo_Api_Caller extends Api_Caller {
 			if ( 'unauthorized' === $response['data']['code'] ) {
 				$account['status'] = '';
 				// Check if error is in regards to IP address.
-				$account['error'] = false !== strpos( $response['data']['error'], 'unrecognised' )
+				$account['error'] = self::names_unrecognised_address( (string) ( $response['data']['error'] ?? '' ) )
 					? 'unauthorized-ip'
 					: $this->helpers->get_invalid_key_message() . $this->helpers->get_credentials();
 			}
 		}
 
 		return $account;
+	}
+
+	/**
+	 * Whether a failed call is Brevo blocking the platform's IP address. On `/v3` the platform says so by the reason
+	 * `vendor_address_refused` on every answer to it; its words are never read to decide, and an answer without that
+	 * reason (Brevo down, a key Brevo refused for another reason) is no IP block. On `/v2` Brevo's own words name the
+	 * address `unrecognised`.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param \Throwable $error The failure.
+	 * @param bool       $on_v3 Whether the call went on `/v3`.
+	 *
+	 * @return bool
+	 */
+	public static function is_address_refusal( \Throwable $error, $on_v3 = false ) {
+		if ( ! $on_v3 ) {
+			return self::names_unrecognised_address( $error->getMessage() );
+		}
+
+		for ( $cause = $error; null !== $cause; $cause = $cause->getPrevious() ) {
+			if ( $cause instanceof Platform_Error_Exception ) {
+				return 'vendor_address_refused' === $cause->failure()->reason();
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether Brevo's words name an unrecognised address, in either spelling: the `/v2` reading only.
+	 *
+	 * @param string $words Brevo's words, as a `/v2` answer carries them.
+	 *
+	 * @return bool
+	 */
+	private static function names_unrecognised_address( $words ) {
+		return false !== stripos( $words, 'unrecognised' ) || false !== stripos( $words, 'unrecognized' );
 	}
 
 	/**
@@ -82,7 +183,14 @@ class Brevo_Api_Caller extends Api_Caller {
 			'identifier' => $identifier,
 		);
 
-		$response = $this->api_request( $body, null, array( 'exclude_error_check' => true ) );
+		// A lookup, not the action's own call: on /v3 a call without action data is logged under the bound action, and
+		// Resend replays an action's first logged call, so the lookup is sent with no action bound.
+		$owner = $this->set_owner_action( null );
+		try {
+			$response = $this->api_request( $body, null, array( 'exclude_error_check' => true ) );
+		} finally {
+			$this->set_owner_action( $owner );
+		}
 
 		return ! empty( $response['data']['id'] ) ? $response['data'] : false;
 	}
@@ -468,18 +576,15 @@ class Brevo_Api_Caller extends Api_Caller {
 	}
 
 	/**
-	 * Check response for errors.
+	 * Check a `/v2` response for errors, in Brevo's words. On `/v3` the shared caller tells the refusal, with Brevo's
+	 * own words in it.
 	 *
 	 * @param  mixed $response
 	 * @param  array $args - Any additional args passed to the caller
 	 *
-	 * @todo - Update to use newer error handling register_error_messages()
-	 * Right now this just overrides the default handling in the abstract and is untested
-	 *
 	 * @return void
 	 */
-	public function check_for_errors( $response, $args = array() ) {
-
+	protected function check_for_v2_errors( $response, $args ) {
 		if ( ! empty( $response['data']['error'] ) ) {
 			throw new Exception( esc_html( $response['data']['error'] ), 400 );
 		}
@@ -489,12 +594,18 @@ class Brevo_Api_Caller extends Api_Caller {
 			if ( 'unauthorized' === $response['data']['code'] ) {
 				// Check for IP whitelist blocking in the message
 				$error_message = isset( $response['data']['message'] ) ? $response['data']['message'] : '';
-				if ( false !== strpos( $error_message, 'unrecognised' ) ) {
+				if ( self::names_unrecognised_address( (string) $error_message ) ) {
+					// Brevo's own words close the message: they are what reads it as an IP block (is_address_refusal()),
+					// so the settings page shows the button that lists the addresses.
 					throw new Exception(
 						sprintf(
 							// translators: %s: Link to Brevo security page
-							esc_html_x( 'Brevo request blocked due to unknown IP address. Please [visit Security → Authorized IPs](%s) to deactivate blocking.', 'Brevo', 'uncanny-automator' ),
+							esc_html_x( "Brevo blocked this request because it came from an IP address your Brevo account doesn't allow. Add the platform's IP addresses to Brevo's authorised IPs (the Brevo settings page in Automator shows them), or [turn off blocking under Security → Authorized IPs](%s).", 'Brevo', 'uncanny-automator' ),
 							esc_url( $this->helpers->get_const( 'BREVO_IP_SECURITY_LINK' ) )
+						) . ' ' . sprintf(
+							// translators: %s: Brevo's own error message
+							esc_html_x( 'Brevo said: %s', 'Brevo', 'uncanny-automator' ),
+							esc_html( $error_message )
 						),
 						400
 					);

@@ -228,4 +228,26 @@ class Lead_Created extends \Uncanny_Automator\Recipe\App_Trigger {
 		return $entry_form_id === $selected_form_id
 			&& $entry_page_id === $selected_page_id;
 	}
+
+	/**
+	 * The lead, this recipe and this trigger: a lead that runs again is charged once. A lead's id names one lead, so it
+	 * stands where other apps' triggers use the platform's event id (here the platform's is the lead's id too). No key
+	 * without one.
+	 *
+	 * @param array $trigger   The trigger that is completing.
+	 * @param array $hook_args The hook's arguments: the lead's change value under `data.data`.
+	 *
+	 * @return string|null
+	 */
+	protected function charge_key( $trigger, $hook_args ) {
+		$lead_id    = $hook_args[0]['data']['data']['leadgen_id'] ?? null;
+		$recipe_id  = absint( $this->recipe_id );
+		$trigger_id = absint( $trigger['ID'] ?? 0 );
+
+		if ( ! Facebook_Lead_Ads_App_Helpers::is_graph_id( $lead_id ) || 1 > $recipe_id || 1 > $trigger_id ) {
+			return null;
+		}
+
+		return $lead_id . ':' . $recipe_id . ':' . $trigger_id;
+	}
 }

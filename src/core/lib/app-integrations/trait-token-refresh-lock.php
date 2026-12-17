@@ -283,4 +283,139 @@ trait Token_Refresh_Lock {
 
 		return time() > ( $expires_at - $buffer );
 	}
+
+	/**
+	 * The credentials another request stored since these were read, when it rotated the refresh token.
+	 *
+	 * The refresh lock is a transient and the credentials are read before it is taken, so a request can hold
+	 * credentials another request has already replaced. Refreshing with the old refresh token then fails, or
+	 * overwrites the newer pair. A caller checks here, inside the lock and before its HTTP call, and uses what is
+	 * stored when it is returned.
+	 *
+	 * The stored credentials are adopted only when they belong to the same account: every identity key the held
+	 * credentials carry (the organizer, the email, the user) matches. A grant for another account, one that was
+	 * disconnected, and a stored value the database did not answer for all stop the refresh with an exception, so the
+	 * OAuth call is never made without a stored grant that was read.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array    $used          The credentials the request holds.
+	 * @param string[] $identity_keys The keys naming the account the credentials belong to.
+	 *
+	 * @return array|null The stored credentials when their refresh token is another one; null when it is the same one.
+	 * @throws \RuntimeException When the stored grant could not be read, is gone, or belongs to another account.
+	 */
+	protected function credentials_rotated_since( array $used, array $identity_keys = array() ) {
+
+		$stored = $this->read_stored_credentials()['credentials'];
+
+		if ( array() === $stored ) {
+			throw new \RuntimeException( 'The credentials were removed while they were refreshed.' );
+		}
+
+		$this->require_same_account( $used, $stored, $identity_keys );
+
+		$used_token   = (string) ( $used['refresh_token'] ?? '' );
+		$stored_token = (string) ( $stored['refresh_token'] ?? '' );
+
+		return '' !== $used_token && '' !== $stored_token && ! hash_equals( $used_token, $stored_token ) ? $stored : null;
+	}
+
+	/**
+	 * Stop when the stored credentials belong to another account than the held ones: every identity key the held
+	 * credentials carry (the organizer, the email, the user) must match.
+	 *
+	 * @param array    $used          The credentials the request holds.
+	 * @param array    $stored        The credentials stored now.
+	 * @param string[] $identity_keys The keys naming the account.
+	 *
+	 * @return void
+	 * @throws \RuntimeException When the account differs.
+	 */
+	private function require_same_account( array $used, array $stored, array $identity_keys ) {
+		foreach ( $identity_keys as $key ) {
+			if ( isset( $used[ $key ] ) && '' !== $used[ $key ] && ( $stored[ $key ] ?? null ) != $used[ $key ] ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- Identity values compare by value (a user array, a key as string or number).
+				throw new \RuntimeException( 'The connected account changed while the credentials were refreshed.' );
+			}
+		}
+	}
+
+	/**
+	 * Store the credentials a refresh returned, built from what is stored now, never from what was read before the HTTP call.
+	 *
+	 * The new value is written only while the stored one is the one it was built from, and a lost race reads again,
+	 * checks the account again and builds again; nothing is forced over another request's write. When the stored
+	 * refresh token is no longer the one this request refreshed with, another request refreshed first and its
+	 * credentials are kept as they are. A grant that was removed meanwhile is not written back. Credentials only
+	 * WordPress's own options hold (the key an earlier release wrote) are moved into Automator's store by the same
+	 * conditional write, which fails when a row appeared meanwhile.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array    $used          The credentials the refresh was made with.
+	 * @param string[] $identity_keys The keys naming the account the credentials belong to.
+	 * @param callable $build         Takes the stored credentials and returns the credentials to store.
+	 *
+	 * @return array The credentials now stored.
+	 * @throws \RuntimeException When the stored credentials could not be read, were removed, belong to another account, or kept changing; nothing was forced.
+	 */
+	protected function store_refreshed_credentials( array $used, array $identity_keys, callable $build ) {
+
+		$option             = $this->helpers->get_credentials_option_name();
+		$used_refresh_token = (string) ( $used['refresh_token'] ?? '' );
+
+		for ( $attempt = 0; $attempt < 3; $attempt++ ) {
+			$read   = $this->read_stored_credentials();
+			$stored = $read['credentials'];
+
+			if ( array() === $stored ) {
+				throw new \RuntimeException( 'The credentials were removed while they were refreshed.' );
+			}
+
+			// Checked on every attempt: another account may have signed in while the platform was asked.
+			$this->require_same_account( $used, $stored, $identity_keys );
+
+			$stored_token = (string) ( $stored['refresh_token'] ?? '' );
+			if ( '' !== $used_refresh_token && '' !== $stored_token && ! hash_equals( $used_refresh_token, $stored_token ) ) {
+				return $stored;
+			}
+
+			$new = $build( $stored );
+
+			if ( automator_options()->update_option_if_unchanged( $option, $new, $read['raw'] ) ) {
+				return $new;
+			}
+		}
+
+		throw new \RuntimeException( 'The credentials changed while they were refreshed.' );
+	}
+
+	/**
+	 * The credentials as the database holds them now: Automator's own store, else the key an earlier release wrote in
+	 * WordPress's options (the read looks at both). Nothing stored at all is an empty array.
+	 *
+	 * @return array{raw: string|null, credentials: array}
+	 * @throws \RuntimeException When the database did not answer.
+	 */
+	private function read_stored_credentials() {
+
+		$option = $this->helpers->get_credentials_option_name();
+
+		automator_options()->forget_cached( $option );
+		$raw = automator_options()->get_stored_value_strictly( $option );
+
+		if ( null === $raw ) {
+			return array(
+				'raw'         => null,
+				'credentials' => array(),
+			);
+		}
+
+		$credentials = \Uncanny_Automator\Automator_Option_Formatter::format_value( $raw, null, null, $option );
+
+		return array(
+			'raw'         => $raw,
+			'credentials' => is_array( $credentials ) ? $credentials : array(),
+		);
+	}
 }

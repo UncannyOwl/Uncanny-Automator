@@ -35,6 +35,11 @@ abstract class Action {
 	use \Uncanny_Automator\Item_Requirements;
 
 	/**
+	 * One object per action: per class, or per code for a class that stands for many codes.
+	 */
+	use Item_Code_Identity;
+
+	/**
 	 * Action Conditions. This trait handles action conditions. This is where action conditionally executes. For
 	 * example, a form ID has to be matched, a specific field needs to have a certain value.
 	 */
@@ -115,6 +120,15 @@ abstract class Action {
 	protected $maybe_parsed;
 
 	/**
+	 * Whether do_action() is running a step on this object.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var bool
+	 */
+	private $is_running_step = false;
+
+	/**
 	 * dependencies
 	 *
 	 * Use this variable for dependency injection.
@@ -175,13 +189,11 @@ abstract class Action {
 	 */
 	final public function __construct( ...$args ) {
 
-		// Prevent double-instantiation — Free and Pro may both try to load the same action.
-		static $instantiated = array();
-		$fqcn                = static::class;
-		if ( isset( $instantiated[ $fqcn ] ) ) {
+		// One object per item: per class, or per code for a class that stands for many codes
+		// (Item_Code_Identity). Free and Pro may both try to load the same action.
+		if ( ! $this->claim_item_identity() ) {
 			return;
 		}
-		$instantiated[ $fqcn ] = true;
 
 		$this->dependencies = $args;
 
@@ -189,6 +201,10 @@ abstract class Action {
 		$this->set_helpers_from_dependencies( $this->dependencies );
 
 		$this->setup_action();
+
+		if ( ! $this->is_built_for_its_code( $this->get_action_code() ) ) {
+			return;
+		}
 
 		add_filter( 'automator_actions', array( $this, 'register_action' ) );
 
@@ -307,6 +323,19 @@ abstract class Action {
 	}
 
 	/**
+	 * The node-test provider for this action, or null when it offers no tests in the recipe builder.
+	 *
+	 * An action that offers tests overrides this with its provider's class name.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string|null
+	 */
+	public function node_test_provider(): ?string {
+		return null;
+	}
+
+	/**
 	 * add_log_error
 	 *
 	 * Any errors added using this method will display in the error log if the action failed.
@@ -402,36 +431,50 @@ abstract class Action {
 	 */
 	public function do_action( $user_id, $action_data, $recipe_id, $args ) {
 
-		// Clear errors in case there are some left from a previous action.
-		$this->errors            = array();
-		$this->structured_errors = array();
+		// A step can run another step of this same action before it ends: give the outer step its values back.
+		$is_inner_step = $this->is_running_step;
+		$outer_parsed  = $this->maybe_parsed;
 
-		$this->user_id     = $user_id;
-		$this->action_data = $action_data;
-		$this->recipe_id   = $recipe_id;
-		$this->args        = $args;
-
-		do_action( 'automator_before_process_action', $this->user_id, $this->action_data, $this->recipe_id, $this->args );
-
-		$this->maybe_parsed                = $this->maybe_parse_tokens( $this->user_id, $this->action_data, $this->recipe_id, $this->args );
-		$this->action_data['maybe_parsed'] = $this->maybe_parsed;
+		$this->is_running_step = true;
 
 		try {
-			$result = $this->process_action( $this->user_id, $this->action_data, $this->recipe_id, $this->args, $this->maybe_parsed );
-		} catch ( Action_Error_Exception $e ) {
-			$result = false;
-			$this->add_error( $e->to_action_error() );
-		} catch ( \Error $e ) {
-			$result = false;
-			$this->add_log_error( $e->getMessage() );
-		} catch ( \Exception $e ) {
-			$result = false;
-			$this->add_log_error( $e->getMessage() );
+			// Clear errors in case there are some left from a previous action.
+			$this->errors            = array();
+			$this->structured_errors = array();
+
+			$this->user_id     = $user_id;
+			$this->action_data = $action_data;
+			$this->recipe_id   = $recipe_id;
+			$this->args        = $args;
+
+			do_action( 'automator_before_process_action', $this->user_id, $this->action_data, $this->recipe_id, $this->args );
+
+			$this->maybe_parsed                = $this->maybe_parse_tokens( $this->user_id, $this->action_data, $this->recipe_id, $this->args );
+			$this->action_data['maybe_parsed'] = $this->maybe_parsed;
+
+			try {
+				$result = $this->process_action( $this->user_id, $this->action_data, $this->recipe_id, $this->args, $this->maybe_parsed );
+			} catch ( Action_Error_Exception $e ) {
+				$result = false;
+				$this->add_error( $e->to_action_error() );
+			} catch ( \Error $e ) {
+				$result = false;
+				$this->add_log_error( $e->getMessage() );
+			} catch ( \Exception $e ) {
+				$result = false;
+				$this->add_log_error( $e->getMessage() );
+			}
+
+			$this->complete_from_result( $this->settle_result( $result ) );
+
+			do_action( 'automator_after_process_action', $this->user_id, $this->action_data, $this->recipe_id, $this->args, $this->maybe_parsed );
+		} finally {
+			$this->is_running_step = $is_inner_step;
+
+			if ( $is_inner_step ) {
+				$this->maybe_parsed = $outer_parsed;
+			}
 		}
-
-		$this->complete_from_result( $this->settle_result( $result ) );
-
-		do_action( 'automator_after_process_action', $this->user_id, $this->action_data, $this->recipe_id, $this->args, $this->maybe_parsed );
 	}
 
 	/**

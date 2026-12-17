@@ -1,31 +1,28 @@
 <?php
 
-namespace Uncanny_Automator;
+namespace Uncanny_Automator\Integrations\Konnectz_It;
 
-class KONNECTZ_IT_SENDWEBHOOK {
+use Uncanny_Automator\Recipe\Webhook_Action;
 
-	use Recipe\Actions;
-
-	use Recipe\Webhooks;
-
-	public function __construct() {
-
-		$this->setup_action();
-	}
+/**
+ * Class KONNECTZ_IT_SENDWEBHOOK
+ *
+ * KonnectzIT's send-webhook action. Sending and logging are inherited from Webhook_Action.
+ *
+ * @package Uncanny_Automator
+ */
+class KONNECTZ_IT_SENDWEBHOOK extends Webhook_Action {
 
 	/**
-	 * Setting up Webhook trigger
+	 * Set up the action.
 	 *
 	 * @return void
 	 */
 	protected function setup_action() {
 
 		$this->set_integration( 'KONNECTZ_IT' );
-
 		$this->set_action_code( 'KONNECTZ_IT_SENDWEBHOOK' );
-
 		$this->set_action_meta( 'KONNECTZ_IT_SENDWEBHOOK_META' );
-
 		$this->set_author( 'Uncanny Automator' );
 
 		$this->set_support_link(
@@ -37,28 +34,18 @@ class KONNECTZ_IT_SENDWEBHOOK {
 
 		$this->set_requires_user( false );
 
-		/* translators: Action - Uncanny Automator */
 		$this->set_sentence(
 			sprintf(
-			/* translators: Trigger sentence */
-				esc_attr_x( 'Send data to KonnectzIT {{webhook:%1$s}}', 'Konnectz It', 'uncanny-automator' ),
+				/* translators: %1$s: the webhook */
+				esc_html_x( 'Send data to KonnectzIT {{webhook:%1$s}}', 'Konnectz It', 'uncanny-automator' ),
 				$this->get_action_meta()
 			)
 		);
 
-		/* translators: Action - Uncanny Automator */
 		$this->set_readable_sentence(
-			esc_attr_x( 'Send data to KonnectzIT {{webhook}}', 'Konnectz It', 'uncanny-automator' )
-		);
-
-		$this->set_options_group(
-			Automator()->send_webhook->fields->options_group(
-				$this->get_action_meta()
-			)
+			esc_html_x( 'Send data to KonnectzIT {{webhook}}', 'Konnectz It', 'uncanny-automator' )
 		);
 
 		$this->set_background_processing( true );
-
-		$this->register_action();
 	}
 }

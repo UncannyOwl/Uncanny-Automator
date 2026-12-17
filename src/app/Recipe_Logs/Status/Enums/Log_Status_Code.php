@@ -8,7 +8,7 @@ namespace Uncanny_Automator\App\Recipe_Logs\Status\Enums;
  *
  * The KNOWN recipe-log status codes: the frontend fixture's 21 codes
  * (`src/assets/src/domains/recipe/types/__fixtures__/recipe-log-status.ts`)
- * plus the backend-only `blocked-on-dependency`. OPEN SET — the wire
+ * plus the backend-only `blocked-on-dependency` and `outcome-unknown`. OPEN SET — the wire
  * contract lets the backend introduce codes without a frontend change (the
  * frontend never branches on `code`, only on phase). This class enumerates
  * the known vocabulary so producers reference constants instead of magic
@@ -175,6 +175,18 @@ final class Log_Status_Code {
 	const BLOCKED_ON_DEPENDENCY = 'blocked-on-dependency';
 
 	/**
+	 * The platform could not say whether the action's write reached the app
+	 * (OUTCOME_UNKNOWN). Unresolved: neither failed nor completed.
+	 * Backend-only code (Automator_Status::OUTCOME_UNKNOWN); legal on the wire
+	 * via the open-code rule, and read by phase like any other.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var string
+	 */
+	const OUTCOME_UNKNOWN = 'outcome-unknown';
+
+	/**
 	 * All known codes, in contract-table order (spec §6).
 	 *
 	 * @return array<int, string>
@@ -203,6 +215,7 @@ final class Log_Status_Code {
 			self::CONDITION_NOT_MET,
 			self::CONDITION_NOT_EVALUATED,
 			self::BLOCKED_ON_DEPENDENCY,
+			self::OUTCOME_UNKNOWN,
 		);
 	}
 }

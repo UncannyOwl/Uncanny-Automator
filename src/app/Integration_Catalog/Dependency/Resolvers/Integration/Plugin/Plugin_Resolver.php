@@ -38,6 +38,17 @@ use Uncanny_Automator\App\Integration_Catalog\Dependency\Stated_Row_Id;
 class Plugin_Resolver extends Abstract_Resolver {
 
 	/**
+	 * The scenario this resolver presents its dependencies with.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Plugin_Scenario
+	 */
+	protected function create_scenario() {
+		return new Plugin_Scenario( $this->context );
+	}
+
+	/**
 	 * The key in an item's answer naming the integration the plugin it needs belongs to, when that is not the item's
 	 * own (Automator's, for an item that needs a newer Automator). Its row shows that integration's developer and icon.
 	 *

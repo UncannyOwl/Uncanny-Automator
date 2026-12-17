@@ -40,6 +40,18 @@ class Active_Campaign_App_Helpers extends App_Helpers {
 	////////////////////////////////////////////////////
 
 	/**
+	 * The transients ActiveCampaign's tags, lists and fields are kept in: every trip empties them (the
+	 * app's connections changed).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_transients() {
+		return array( 'ua_ac_tag_list', 'ua_ac_list_group', 'ua_ac_contact_fields_list', 'ua_ac_contact_fields_list_action_fields' );
+	}
+
+	/**
 	 * Set properties.
 	 *
 	 * @return void

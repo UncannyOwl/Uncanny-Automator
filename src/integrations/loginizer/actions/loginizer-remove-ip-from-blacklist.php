@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Loginizer;
 
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
 use Uncanny_Automator\Recipe\Action;
 
 /**
@@ -96,7 +97,11 @@ class Loginizer_Remove_Ip_From_Blacklist extends Action {
 		}
 
 		// A no-match is a no-op, not a failure — the desired end state is reached.
-		$removed = $this->item_helpers->remove_ip( Loginizer_Helpers::BLACKLIST, $ip );
+		try {
+			$removed = $this->item_helpers->remove_ip( Loginizer_Helpers::BLACKLIST, $ip );
+		} catch ( \RuntimeException $unchanged ) {
+			throw Action_Error_Exception::execution_failed( 'The Loginizer list could not be read or saved, so it was not changed. Try again.' );
+		}
 
 		$this->hydrate_tokens(
 			array(

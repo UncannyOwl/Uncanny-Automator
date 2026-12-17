@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Popup_Maker;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Uncanny_Automator\Integration;
 
 /**
@@ -209,47 +210,62 @@ class Pm_Integration extends Integration {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$popup_settings = $wpdb->get_results( "SELECT post_id, meta_value as settings FROM $wpdb->postmeta WHERE meta_key = 'popup_settings'" );
 
+		// A scan the database did not answer is not "no popups": try again on the next request.
+		if ( ! is_array( $popup_settings ) || '' !== (string) $wpdb->last_error ) {
+			return;
+		}
+
 		if ( empty( $popup_settings ) ) {
 			automator_update_option( 'automator_popup_maker_migrated', 'yes', true );
 
 			return;
 		}
 
+		$all_migrated = true;
+
 		foreach ( $popup_settings as $popup ) {
 
-			$popup_id = $popup->post_id;
-			$settings = automator_safe_unserialize( $popup->settings );
+			// Each popup's settings are changed from what the database holds now, so a recipe link saved since the scan stays.
+			try {
+				Locked_Option_Change::change_meta(
+					'post',
+					absint( $popup->post_id ),
+					'popup_settings',
+					static function ( $settings ) {
 
-			if ( ! isset( $settings['triggers'] ) ) {
-				continue;
+						if ( ! is_array( $settings ) || ! isset( $settings['triggers'] ) ) {
+							return $settings;
+						}
+
+						foreach ( $settings['triggers'] as $k => $trigger ) {
+							if ( 'automator' !== ( $trigger['type'] ?? '' ) || empty( $trigger['settings']['recipe'] ) ) {
+								continue;
+							}
+
+							foreach ( $trigger['settings']['recipe'] as $recipe ) {
+								$settings['triggers'][] = array(
+									'type'     => 'auto_open',
+									'settings' => array(
+										'delay'  => '500',
+										'recipe' => array( $recipe ),
+									),
+								);
+							}
+
+							unset( $settings['triggers'][ $k ] );
+						}
+
+						return $settings;
+					}
+				);
+			} catch ( \RuntimeException $unchanged ) {
+				// One popup that cannot be read or kept does not stop the rest; the migration is not marked done, so the next request tries it again.
+				$all_migrated = false;
 			}
+		}
 
-			foreach ( $settings['triggers'] as $k => $trigger ) {
-				if ( 'automator' !== $trigger['type'] ) {
-					continue;
-				}
-				if ( ! isset( $trigger['settings']['recipe'] ) ) {
-					continue;
-				}
-				if ( empty( $trigger['settings']['recipe'] ) ) {
-					continue;
-				}
-
-				$recipes = $trigger['settings']['recipe'];
-
-				foreach ( $recipes as $recipe ) {
-					$settings['triggers'][] = array(
-						'type'     => 'auto_open',
-						'settings' => array(
-							'delay'  => '500',
-							'recipe' => array( $recipe ),
-						),
-					);
-				}
-
-				unset( $settings['triggers'][ $k ] );
-				update_post_meta( $popup_id, 'popup_settings', $settings );
-			}
+		if ( ! $all_migrated ) {
+			return;
 		}
 
 		automator_update_option( 'automator_popup_maker_migrated', 'yes', true );

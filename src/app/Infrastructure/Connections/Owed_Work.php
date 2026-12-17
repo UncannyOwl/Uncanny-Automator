@@ -10,7 +10,10 @@ namespace Uncanny_Automator\App\Infrastructure\Connections;
  * Durable (three options, so it survives the request and a cache flush) and
  * self-driving: while the work is owed it owns exactly one WP-Cron single
  * event on its hook, due now the first time and further out after each
- * failure (1, 5, 15 minutes, then hourly). A signal that the work is owed
+ * failure (1, 5, 15 minutes, then hourly), or when the failed answer said to
+ * try again, never sooner than a minute. Work that did its attempt but
+ * watches for a change is owed again an hour on, as no failure
+ * ({@see again_later()}). A signal that the work is owed
  * again never brings a backed-off retry forward, so a burst of signals costs
  * one attempt, not one per signal. The ladder starts again only once the work
  * settles.
@@ -44,27 +47,42 @@ final class Owed_Work {
 	private $cron_hook;
 
 	/**
-	 * @param string $name      Names the work's options: `automator_platform_{$name}_*`.
-	 * @param string $cron_hook The WP-Cron hook that performs the work.
+	 * @var string|null
 	 */
-	public function __construct( string $name, string $cron_hook ) {
+	private $runner;
+
+	/**
+	 * @param string      $name      Names the work's options: `automator_platform_{$name}_*`.
+	 * @param string      $cron_hook The WP-Cron hook that performs the work.
+	 * @param string|null $runner    The class of the work's {@see Owed_Work_Runner}, which core registers on every
+	 *                               request while the work is owed ({@see Owed_Work_Runners}), for work whose app may
+	 *                               not be loaded when it is due. Null for work whose hook is always registered.
+	 */
+	public function __construct( string $name, string $cron_hook, ?string $runner = null ) {
 
 		$this->name      = $name;
 		$this->cron_hook = $cron_hook;
+		$this->runner    = $runner;
 	}
 
 	/**
 	 * Record that the work is owed and make sure an attempt is scheduled —
-	 * now, unless a retry is already waiting.
+	 * now (or after the caller's initial delay), unless a retry is already waiting.
 	 *
+	 * @param int $initial_delay Seconds of first-attempt jitter; existing debt keeps its deadline.
 	 * @return void
 	 */
-	public function owe(): void {
+	public function owe( int $initial_delay = 0 ): void {
 
 		if ( ! $this->is_owed() ) {
 			automator_update_option( $this->option( 'owed_at' ), time() );
 			automator_update_option( $this->option( 'attempts' ), 0 );
-			automator_update_option( $this->option( 'next_at' ), time() );
+			automator_update_option( $this->option( 'next_at' ), time() + max( 0, $initial_delay ) );
+		}
+
+		// No event is scheduled for a runner that is not enrolled: the next time the work is owed enrolls it again.
+		if ( ! $this->enroll() ) {
+			return;
 		}
 
 		if ( false === wp_next_scheduled( $this->cron_hook ) ) {
@@ -74,23 +92,82 @@ final class Owed_Work {
 
 	/**
 	 * An attempt failed: the work stays owed and the next attempt waits the
-	 * next rung of the ladder.
+	 * next rung of the ladder. When the answer said when to try again (its
+	 * `Retry-After`), the next attempt waits that instead, sooner or later than
+	 * the rung, but never sooner than the ladder's first rung. Either way the
+	 * attempt counts.
 	 *
+	 * @param int $retry_after Seconds the answer said to wait; 0 when it named none.
 	 * @return void
 	 */
-	public function failed(): void {
+	public function failed( int $retry_after = 0 ): void {
 
 		if ( ! $this->is_owed() ) {
 			automator_update_option( $this->option( 'owed_at' ), time() );
 		}
 
 		$attempts = (int) automator_get_option( $this->option( 'attempts' ), 0 ) + 1;
-		$next_at  = time() + self::LADDER[ min( $attempts, count( self::LADDER ) ) - 1 ];
+		$wait     = 0 < $retry_after ? max( self::LADDER[0], $retry_after ) : self::LADDER[ min( $attempts, count( self::LADDER ) ) - 1 ];
+		$next_at  = time() + $wait;
 
 		automator_update_option( $this->option( 'attempts' ), $attempts );
 		automator_update_option( $this->option( 'next_at' ), $next_at );
 
-		$this->schedule( $next_at );
+		if ( $this->enroll() ) {
+			$this->schedule( $next_at );
+		}
+	}
+
+	/**
+	 * The attempt did its work, but the work is owed again: what it watches
+	 * for has not happened yet. The next attempt waits the ladder's last rung
+	 * (an hour) and counts no failure, so the work never reads as overdue
+	 * while it watches, and a later failure starts on the first rung.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function again_later(): void {
+
+		$next_at = time() + self::LADDER[ count( self::LADDER ) - 1 ];
+
+		if ( ! $this->is_owed() ) {
+			automator_update_option( $this->option( 'owed_at' ), time() );
+		}
+
+		automator_update_option( $this->option( 'attempts' ), 0 );
+		automator_update_option( $this->option( 'next_at' ), $next_at );
+
+		if ( $this->enroll() ) {
+			$this->schedule( $next_at );
+		}
+	}
+
+	/**
+	 * A person is waiting on the work (turning triggers on): a first attempt
+	 * that only its initial jitter or a watch's hour holds back is due now,
+	 * and its one event moves to now, so WP-Cron runs it too, not only the
+	 * next request that runs due work. A failed attempt's wait, the ladder's
+	 * or the one the answer named, is never shortened, so a person retrying a
+	 * refused save never hurries the platform past its own Retry-After. Work
+	 * nobody owes stays unowed.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return void
+	 */
+	public function hurry(): void {
+
+		if ( ! $this->is_owed() || 0 < (int) automator_get_option( $this->option( 'attempts' ), 0 ) ) {
+			return;
+		}
+
+		$now = time();
+
+		automator_update_option( $this->option( 'next_at' ), $now );
+
+		$this->schedule( $now );
 	}
 
 	/**
@@ -103,6 +180,7 @@ final class Owed_Work {
 		automator_delete_option( $this->option( 'owed_at' ) );
 		automator_delete_option( $this->option( 'attempts' ) );
 		automator_delete_option( $this->option( 'next_at' ) );
+		( new Owed_Work_Runners() )->dismiss( $this->name );
 		wp_clear_scheduled_hook( $this->cron_hook );
 	}
 
@@ -146,6 +224,16 @@ final class Owed_Work {
 	private function next_at(): int {
 
 		return (int) automator_get_option( $this->option( 'next_at' ), 0 );
+	}
+
+	/**
+	 * Keep the work's runner registered on every request while the work is owed.
+	 *
+	 * @return bool Whether the runner is enrolled (true when the work has none).
+	 */
+	private function enroll(): bool {
+
+		return null === $this->runner || ( new Owed_Work_Runners() )->enroll( $this->name, $this->cron_hook, $this->runner );
 	}
 
 	/**

@@ -85,9 +85,25 @@ class Discord_Member_Encryption_Migration extends Migration {
 		// Encrypt user data stored in credentials.
 		$credentials = $this->helpers->get_credentials();
 		if ( ! is_string( $credentials['user'] ) ) {
-			$encrypted_user      = $this->helpers->encrypt_data( $credentials['user'], $credentials['discord_id'], 'user' );
-			$credentials['user'] = $encrypted_user;
-			automator_update_option( $this->helpers->get_const( 'CREDENTIALS' ), $credentials );
+			$encrypted_user = $this->helpers->encrypt_data( $credentials['user'], $credentials['discord_id'], 'user' );
+			try {
+				$this->helpers->change_stored_option(
+					$this->helpers->get_const( 'CREDENTIALS' ),
+					function ( $stored ) use ( $encrypted_user ) {
+						$stored = is_array( $stored ) ? $stored : array();
+						if ( isset( $stored['user'] ) && ! is_string( $stored['user'] ) ) {
+							$stored['user'] = $encrypted_user;
+						}
+						return $stored;
+					},
+					true
+				);
+			} catch ( \RuntimeException $unchanged ) {
+				// The migration stays pending and runs again on a later request; nothing was written.
+				automator_log( 'Discord credentials could not be encrypted yet, so the migration is left pending: ' . $unchanged->getMessage(), $this->name );
+				return;
+			}
+
 			automator_log(
 				"Discord connected account user data encryption complete",
 				$this->name

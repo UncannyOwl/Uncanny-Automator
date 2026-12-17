@@ -15,11 +15,11 @@ use function Uncanny_Automator\App\Infrastructure\automator_license_manager;
 use function Uncanny_Automator\App\Infrastructure\automator_platform_site_registration;
 
 /**
- * The three cases where a request to the platform is refused here, before it
- * is sent: while the site's registration cannot be trusted to sign it, when a
- * local site asks to be sent webhooks, and when the site has no license key to
- * send. Each fails the step with the one sentence that says why — no
- * connection lookup, no request, no credit.
+ * The cases where a request to the platform is refused here, before it is
+ * sent: while the site's registration cannot be trusted to sign it, when a
+ * local site asks to be sent webhooks or to have its trigger intent turned on,
+ * and when the site has no license key to send. Each refusal carries the one
+ * sentence that says why — no connection lookup, no request, no credit.
  *
  * @internal Collaborator of the platform's send paths; not part of the plugin's API.
  *
@@ -31,6 +31,11 @@ final class Platform_Dispatch_Guard {
 	 * The endpoint a site subscribes to the platform's webhooks with.
 	 */
 	private const WEBHOOK_SUBSCRIPTION_ENDPOINT = 'register-site-for-webhooks';
+
+	/**
+	 * The endpoint of a connection's trigger intent: `/app/v1/connections/{id}/trigger-intent`.
+	 */
+	private const TRIGGER_INTENT_ENDPOINT = 'trigger-intent';
 
 	/**
 	 * @var callable(): ?Registration_Status
@@ -141,6 +146,51 @@ final class Platform_Dispatch_Guard {
 		}
 
 		throw Platform_Failure_Message::local_site()->to_exception( 409 );
+	}
+
+	/**
+	 * L247, for trigger intent — the platform delivers nothing to a LOCAL site
+	 * ({@see Local_Site_Status}), so it never asks the platform to watch
+	 * anything for it: a write that turns a connection's trigger intent on
+	 * (`POST …/connections/{id}/trigger-intent` with `enabled: true`, for any
+	 * app) is answered here, before any request, with the envelope the platform
+	 * answers it with: `409 SITE_IS_LOCAL`, nothing stored, and the one
+	 * sentence that explains it. A write that turns the intent off still goes
+	 * out, so a site that became local can withdraw what it registered while it
+	 * was public. A read is never refused.
+	 *
+	 * Local is the platform's answer at registration, as for the webhook
+	 * subscription: the plugin keeps no exception of its own, so a site the
+	 * platform registered as public is sent its write.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string               $url  Where the write would be sent.
+	 * @param array<string, mixed> $body What it would carry.
+	 *
+	 * @return array<string, mixed>|null The platform's envelope for the refusal; null when the write may be sent.
+	 */
+	public function answer_trigger_intent_on_local_site( string $url, array $body ): ?array {
+
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( self::TRIGGER_INTENT_ENDPOINT !== basename( rtrim( $path, '/' ) ) || true !== ( $body['enabled'] ?? null ) ) {
+			return null;
+		}
+
+		if ( ! $this->local->is_local() ) {
+			return null;
+		}
+
+		$sentence = Platform_Failure_Message::local_site()->text();
+
+		return array(
+			'statusCode' => 409,
+			'error'      => array(
+				'type'        => 'SITE_IS_LOCAL',
+				'description' => $sentence,
+				'message'     => $sentence,
+			),
+		);
 	}
 
 	/**

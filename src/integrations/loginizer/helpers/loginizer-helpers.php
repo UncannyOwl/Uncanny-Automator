@@ -2,6 +2,9 @@
 
 namespace Uncanny_Automator\Integrations\Loginizer;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
 use Uncanny_Automator\Recipe\Abstract_Helpers;
 
 /**
@@ -225,6 +228,8 @@ class Loginizer_Helpers extends Abstract_Helpers {
 	 * @param string $end    End IP; falls back to the start IP when empty.
 	 *
 	 * @return array{success:bool,error:string,range:string}
+	 *
+	 * @throws Action_Error_Exception When the list could not be read or saved; nothing was changed.
 	 */
 	public function add_ip_range( $option, $start, $end ) {
 
@@ -235,8 +240,34 @@ class Loginizer_Helpers extends Abstract_Helpers {
 			$end = $start;
 		}
 
-		$list  = $this->get_ip_list( $option );
-		$error = $this->validate_ip_range( $start, $end, $list );
+		$error  = '';
+		$change = function ( $stored ) use ( $start, $end, &$error ) {
+
+			$list  = is_array( $stored ) ? $stored : array();
+			$error = $this->validate_ip_range( $start, $end, $list );
+
+			if ( '' !== $error ) {
+				return $stored;
+			}
+
+			$ids   = array_map( 'intval', array_keys( $list ) );
+			$newid = empty( $ids ) ? 0 : max( $ids ) + 1;
+
+			$list[ $newid ] = array(
+				'start' => $start,
+				'end'   => $end,
+				'time'  => time(),
+			);
+
+			return $list;
+		};
+
+		try {
+			// Loginizer's own option: its writers don't take this lock, but our read is strict and our write conditional.
+			Locked_Option_Change::for_wordpress()->change( $option, $change, array(), true, false );
+		} catch ( RuntimeException $unchanged ) {
+			throw Action_Error_Exception::execution_failed( 'The Loginizer list could not be read or saved, so it was not changed. Try again.' );
+		}
 
 		if ( '' !== $error ) {
 			return array(
@@ -245,17 +276,6 @@ class Loginizer_Helpers extends Abstract_Helpers {
 				'range'   => '',
 			);
 		}
-
-		$ids   = array_map( 'intval', array_keys( $list ) );
-		$newid = empty( $ids ) ? 0 : max( $ids ) + 1;
-
-		$list[ $newid ] = array(
-			'start' => $start,
-			'end'   => $end,
-			'time'  => time(),
-		);
-
-		update_option( $option, $list );
 
 		return array(
 			'success' => true,
@@ -271,30 +291,41 @@ class Loginizer_Helpers extends Abstract_Helpers {
 	 * @param string $ip
 	 *
 	 * @return int Number of entries removed.
+	 *
+	 * @throws RuntimeException When the list could not be read or saved; nothing was changed.
 	 */
 	public function remove_ip( $option, $ip ) {
 
-		$list    = $this->get_ip_list( $option );
 		$removed = 0;
 
-		foreach ( $list as $id => $entry ) {
+		Locked_Option_Change::for_wordpress()->change(
+			$option,
+			function ( $stored ) use ( $ip, &$removed ) {
 
-			$start = isset( $entry['start'] ) ? (string) $entry['start'] : '';
-			$end   = isset( $entry['end'] ) ? (string) $entry['end'] : $start;
+				$list    = is_array( $stored ) ? $stored : array();
+				$removed = 0;
 
-			if ( '' === $start ) {
-				continue;
-			}
+				foreach ( $list as $id => $entry ) {
 
-			if ( $this->ip_in_range( $ip, $start, $end ) ) {
-				unset( $list[ $id ] );
-				++$removed;
-			}
-		}
+					$start = isset( $entry['start'] ) ? (string) $entry['start'] : '';
+					$end   = isset( $entry['end'] ) ? (string) $entry['end'] : $start;
 
-		if ( $removed > 0 ) {
-			update_option( $option, $list );
-		}
+					if ( '' === $start ) {
+						continue;
+					}
+
+					if ( $this->ip_in_range( $ip, $start, $end ) ) {
+						unset( $list[ $id ] );
+						++$removed;
+					}
+				}
+
+				return $removed > 0 ? $list : $stored;
+			},
+			array(),
+			true,
+			false
+		);
 
 		return $removed;
 	}

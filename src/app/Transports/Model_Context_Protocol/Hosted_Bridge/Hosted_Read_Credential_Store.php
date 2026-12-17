@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Uncanny_Automator\App\Transports\Model_Context_Protocol\Hosted_Bridge;
 
+use RuntimeException;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Uncanny_Automator\App\Transient\Application\Hosted_Read_Cache;
 use Uncanny_Automator\App\Infrastructure\Database\Database;
 use Uncanny_Automator\App\Infrastructure\Database\Interfaces\Hosted_Read_Credential_Option_Store;
@@ -86,45 +88,61 @@ final class Hosted_Read_Credential_Store {
 				return $this->result( self::REVOKED, 0 );
 			}
 
-			$entries  = $this->read_entries();
 			$entry_id = $this->entry_id( $user_id, $family_id );
-			$existing = $entries[ $entry_id ] ?? null;
 			$hash     = hash( 'sha256', $secret );
+			$outcome  = null;
 
-			if ( is_array( $existing ) ) {
-				$stored_version = (int) $existing['version'];
-				if ( $version < $stored_version || ( $version === $stored_version && ! hash_equals( (string) $existing['secret_hash'], $hash ) ) ) {
-					return $this->result( self::CONFLICT, $stored_version );
+			$saved = $this->change_entries(
+				function ( array $stored ) use ( $entry_id, $user_id, $family_id, $client_id, $version, $secret, $hash, &$outcome ): array {
+					$entries  = $this->valid_entries( $stored );
+					$existing = $entries[ $entry_id ] ?? null;
+
+					if ( is_array( $existing ) ) {
+						$stored_version = (int) $existing['version'];
+						if ( $version < $stored_version || ( $version === $stored_version && ! hash_equals( (string) $existing['secret_hash'], $hash ) ) ) {
+							$outcome = $this->result( self::CONFLICT, $stored_version );
+
+							return $stored;
+						}
+						if ( $version === $stored_version && null !== $this->decrypt( $existing ) ) {
+							$outcome = $this->result( self::UNCHANGED, $stored_version );
+
+							return $stored;
+						}
+					}
+
+					$envelope = $this->box->seal( $secret, array( $user_id, $family_id, $client_id, $version ) );
+					if ( null === $envelope ) {
+						$outcome = $this->result( self::UNAVAILABLE, 0 );
+
+						return $stored;
+					}
+
+					$entries[ $entry_id ] = array(
+						'user_id'     => $user_id,
+						'family_id'   => $family_id,
+						'client_id'   => $client_id,
+						'version'     => $version,
+						'secret_hash' => $hash,
+						'envelope'    => $envelope,
+						'expires_at'  => time() + self::RETENTION,
+					);
+					$outcome              = $this->result( self::SAVED, $version );
+
+					return $entries;
 				}
-				if ( $version === $stored_version && null !== $this->decrypt( $existing ) ) {
-					// A repeated delivery is a reconnect: the Dashboard must show it at once.
-					$this->cache->clear();
-					return $this->result( self::UNCHANGED, $stored_version );
-				}
-			}
-
-			$envelope = $this->box->seal( $secret, array( $user_id, $family_id, $client_id, $version ) );
-			if ( null === $envelope ) {
-				return $this->result( self::UNAVAILABLE, 0 );
-			}
-
-			$entries[ $entry_id ] = array(
-				'user_id'     => $user_id,
-				'family_id'   => $family_id,
-				'client_id'   => $client_id,
-				'version'     => $version,
-				'secret_hash' => $hash,
-				'envelope'    => $envelope,
-				'expires_at'  => time() + self::RETENTION,
 			);
-			if ( ! $this->write_entries( $entries ) ) {
+			if ( ! $saved ) {
 				return $this->result( self::BUSY, 0 );
 			}
 
-			// A new connection shows on the Dashboard at once, not after the cached reads expire.
-			$this->cache->clear();
+			// A repeated delivery is a reconnect and a new one a connection: the Dashboard must show either at
+			// once, not after the cached reads expire.
+			if ( self::SAVED === $outcome['status'] || self::UNCHANGED === $outcome['status'] ) {
+				$this->cache->clear();
+			}
 
-			return $this->result( self::SAVED, $version );
+			return $outcome;
 		} finally {
 			$this->lock->release( self::OPTION . '_lock', $owner );
 		}
@@ -151,13 +169,26 @@ final class Hosted_Read_Credential_Store {
 		}
 
 		try {
-			$entries  = $this->read_entries();
 			$entry_id = $this->entry_id( $user_id, $family_id );
-			if ( ! isset( $entries[ $entry_id ] ) ) {
-				return false;
+			$found    = false;
+
+			$saved = $this->change_entries(
+				static function ( array $stored ) use ( $entry_id, &$found ): array {
+					if ( ! isset( $stored[ $entry_id ] ) ) {
+						return $stored;
+					}
+
+					$found = true;
+					unset( $stored[ $entry_id ] );
+
+					return $stored;
+				}
+			);
+			if ( ! $saved ) {
+				// Not confirmed either way: the caller retries, never reports the credential as already gone.
+				return null;
 			}
-			unset( $entries[ $entry_id ] );
-			if ( ! $this->write_entries( $entries ) ) {
+			if ( ! $found ) {
 				return false;
 			}
 
@@ -183,25 +214,35 @@ final class Hosted_Read_Credential_Store {
 			return false;
 		}
 		try {
-			$entries = $this->option_store->read_confirmed();
-			if ( null === $entries ) {
+			$id      = $this->entry_id( $credential['user_id'], $credential['family_id'] );
+			$retired = false;
+
+			$saved = $this->change_entries(
+				static function ( array $entries ) use ( $id, $credential, &$retired ): array {
+					if ( ! array_key_exists( $id, $entries ) ) {
+						$retired = true;
+
+						return $entries;
+					}
+					$entry = $entries[ $id ];
+					if ( ! is_array( $entry ) || ( $entry['client_id'] ?? null ) !== $credential['client_id']
+						|| ( $entry['version'] ?? null ) !== $credential['version']
+						|| ( $entry['secret_hash'] ?? null ) !== hash( 'sha256', $credential['secret'] ) ) {
+						return $entries;
+					}
+
+					$retired = true;
+					unset( $entries[ $id ] );
+
+					return $entries;
+				}
+			);
+			if ( ! $saved || ! $retired ) {
 				return false;
 			}
-			$id = $this->entry_id( $credential['user_id'], $credential['family_id'] );
-			if ( ! array_key_exists( $id, $entries ) ) {
-				return true;
-			}
-			$entry = $entries[ $id ];
-			if ( ! is_array( $entry ) || ( $entry['client_id'] ?? null ) !== $credential['client_id']
-				|| ( $entry['version'] ?? null ) !== $credential['version']
-				|| ( $entry['secret_hash'] ?? null ) !== hash( 'sha256', $credential['secret'] ) ) {
-				return false;
-			}
-			unset( $entries[ $id ] );
-			if ( ! $this->write_entries( $entries ) ) {
-				return false;
-			}
+
 			$this->cache->clear();
+
 			return true;
 		} finally {
 			$this->lock->release( self::OPTION . '_lock', $owner );
@@ -308,7 +349,18 @@ final class Hosted_Read_Credential_Store {
 			unset( $notoptions[ self::OPTION ] );
 			wp_cache_set( 'notoptions', $notoptions, 'options' );
 		}
-		$stored  = get_option( self::OPTION, array() );
+
+		return $this->valid_entries( get_option( self::OPTION, array() ) );
+	}
+
+	/**
+	 * The entries a stored value holds that are still within retention and well formed.
+	 *
+	 * @param mixed $stored The stored value.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function valid_entries( $stored ): array {
 		$entries = array();
 		foreach ( is_array( $stored ) ? $stored : array() as $entry_id => $entry ) {
 			if (
@@ -329,14 +381,38 @@ final class Hosted_Read_Credential_Store {
 	}
 
 	/**
-	 * Write every entry, creating the option without autoload when it is absent.
+	 * Change the entries from what the database holds now, under the option's lock.
+	 *
+	 * The caller holds the store's lock, which orders its decisions. This is the write: the stored entries are read
+	 * from the database, never from a cache, and a read that failed changes nothing: it never reads as "no
+	 * credential", which would write back a list without every other user's credential. The option stays a map,
+	 * `array()` when empty, and is created without autoload.
+	 *
+	 * @param callable $change Takes the stored entries as they are and returns the ones to store; the same map stores nothing.
+	 *
+	 * @return bool Whether the change was made (or needed none). False when the read failed, the lock stayed held or the write was not kept.
 	 */
-	private function write_entries( array $entries ): bool {
-		if ( null === get_option( self::OPTION, null ) ) {
-			return add_option( self::OPTION, $entries, '', false );
+	private function change_entries( callable $change ): bool {
+		try {
+			Locked_Option_Change::for_wordpress()->change(
+				self::OPTION,
+				static function ( $stored ) use ( $change ): array {
+					if ( ! is_array( $stored ) ) {
+						// Never written over: what is stored is not a map of credentials.
+						throw new RuntimeException( 'The stored credentials are not a list.' );
+					}
+
+					return $change( $stored );
+				},
+				array(),
+				false,
+				false
+			);
+		} catch ( RuntimeException $not_changed ) {
+			return false;
 		}
 
-		return update_option( self::OPTION, $entries, false ) || get_option( self::OPTION ) === $entries;
+		return true;
 	}
 
 	/**

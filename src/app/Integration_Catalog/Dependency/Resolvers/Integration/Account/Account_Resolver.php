@@ -32,6 +32,17 @@ use Uncanny_Automator\App\Plan\Domain\Plan_Levels;
 class Account_Resolver extends Abstract_Resolver {
 
 	/**
+	 * The scenario this resolver presents its dependencies with.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Account_Scenario
+	 */
+	protected function create_scenario() {
+		return new Account_Scenario( $this->context );
+	}
+
+	/**
 	 * Check if should be evaluated.
 	 *
 	 * Evaluate for app integrations or third-party integrations that require connection.

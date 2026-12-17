@@ -594,9 +594,9 @@ class Recipe_Complete_Stage implements Stage {
 			return Automator_Status::NOT_COMPLETED;
 		}
 
-		// Priority order: do-nothing > errors > notice > completed.
+		// Priority order: do-nothing > errors (an unknown outcome among them) > notice > completed.
 		// completed_awaiting: a background job was accepted for this action's write.
-		// Status is derived from FLAGS, not from error message content.
+		// Status is derived from FLAGS and error CODES, not from error message content.
 		// $error_message is kept in the signature for backward compat but not read.
 		//
 		// do-nothing uses key_exists (presence = intent to skip, even if falsy).
@@ -609,7 +609,7 @@ class Recipe_Complete_Stage implements Stage {
 		}
 
 		if ( ! empty( $action_data['complete_with_errors'] ) ) {
-			return Automator_Status::COMPLETED_WITH_ERRORS;
+			return $this->has_unknown_outcome( $action_data ) ? Automator_Status::OUTCOME_UNKNOWN : Automator_Status::COMPLETED_WITH_ERRORS;
 		}
 
 		if ( ! empty( $action_data['completed_awaiting'] ) ) {
@@ -621,6 +621,29 @@ class Recipe_Complete_Stage implements Stage {
 		}
 
 		return Automator_Status::COMPLETED;
+	}
+
+	/**
+	 * Whether a step that did not complete may still have done its write: one of its errors is the platform's
+	 * OUTCOME_UNKNOWN answer ({@see Error_Code::OUTCOME_UNKNOWN}), told the same whether the answer came at once or
+	 * with a background job's `status: failed`. Such a step is unresolved, never failed, because only the customer
+	 * can check the app.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $action_data The action data; `structured_errors` holds the step's Action_Error list.
+	 *
+	 * @return bool
+	 */
+	private function has_unknown_outcome( array $action_data ): bool {
+
+		foreach ( (array) ( $action_data['structured_errors'] ?? array() ) as $error ) {
+			if ( $error instanceof Action_Error && Error_Code::OUTCOME_UNKNOWN === $error->get_code() ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -730,6 +753,11 @@ class Recipe_Complete_Stage implements Stage {
 		$error_status = Automator_Status::DID_NOTHING === absint( $completed )
 			? Automator_Status::DID_NOTHING
 			: (int) $actionable_error->completed;
+
+		// An unresolved step is an action status only: the run that holds one reads Completed with errors.
+		if ( Automator_Status::OUTCOME_UNKNOWN === $error_status ) {
+			$error_status = Automator_Status::COMPLETED_WITH_ERRORS;
+		}
 
 		if ( $scheduled_actions_count > 0 ) {
 			$error_status = Automator_Status::IN_PROGRESS_WITH_ERROR;

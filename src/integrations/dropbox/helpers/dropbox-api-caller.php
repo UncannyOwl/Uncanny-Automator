@@ -501,21 +501,23 @@ class Dropbox_Api_Caller extends Api_Caller {
 		$subject     = self::registration_subject( (string) $creds['connection_id'] );
 		$fingerprint = hash( 'sha256', (string) wp_json_encode( array( $webhook_url, $creds['connection_signature'] ?? '', AUTOMATOR_PLUGIN_VERSION ) ) );
 
+		$key = '';
 		try {
+			$key      = $this->operation_keys()->key_for( 'register_webhooks', $subject, $fingerprint );
 			$response = $this->api_request(
 				array(
 					'action'      => 'register_site_for_webhooks',
 					'webhook_url' => $webhook_url,
 				),
 				null,
-				array( 'idempotency_key' => $this->operation_keys()->key_for( 'register_webhooks', $subject, $fingerprint ) )
+				array( 'idempotency_key' => $key )
 			);
 		} catch ( Exception $e ) {
-			$this->operation_keys()->conclude( 'register_webhooks', $subject, (int) $e->getCode() );
+			$this->operation_keys()->conclude( 'register_webhooks', $subject, (int) $e->getCode(), $key );
 			throw $e;
 		}
 
-		$this->operation_keys()->conclude( 'register_webhooks', $subject, (int) $response['statusCode'] );
+		$this->operation_keys()->conclude( 'register_webhooks', $subject, (int) $response['statusCode'], $key );
 
 		if ( ! in_array( $response['statusCode'], array( 200, 201 ), true ) ) {
 			throw Action_Error_Exception::from_http_status(

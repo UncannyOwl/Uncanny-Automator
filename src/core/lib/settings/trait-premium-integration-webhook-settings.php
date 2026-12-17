@@ -49,10 +49,60 @@ trait Premium_Integration_Webhook_Settings {
 				'checked'            => $checked,
 				'disabled'           => $unavailable,
 				'data-state-control' => 'webhook-enabled',
+				'data-save-action'   => $this->switch_saves_on_toggle() ? 'toggle_triggers' : '',
 			)
 		);
 
 		$this->output_platform_triggers_unavailable_notice();
+	}
+
+	/**
+	 * Whether Enable triggers saves the moment it is toggled ({@see self::handle_toggle_triggers()}), with no Save
+	 * settings click. Off by default; a page opts in.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	protected function switch_saves_on_toggle() {
+		return false;
+	}
+
+	/**
+	 * Enable triggers, toggled: the switch alone is saved, through the page's own save checks
+	 * (`before_save_settings()`) and the switch's registered sanitizing, and the page reloads to draw what the switch
+	 * shows or hides. A refusal throws its sentence, nothing is saved, and the switch turns back.
+	 *
+	 * The settings route reaches every public `handle_*` method of every page, so a page whose switch is saved with
+	 * Save settings ({@see self::switch_saves_on_toggle()} false), or that doesn't offer the switch now (not
+	 * registered), refuses the action.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $response The response so far.
+	 * @param array $data     The posted data.
+	 *
+	 * @return array
+	 * @throws Exception When the page takes no toggle, or the save checks refuse the change.
+	 */
+	public function handle_toggle_triggers( $response = array(), $data = array() ) {
+		$option = $this->webhooks->get_webhooks_enabled_option_name();
+
+		if ( ! $this->switch_saves_on_toggle() || ! isset( $this->options[ $option ] ) ) {
+			throw new \Exception( esc_html_x( 'Requested action is not supported by this integration', 'Integration settings', 'uncanny-automator' ) );
+		}
+
+		$response = $this->before_save_settings( $response, $data );
+		$this->store_registered_options( array( $option => $this->get_data_option( $option, $data ) ) );
+
+		// A reload never shows a response alert: keep it for the reloaded page.
+		if ( ! empty( $response['alert'] ) ) {
+			$this->register_alert( $response['alert'] );
+			unset( $response['alert'] );
+		}
+		$response['reload'] = true;
+
+		return $response;
 	}
 
 	/**

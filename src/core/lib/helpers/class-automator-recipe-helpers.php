@@ -137,10 +137,6 @@ class Automator_Helpers_Recipe extends Automator_Helpers {
 	 */
 	public $wplms;
 	/**
-	 * @var Zapier_Helpers
-	 */
-	public $zapier;
-	/**
 	 * @var Badgeos_Helpers
 	 */
 	public $badgeos;
@@ -285,10 +281,6 @@ class Automator_Helpers_Recipe extends Automator_Helpers {
 	 */
 	public $peepso;
 	/**
-	 * @var Optinmonster_Helpers
-	 */
-	public $optinmonster;
-	/**
 	 * @var Advanced_Coupons_Helpers
 	 */
 	public $advanced_coupons;
@@ -334,11 +326,6 @@ class Automator_Helpers_Recipe extends Automator_Helpers {
 	 * @var mixed $helpscout
 	 */
 	public $helpscout;
-
-	/**
-	 * @var mixed $integromat
-	 */
-	public $integromat;
 
 	/**
 	 * @var mixed $linkedin

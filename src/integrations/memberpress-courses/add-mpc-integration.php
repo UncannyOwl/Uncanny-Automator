@@ -36,17 +36,25 @@ class Add_Mpc_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::any_of(
+			array(
+				'plugin' => 'memberpress-courses/main.php',
+				'class'  => 'MeprCtrlFactory',
+			)
+		);
+	}
+
+	/**
 	 * @return bool
 	 */
 	public function plugin_active() {
-
-		$pluginList = get_option( 'active_plugins' );
-		$plugin     = 'memberpress-courses/main.php';
-
-		if ( in_array( $plugin, $pluginList ) && class_exists( 'MeprCtrlFactory' ) ) {
-			return true;
-		}
-
-		return false;
+		return self::dependency()->is_met();
 	}
 }

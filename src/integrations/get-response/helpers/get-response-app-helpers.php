@@ -20,6 +20,18 @@ class Get_Response_App_Helpers extends \Uncanny_Automator\App_Integrations\App_H
 	const API_KEY_OPTION = 'automator_getresponse_api_key';
 
 	/**
+	 * The transients GetResponse's fields and lists are kept in: every trip empties them (the
+	 * app's connections changed).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_transients() {
+		return array( 'automator_getresponse_contact/fields', 'automator_getresponse_contact/lists' );
+	}
+
+	/**
 	 * Set properties.
 	 *
 	 * @return void

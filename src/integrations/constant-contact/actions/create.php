@@ -1,6 +1,7 @@
 <?php
 namespace Uncanny_Automator\Integrations\Constant_Contact;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 use DateTime;
 use Exception;
 
@@ -15,6 +16,9 @@ use Exception;
  * @property Constant_Contact_Api_Caller $api
  */
 class CREATE extends \Uncanny_Automator\Recipe\App_Action {
+
+	// The write's `/v3` run tells the gate that deletes the `/v2` tokens once `/v3` is proven.
+	use App_V3_Route_Writes;
 
 	/**
 	 * Define and register the action by pushing it into the Automator object.
@@ -55,10 +59,7 @@ class CREATE extends \Uncanny_Automator\Recipe\App_Action {
 				'input_type'  => 'select',
 				'options'     => array(),
 				'required'    => true,
-				'ajax'        => array(
-					'event'    => 'on_load',
-					'endpoint' => 'automator_constant_contact_list_memberships_get',
-				),
+				'remote_data' => $this->helpers->remote_data_load_config( 'lists_strict' ),
 			),
 			array(
 				'option_code' => 'FIRST_NAME',
@@ -140,11 +141,7 @@ class CREATE extends \Uncanny_Automator\Recipe\App_Action {
 				'label'           => esc_html_x( 'Custom fields', 'Constant Contact', 'uncanny-automator' ),
 				'input_type'      => 'repeater',
 				'relevant_tokens' => array(),
-				'ajax'            => array(
-					'event'          => 'on_load',
-					'endpoint'       => 'automator_constant_contact_contact_fields_get',
-					'mapping_column' => 'CUSTOM_FIELD_ID',
-				),
+				'remote_data'     => $this->helpers->remote_data_with_mapping_column( $this->helpers->remote_data_load_config( 'contact_fields_strict' ), 'CUSTOM_FIELD_ID' ),
 				'fields'          => array(
 					array(
 						'option_code' => 'CUSTOM_FIELD_ID',

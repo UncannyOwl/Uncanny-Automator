@@ -151,6 +151,17 @@ class Helpscout_Api_Caller extends Api_Caller {
 	 */
 	protected function refresh_and_store_token( $credentials ) {
 
+		// Another request may have refreshed since these credentials were read: its pair is the one to use.
+		try {
+			$rotated = $this->credentials_rotated_since( $credentials, array( 'user' ) );
+		} catch ( \RuntimeException $unusable ) {
+			unset( $unusable );
+			throw new Exception( 'The credentials could not be read or changed while they were refreshed. Please try again.', 500 );
+		}
+		if ( null !== $rotated ) {
+			return $rotated;
+		}
+
 		try {
 			// Exclude credentials and error check for refresh request.
 			$args = array(
@@ -161,17 +172,9 @@ class Helpscout_Api_Caller extends Api_Caller {
 
 			$response = $this->api_request( 'refresh_access_token', null, $args );
 
-			if ( 200 === $response['statusCode'] && ! empty( $response['data'] ) ) {
-				// Add existing user info to credentials.
-				// REVIEW - this should be migrated and separated to account_info option.
-				$response['data']['user'] = $credentials['user'];
-				$this->helpers->store_credentials( $response['data'] );
-
-				return $this->helpers->get_credentials();
+			if ( 200 !== $response['statusCode'] || empty( $response['data'] ) ) {
+				throw new Exception( 'Token refresh failed', 400 );
 			}
-
-			throw new Exception( 'Token refresh failed', 400 );
-
 		} catch ( Exception $e ) {
 			// Disconnect the integration to prevent further invalid requests.
 			$this->helpers->delete_credentials();
@@ -179,6 +182,27 @@ class Helpscout_Api_Caller extends Api_Caller {
 			// Throw invalid credentials error to inform user they need to reconnect.
 			throw new Exception( 'invalid credentials', 400 );
 		}
+
+		// The user info carried over is the stored one, read now, and the write only lands while that is still what
+		// was read. A credentials value that cannot be saved does not disconnect: the refresh itself worked.
+		$helpers = $this->helpers;
+		$data    = $response['data'];
+		try {
+			$stored = $this->store_refreshed_credentials(
+				$credentials,
+				array( 'user' ),
+				static function ( array $stored ) use ( $helpers, $data ) {
+					// REVIEW - this should be migrated and separated to account_info option.
+					$data['user'] = $stored['user'] ?? null;
+					return $helpers->prepare_credentials_for_storage( $data );
+				}
+			);
+		} catch ( \RuntimeException $unsaved ) {
+			unset( $unsaved );
+			throw new Exception( 'The refreshed credentials could not be saved. Please try again.', 500 );
+		}
+
+		return $stored;
 	}
 
 	////////////////////////////////////////////////////////////

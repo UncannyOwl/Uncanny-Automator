@@ -6,9 +6,11 @@ namespace Uncanny_Automator\App\Infrastructure\Automator_Platform;
 use Throwable;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Register_Answer;
 use Uncanny_Automator\App\Infrastructure\Automator_Platform\Registration\Challenge_Progress;
+use Uncanny_Automator\App\Infrastructure\Automator_Platform\Value_Objects\Challenge_Blocker;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Registry;
 use Uncanny_Automator\App\Infrastructure\Connections\Default_Connection_Lookup;
+use Uncanny_Automator\App\Infrastructure\Connections\Google_Account_Apps;
 use Uncanny_Automator\App\Infrastructure\Connections\Connection_Not_Found_Exception;
 use Uncanny_Automator\App\Infrastructure\Connections\Multiple_Connections_Feature;
 use Uncanny_Automator\App\Infrastructure\License\License_Manager;
@@ -24,11 +26,13 @@ use function Uncanny_Automator\App\Infrastructure\automator_license_manager;
  * platform — the ONE owner of those sentences. Where running the step again
  * can help, the sentence says so; nothing re-runs a failed step on its own.
  *
- * Two sources lead here:
+ * These sources lead here:
  *
  *  - {@see self::for_failure()}: the platform refused the request. One
  *    sentence per class of {@see Platform_Failure} (platform answers contract,
  *    section 4).
+ *  - {@see self::for_sign_in_refusal()}: the platform sent a sign-in back
+ *    refused, naming the refusal only by its type.
  *  - {@see self::for_lookup()}: there was no connection to send it with
  *    ({@see Default_Connection_Lookup}), told apart from a failed lookup and
  *    from a default account that exists but cannot be used.
@@ -49,8 +53,9 @@ use function Uncanny_Automator\App\Infrastructure\automator_license_manager;
  *
  * An integration's caller adds nothing here: what is specific to its vendor
  * arrives as the platform's text, which the `refused` and `dependency_failed`
- * classes show — its `message`, the sentence written for the customer, else
- * its `description` ({@see Platform_Failure::message()}, flow spec §10.2).
+ * classes show — its `message`, the sentence written for the customer
+ * ({@see Platform_Failure::message()}, flow spec §10.2), which every `/v3`
+ * and `/app/v1` error carries.
  *
  * Sentences are escaped for output as they are built — the fixed words by
  * `esc_html_x()`, the app name and the platform's text by `esc_html()` — like
@@ -81,10 +86,17 @@ final class Platform_Failure_Message {
 		Platform_Failure::KIND_SCOPE_INSUFFICIENT     => 'scope_insufficient',
 		Platform_Failure::KIND_PROVIDER_UPSTREAM      => 'provider_upstream',
 		Platform_Failure::KIND_SOURCE_TOKEN           => 'source_token',
+		Platform_Failure::KIND_OUTCOME_UNKNOWN        => 'outcome_unknown',
 		Platform_Failure::KIND_SITE_IS_LOCAL          => 'site_is_local',
 		Platform_Failure::KIND_NOT_ANSWERING          => 'not_answering',
 		Platform_Failure::KIND_REFUSED                => 'refused',
 	);
+
+	/**
+	 * The `error.reason` of a Google file or folder the connection cannot reach,
+	 * which the app's settings page fixes ({@see self::with_pick_again_link()}).
+	 */
+	private const GOOGLE_PICK_AGAIN_CODES = array( 'google_file_unreachable', 'google_folder_unreachable' );
 
 	/**
 	 * @var string
@@ -145,7 +157,67 @@ final class Platform_Failure_Message {
 		$registry = $failure->is_connection_out_of_sync() ? ( $registry ?? automator_connection_registry() ) : null;
 		$lookup   = null !== $registry ? $registry->lookup_default( $integration )->for_v3_dispatch() : null;
 
-		return self::for_failure( $failure, $app_name, $lookup );
+		return self::with_pick_again_link( self::for_failure( $failure, $app_name, $lookup ), $failure, $integration, $app_name );
+	}
+
+	/**
+	 * A Google app's "pick it again": under `drive.file` a step reaches only
+	 * the files picked on the app's settings page and the files a recipe made,
+	 * and there is no picker in the recipe builder, so a file or folder the
+	 * connection cannot reach (404 `RESOURCE_NOT_FOUND` with `error.reason`
+	 * `google_file_unreachable` or `google_folder_unreachable`, on the sync
+	 * answer, the completion callback and the polled state alike) is picked on
+	 * that page. The sentence stays the platform's; the page's address follows
+	 * it, the way the site-address notice's does.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param self             $message     The sentence for the failure.
+	 * @param Platform_Failure $failure     The failure.
+	 * @param string           $integration The integration code.
+	 * @param string           $app_name    The app, e.g. "Google Docs".
+	 *
+	 * @return self
+	 */
+	private static function with_pick_again_link( self $message, Platform_Failure $failure, string $integration, string $app_name ): self {
+
+		$settings_id = Google_Account_Apps::pick_settings_id( $integration );
+		if ( '' === $settings_id || 'RESOURCE_NOT_FOUND' !== $failure->type() || ! in_array( $failure->reason(), self::GOOGLE_PICK_AGAIN_CODES, true ) ) {
+			return $message;
+		}
+
+		// The platform's sentence says what to do (Saad, S1); this adds only where.
+		$link = sprintf(
+			/* translators: 1: app name, e.g. "Google Docs"; 2: the address of its settings page */
+			esc_html_x( '%1$s settings page: %2$s', 'Automator App Platform', 'uncanny-automator' ),
+			esc_html( $app_name ),
+			esc_url( automator_get_premium_integrations_settings_url( $settings_id ) )
+		);
+
+		return new self( rtrim( $message->text() ) . ' ' . $link, $message->error_code() );
+	}
+
+	/**
+	 * What to tell the customer about a step of an action the app did not do,
+	 * although the action itself was done ({@see Platform_Warning}): a form
+	 * made but not published, an upload whose share link failed. The run
+	 * completes with this as its notice, and the action's tokens stay filled.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Platform_Warning $warning The step that did not happen.
+	 *
+	 * @return self
+	 */
+	public static function for_warning( Platform_Warning $warning ): self {
+
+		$text = '' !== trim( $warning->description() )
+			/* translators: 1: what the app said, e.g. "403 Forbidden"; 2: the step's warning type, e.g. PUBLISH_STATE_FAILED */
+			? sprintf( esc_html_x( 'The action was done, but one of its steps was not: %1$s (%2$s).', 'Automator App Platform', 'uncanny-automator' ), esc_html( trim( $warning->description() ) ), esc_html( $warning->type() ) )
+			/* translators: %s: the step's warning type, e.g. PUBLISH_STATE_FAILED */
+			: sprintf( esc_html_x( 'The action was done, but one of its steps was not (%s).', 'Automator App Platform', 'uncanny-automator' ), esc_html( $warning->type() ) );
+
+		return new self( $text, Error_Code::ACTION_PARTIAL );
 	}
 
 	/**
@@ -182,6 +254,89 @@ final class Platform_Failure_Message {
 				return self::unchosen( $app_name );
 			default:
 				return self::not_connected( $app_name );
+		}
+	}
+
+	/**
+	 * What to tell the admin when the platform sends a sign-in back refused
+	 * (platform #1163): the return names the refusal by an `error` type from a
+	 * closed list that grows, and carries no words. The type itself is never
+	 * shown.
+	 *
+	 * `OAUTH_GRANT_INCOMPLETE` is worded for any app: every app on the
+	 * `/v3` sign-in reaches this, Dropbox as well as the Google apps.
+	 * `BAD_REQUEST`, `VALIDATION_ERROR` and `SERVER_ERROR` are told as the
+	 * generic error on purpose: the admin can do nothing different for them.
+	 *
+	 * @since 8.3.0
+	 *
+	 * A Google app's `OAUTH_GRANT_INCOMPLETE` names the box to tick: Google's
+	 * screen shows the Drive files permission as a checkbox a new user leaves
+	 * unticked (the lead's first sign-in with a new account, 2026-11-20).
+	 *
+	 * `ACCOUNT_HELD_BY_ANOTHER_LICENSE` (an account another license holds:
+	 * one license a Slack workspace, the owner, 2026-11-26) and
+	 * `ORGANIZATION_INSTALL_UNSUPPORTED` (the app approved for a whole Slack
+	 * Enterprise Grid organization) say what to do instead; neither changes
+	 * the connection the site already has.
+	 *
+	 * @param string $type        The refusal's type, e.g. ACCESS_DENIED.
+	 * @param string $app_name    The app, e.g. "Dropbox".
+	 * @param string $integration The app's platform slug, e.g. `google_drive`; '' when not known.
+	 *
+	 * @return self|null Null for a type this plugin has no sentence for: the
+	 *                   settings page tells it as its generic error.
+	 */
+	public static function for_sign_in_refusal( string $type, string $app_name, string $integration = '' ): ?self {
+
+		switch ( $type ) {
+			case 'OAUTH_GRANT_INCOMPLETE':
+				if ( '' !== $integration && '' !== Google_Account_Apps::pick_settings_id( $integration ) ) {
+					return new self(
+						esc_html_x( "Connection incomplete. On Google's screen, tick “See, edit, create, and delete only the specific Google Drive files you use with this app”, then connect again.", 'Automator App Platform', 'uncanny-automator' ),
+						Error_Code::PERMISSION_DENIED
+					);
+				}
+				return new self(
+					/* translators: %s: app name, e.g. "Dropbox" */
+					sprintf( esc_html_x( '%s did not confirm every permission this connection needs. Connect again and approve everything listed.', 'Automator App Platform', 'uncanny-automator' ), esc_html( $app_name ) ),
+					Error_Code::PERMISSION_DENIED
+				);
+			case 'ACCESS_DENIED':
+				return new self(
+					esc_html_x( "The sign-in was cancelled. Connect again when you're ready.", 'Automator App Platform', 'uncanny-automator' ),
+					Error_Code::AUTH_FAILED
+				);
+			case 'ACCOUNT_HELD_BY_ANOTHER_LICENSE':
+				return new self(
+					/* translators: %s: app name, e.g. "Slack" */
+					sprintf( esc_html_x( 'This %s account is already connected under another Automator license. Connect it from a site on that license, or sign in to another account.', 'Automator App Platform', 'uncanny-automator' ), esc_html( $app_name ) ),
+					Error_Code::PERMISSION_DENIED
+				);
+			case 'ORGANIZATION_INSTALL_UNSUPPORTED':
+				return new self(
+					/* translators: %s: app name, e.g. "Slack" */
+					sprintf( esc_html_x( '%s was approved for a whole organization, which Automator can\'t connect. Connect again and choose one workspace.', 'Automator App Platform', 'uncanny-automator' ), esc_html( $app_name ) ),
+					Error_Code::PERMISSION_DENIED
+				);
+			case 'FAILED_DEPENDENCY':
+				return new self(
+					/* translators: %s: app name, e.g. "Dropbox" */
+					sprintf( esc_html_x( "%s couldn't be reached to finish the sign-in. Try again in a few minutes.", 'Automator App Platform', 'uncanny-automator' ), esc_html( $app_name ) ),
+					Error_Code::API_ERROR
+				);
+			case 'CONFLICT':
+				return new self(
+					esc_html_x( 'Another sign-in for this account was started after this one. Use the newest one, or connect again.', 'Automator App Platform', 'uncanny-automator' ),
+					Error_Code::DUPLICATE
+				);
+			case 'SITE_LICENSE_TRANSFER_DETECTED':
+				return new self(
+					esc_html_x( "This address is registered under another license, and the Automator App Platform couldn't verify this site, so the sign-in wasn't saved. Press Re-check registration under App connections, then connect again.", 'Automator App Platform', 'uncanny-automator' ),
+					Error_Code::PERMISSION_DENIED
+				);
+			default:
+				return null;
 		}
 	}
 
@@ -229,13 +384,29 @@ final class Platform_Failure_Message {
 
 	/**
 	 * The platform is confirming this site. Once a check of this site's
-	 * address failed, what it got is said instead of how long it usually takes.
+	 * address failed, what it got is said instead of how long it usually
+	 * takes: who blocked it and what to do, when the platform named who
+	 * ({@see blocked_check()}), else what the check came to. A registration
+	 * that has stayed unproven too long is told as needing attention
+	 * ({@see registration_stalled()}).
 	 *
 	 * @param Registration_Status $status The pending registration.
 	 *
 	 * @return self
 	 */
 	private static function registration_pending( Registration_Status $status ): self {
+
+		if ( $status->is_stalled() ) {
+			return self::registration_stalled( $status );
+		}
+
+		$blocked = self::blocked_check( $status );
+		if ( '' !== $blocked ) {
+			/* translators: 1: how long ago, e.g. "2 mins"; 2: who blocked the last check and what to do, in whole sentences */
+			$text = sprintf( esc_html_x( 'The Automator App Platform is confirming this site (started %1$s ago), but its last check failed. %2$s It tries again on its own.', 'Automator App Platform', 'uncanny-automator' ), esc_html( human_time_diff( $status->since() ) ), $blocked );
+
+			return new self( $text, Error_Code::AUTH_FAILED );
+		}
 
 		$check = self::challenge_check( $status );
 
@@ -249,14 +420,59 @@ final class Platform_Failure_Message {
 	}
 
 	/**
-	 * The platform could not reach this site's challenge endpoint, with what
-	 * its last check got when the platform said.
+	 * #10311 — the registration has stayed unproven across attempts for
+	 * longer than {@see Registration_Status::STALLED_AFTER}, and the last
+	 * check of this site's address failed: how long, why and what to do
+	 * ({@see last_check()}), then the re-check. A new attempt is running, but
+	 * the cause is not passing.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Registration_Status $status The stalled pending registration.
+	 *
+	 * @return self
+	 */
+	private static function registration_stalled( Registration_Status $status ): self {
+
+		$since = esc_html( human_time_diff( $status->unproven_since() ) );
+		$url   = esc_html( $status->challenge_url() );
+		$check = self::last_check( $status );
+
+		if ( '' !== $check ) {
+			/* translators: 1: this site's registration challenge URL; 2: how long, e.g. "7 hours"; 3: why the last check failed and what to do, in whole sentences */
+			$text = sprintf( esc_html_x( 'The Automator App Platform has not been able to confirm this site (at %1$s) for %2$s. %3$s Then re-check the registration.', 'Automator App Platform', 'uncanny-automator' ), $url, $since, $check );
+
+			return new self( $text, Error_Code::AUTH_FAILED );
+		}
+
+		$text = Query_Door::is_door_address( $status->challenge_url() )
+			/* translators: 1: this site's registration challenge URL; 2: how long, e.g. "7 hours" */
+			? sprintf( esc_html_x( 'The Automator App Platform has not been able to confirm this site (at %1$s) for %2$s. Make sure this site is reachable from the internet, then re-check the registration. Security plugins, firewalls and password protection can block it.', 'Automator App Platform', 'uncanny-automator' ), $url, $since )
+			/* translators: 1: this site's registration challenge URL; 2: how long, e.g. "7 hours" */
+			: sprintf( esc_html_x( "The Automator App Platform has not been able to confirm this site (at %1\$s) for %2\$s. Make sure this site's REST API is reachable from the internet, then re-check the registration. Security plugins, firewalls and password protection can block it.", 'Automator App Platform', 'uncanny-automator' ), $url, $since );
+
+		return new self( $text, Error_Code::AUTH_FAILED );
+	}
+
+	/**
+	 * The platform could not reach this site's challenge endpoint, with who
+	 * blocked its last check and what to do when the platform named who
+	 * ({@see blocked_check()}), else what that check got when the platform
+	 * said.
 	 *
 	 * @param Registration_Status $status The unreachable registration.
 	 *
 	 * @return self
 	 */
 	private static function registration_unreachable( Registration_Status $status ): self {
+
+		$blocked = self::blocked_check( $status );
+		if ( '' !== $blocked ) {
+			/* translators: 1: this site's registration challenge URL; 2: who blocked the last check and what to do, in whole sentences */
+			$text = sprintf( esc_html_x( 'The Automator App Platform could not confirm this site (at %1$s). %2$s Then re-check the registration.', 'Automator App Platform', 'uncanny-automator' ), esc_html( $status->challenge_url() ), $blocked );
+
+			return new self( $text, Error_Code::AUTH_FAILED );
+		}
 
 		$check = self::challenge_check( $status );
 
@@ -282,9 +498,250 @@ final class Platform_Failure_Message {
 	}
 
 	/**
+	 * What the platform's last check of this site's address got and what to
+	 * do about it, in whole sentences: who blocked it and the next step when
+	 * the platform named who ({@see blocked_check()}); else what the check
+	 * came to ({@see challenge_check()}) with where to look; '' when the
+	 * status names no failed check this plugin can tell. The one telling of
+	 * the last check for a surface whose own state is not the registration's
+	 * (a copy being registered), and the body of a stalled registration's
+	 * notice.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Registration_Status $status A status that carries the last check: PENDING, MOVE_PENDING or UNREACHABLE.
+	 *
+	 * @return string Escaped for output.
+	 */
+	public static function last_check( Registration_Status $status ): string {
+
+		$blocked = self::blocked_check( $status );
+		if ( '' !== $blocked ) {
+			return $blocked;
+		}
+
+		$check = self::challenge_check( $status );
+		if ( '' === $check ) {
+			return '';
+		}
+
+		return Query_Door::is_door_address( $status->challenge_url() )
+			/* translators: %s: what the last check got, e.g. "it answered HTTP 403" */
+			? sprintf( esc_html_x( "The Automator App Platform's last check could not reach this site: %s. Security plugins, firewalls and password protection can block it, so make sure this site is reachable from the internet.", 'Automator App Platform', 'uncanny-automator' ), $check )
+			/* translators: %s: what the last check got, e.g. "it answered HTTP 403" */
+			: sprintf( esc_html_x( "The Automator App Platform's last check could not reach this site: %s. Security plugins, firewalls and password protection can block it, so make sure this site's REST API is reachable from the internet.", 'Automator App Platform', 'uncanny-automator' ), $check );
+	}
+
+	/**
+	 * Who blocked the platform's last check of this site's address, and the
+	 * site owner's next step, in two sentences: for the blocker the platform
+	 * named ({@see Registration_Status::blocked_by()}, #1686), each its own;
+	 * for a `bad_answer` the platform named no blocker for (an older
+	 * platform), the cache or security plugin that answered with a page. ''
+	 * for any other check: {@see challenge_check()} tells it by its outcome.
+	 *
+	 * The next step names the address the platform calls, path and query, as
+	 * a firewall, cache or password rule matches it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Registration_Status $status A status that carries the last check.
+	 *
+	 * @return string Escaped for output.
+	 */
+	private static function blocked_check( Registration_Status $status ): string {
+
+		$blocker = $status->blocked_by();
+		$route   = esc_html( self::route_of( $status->challenge_url() ) );
+
+		if ( null === $blocker ) {
+			return Challenge_Progress::OUTCOME_BAD_ANSWER === $status->reason()
+				/* translators: %s: the address the Automator App Platform calls, e.g. "/wp-json/automator/platform/v1/register-challenge" */
+				? sprintf( esc_html_x( "A cache or security plugin answered the Automator App Platform's check with a page instead of this site's answer. Exclude %s from page caching and from the security plugin's rules.", 'Automator App Platform', 'uncanny-automator' ), $route )
+				: '';
+		}
+
+		if ( $blocker->is_redirect() ) {
+			return self::redirected_check( $status );
+		}
+
+		$sentences = array(
+			/* translators: %s: the address the Automator App Platform calls, e.g. "/wp-json/automator/platform/v1/register-challenge" */
+			Challenge_Blocker::CLOUDFLARE_CHALLENGE => esc_html_x( "Cloudflare answered the Automator App Platform's check with its bot challenge (\"Just a moment...\"), which the check can't pass. In Cloudflare, add a WAF custom rule with the Skip action for requests to %s, so its security checks let the Automator App Platform through.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::CLOUDFLARE_BLOCK     => esc_html_x( "Cloudflare blocked the Automator App Platform's check with a firewall rule or security setting. In Cloudflare, find the blocked request under Security, Events, and add a WAF custom rule with the Skip action for requests to %s.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::CDN_BLOCK            => esc_html_x( "The CDN or firewall service in front of this site, such as CloudFront, Sucuri or your host's CDN, blocked the Automator App Platform's check. Allow requests to %s in that service's firewall settings.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::COUNTRY_BLOCK        => esc_html_x( "This site's firewall blocked the Automator App Platform's check because of the country it comes from. Allow requests to %s from every country, or exclude that address from the country block.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::SERVER_FIREWALL      => esc_html_x( "This site's web server firewall, such as ModSecurity, blocked the Automator App Platform's check. Ask your host to allow requests to %s in the server's firewall rules.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::BOT_PROTECTION       => esc_html_x( "This site's host answered the Automator App Platform's check with a JavaScript bot check instead of the site. Ask your host to turn off bot protection for requests to %s.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::PASSWORD_PROTECTED   => esc_html_x( "This site is password protected, so the Automator App Platform's check was asked for a password. Exclude %s from the password protection.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::REST_LOGIN_REQUIRED  => esc_html_x( "A plugin on this site requires a login to use the REST API, so it refused the Automator App Platform's check. In that plugin's settings, allow requests to %s without a login.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::ROUTE_MISSING        => esc_html_x( "This site's REST API answered that the Automator App Platform's route doesn't exist: the REST API is turned off, or a plugin blocks the route. Turn the REST API back on, or allow %s in the plugin that blocks it.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::SITE_ERROR           => esc_html_x( "This site answered the Automator App Platform's check with a server error. Check the site's PHP error log for what failed at %s, and fix it.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::NOT_WORDPRESS        => esc_html_x( "Something other than this WordPress site answered the Automator App Platform's check at %s. Make sure the domain points to this site's server, and that WordPress Address (URL) and Site Address (URL) in Settings, General are where this site is served.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::PAGE_INSTEAD         => esc_html_x( "A web page answered the Automator App Platform's check instead of this site's answer: a page cache, or a maintenance or coming-soon page. Exclude %s from page caching, and turn off maintenance or coming-soon mode.", 'Automator App Platform', 'uncanny-automator' ),
+			/* translators: %s: the address the Automator App Platform calls */
+			Challenge_Blocker::OTHER                => esc_html_x( "Something on this site, or in front of it, answered the Automator App Platform's check instead of this site's answer. Make sure security plugins, firewalls and password protection let requests to %s through.", 'Automator App Platform', 'uncanny-automator' ),
+		);
+
+		return sprintf( $sentences[ $blocker->code() ], $route );
+	}
+
+	/**
+	 * The last check was redirected. Where to, when the platform named it, and
+	 * what to change, never by copying the target into a setting:
+	 *
+	 *  - the target is the address the platform calls, on another form of this
+	 *    site's own host (www or not, HTTPS or HTTP, another port or folder):
+	 *    that form is named, worked out from the target without the route
+	 *    ({@see redirected_home()}), and Site Address (URL) is set to it if it
+	 *    is the address the site should use, else the redirect is removed;
+	 *  - any other target (a login page, the home page, another site): the
+	 *    redirect is removed for the address the platform calls;
+	 *  - no target named: both settings are checked against where the site is
+	 *    served, and nothing may redirect the address the platform calls.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Registration_Status $status A status whose last check was redirected.
+	 *
+	 * @return string Escaped for output.
+	 */
+	private static function redirected_check( Registration_Status $status ): string {
+
+		$target = $status->redirect_to();
+		$route  = esc_html( self::route_of( $status->challenge_url() ) );
+
+		if ( null === $target ) {
+			/* translators: %s: the address the Automator App Platform calls, e.g. "/wp-json/automator/platform/v1/register-challenge" */
+			return sprintf( esc_html_x( "This site redirected the Automator App Platform's check to another address. Make sure WordPress Address (URL) and Site Address (URL) in Settings, General use the address this site is served at, including www or not and HTTP or HTTPS, and that nothing redirects requests to %s.", 'Automator App Platform', 'uncanny-automator' ), $route );
+		}
+
+		$home = self::redirected_home( $status->challenge_url(), $target->url() );
+
+		if ( '' !== $home ) {
+			/* translators: 1: where the site redirected the check, e.g. "https://www.example.com/wp-json/automator/platform/v1/register-challenge"; 2: this site's address in that form, e.g. "https://www.example.com"; 3: the address the Automator App Platform calls */
+			return sprintf( esc_html_x( "This site redirected the Automator App Platform's check to %1\$s, this site's address in another form: %2\$s. If %2\$s is the address this site should use, set Site Address (URL) in Settings, General to it, and WordPress Address (URL) to the same form, including www or not and HTTP or HTTPS. If not, remove the redirect for requests to %3\$s.", 'Automator App Platform', 'uncanny-automator' ), esc_html( $target->url() ), esc_html( $home ), $route );
+		}
+
+		/* translators: 1: where the site redirected the check, e.g. "https://example.com/wp-login.php"; 2: the address the Automator App Platform calls */
+		return sprintf( esc_html_x( "This site redirected the Automator App Platform's check to %1\$s. Remove the redirect for requests to %2\$s: a security, login, maintenance or redirect plugin, or a rule on the server, can add it.", 'Automator App Platform', 'uncanny-automator' ), esc_html( $target->url() ), $route );
+	}
+
+	/**
+	 * This site's address in the form a redirect of the platform's check
+	 * points to: the target, without the route the challenge URL has below
+	 * this site's address, when the target is on this site's own host (give
+	 * or take `www.`) and ends in that route, and names another address than
+	 * this site's. '' otherwise: the redirect sends the check somewhere else
+	 * (a login or home page, another domain), not to this site in another
+	 * form. A path alone never makes another host this site.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $challenge_url The challenge URL the platform called.
+	 * @param string $target        Where the site redirected it.
+	 *
+	 * @return string
+	 */
+	private static function redirected_home( string $challenge_url, string $target ): string {
+
+		$home      = untrailingslashit( home_url() );
+		$home_path = untrailingslashit( (string) wp_parse_url( $home, PHP_URL_PATH ) );
+		$path      = (string) wp_parse_url( $challenge_url, PHP_URL_PATH );
+
+		if ( '' === $path || ( '' !== $home_path && 0 !== strpos( $path, $home_path . '/' ) ) ) {
+			return '';
+		}
+
+		// The route below this site's address: `/wp-json/…` or `/index.php`
+		// (plain permalinks), or `/` for the query door, whose query the target
+		// never keeps. A `/` route says nothing about a folder, so only the
+		// same folder on another host or scheme is this site in another form.
+		$route       = (string) substr( $path, strlen( $home_path ) );
+		$target_path = (string) wp_parse_url( $target, PHP_URL_PATH );
+
+		if ( '/' === $route ) {
+			if ( untrailingslashit( $target_path ) !== $home_path ) {
+				return '';
+			}
+			$folder = $home_path;
+		} elseif ( strlen( $target_path ) >= strlen( $route ) && substr( $target_path, -strlen( $route ) ) === $route ) {
+			$folder = (string) substr( $target_path, 0, -strlen( $route ) );
+		} else {
+			return '';
+		}
+
+		$scheme = (string) wp_parse_url( $target, PHP_URL_SCHEME );
+		$host   = (string) wp_parse_url( $target, PHP_URL_HOST );
+		$port   = wp_parse_url( $target, PHP_URL_PORT );
+
+		if ( self::bare_host( $host ) !== self::bare_host( (string) wp_parse_url( $home, PHP_URL_HOST ) ) ) {
+			return '';
+		}
+
+		$redirected = strtolower( $scheme ) . '://' . strtolower( $host ) . ( null !== $port ? ':' . $port : '' ) . $folder;
+
+		return strtolower( $redirected ) !== strtolower( $home ) ? $redirected : '';
+	}
+
+	/**
+	 * A host, lowercase, without a leading `www.`: the one difference between
+	 * two hosts that are the same site's address in two forms.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $host The host.
+	 *
+	 * @return string
+	 */
+	private static function bare_host( string $host ): string {
+
+		$host = strtolower( $host );
+
+		return 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : $host;
+	}
+
+	/**
+	 * The address the platform calls, as a firewall, cache or password rule
+	 * matches it: the challenge URL's path, and its query when it has one
+	 * (`/wp-json/automator/platform/v1/register-challenge`,
+	 * `/?automator_platform=register-challenge`). The whole URL when it has
+	 * no path.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $url The challenge URL.
+	 *
+	 * @return string
+	 */
+	private static function route_of( string $url ): string {
+
+		$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+
+		if ( '' === $path ) {
+			return '' === $query ? $url : '/?' . $query;
+		}
+
+		return '' === $query ? $path : $path . '?' . $query;
+	}
+
+	/**
 	 * What the host challenge's last check of this site got, from the
 	 * platform's outcome code in the status's `reason`; '' for a code that
 	 * says nothing the admin can act on, or one this plugin does not know.
+	 * A `bad_answer` is told by {@see blocked_check()}.
 	 *
 	 * @param Registration_Status $status A pending or unreachable registration.
 	 *
@@ -351,14 +808,13 @@ final class Platform_Failure_Message {
 	 * 4.1 — `UNAUTHENTICATED`: the platform did not authenticate the request.
 	 * Says nothing about any connection.
 	 *
-	 * Told as the platform's refusal with its reason, pointing at the license —
-	 * the one thing behind this type the site owner can fix — but never as a
-	 * verdict on the license. The type also covers malformed signature headers
-	 * (4.2), and a platform that still answers the old way sends it for a
-	 * throttle, an unknown connection or a vendor's dead token; only the
-	 * platform's text, which is never read to decide, says which. A refusal
-	 * that names its reason (contract §4.10) is the license's, and its message
-	 * is the customer's sentence with its own next step: told as it is.
+	 * Told in the platform's words, which are a sentence a site owner can read
+	 * on every `/v3` answer (a license refusal's with its own next step,
+	 * contract §4.10). Only an answer with no words gets the plugin's sentence,
+	 * which points at the license — the one thing behind this type the site
+	 * owner can fix — but never as a verdict on it.
+	 *
+	 * @since 8.3.0 The platform's sentence is told as it comes, never inside the plugin's.
 	 *
 	 * @param Platform_Failure $failure The failure.
 	 *
@@ -366,16 +822,8 @@ final class Platform_Failure_Message {
 	 */
 	private static function license( Platform_Failure $failure ): self {
 
-		if ( '' !== $failure->reason() && '' !== $failure->message() ) {
-			return new self( esc_html( $failure->message() ), Error_Code::AUTH_FAILED );
-		}
-
-		$reason = $failure->message();
-
-		$text = '' === $reason
-			? esc_html_x( "The Automator App Platform did not accept this request. Check that this site's license is active and includes this site.", 'Automator App Platform', 'uncanny-automator' )
-			/* translators: %s: the platform's reason */
-			: sprintf( esc_html_x( "The Automator App Platform did not accept this request (%s). Check that this site's license is active and includes this site.", 'Automator App Platform', 'uncanny-automator' ), esc_html( $reason ) );
+		$fallback = esc_html_x( "The Automator App Platform did not accept this request. Check that this site's license is active and includes this site.", 'Automator App Platform', 'uncanny-automator' );
+		$text     = '' !== $failure->message() ? esc_html( $failure->message() ) : $fallback;
 
 		return new self( $text, Error_Code::AUTH_FAILED );
 	}
@@ -416,7 +864,11 @@ final class Platform_Failure_Message {
 	/**
 	 * R1 — the platform refused this site's registration: told with the
 	 * platform's description (else its status and type), and when it is tried
-	 * again on its own, if it is.
+	 * again on its own, if it is. A license transfer
+	 * (`409 SITE_LICENSE_TRANSFER_DETECTED`) has its own sentence: the license
+	 * this site holds is not the cause.
+	 *
+	 * @since 8.3.0 A license transfer names the other license.
 	 *
 	 * @param Registration_Status $status The refused registration.
 	 *
@@ -426,6 +878,10 @@ final class Platform_Failure_Message {
 
 		if ( Registration_Status::REASON_HOST === $status->reason() ) {
 			return self::host_refused( $status );
+		}
+
+		if ( 'SITE_LICENSE_TRANSFER_DETECTED' === $status->type() ) {
+			return self::license_transfer( $status );
 		}
 
 		$why = '' !== $status->description()
@@ -440,12 +896,45 @@ final class Platform_Failure_Message {
 			/* translators: %s: the platform's reason */
 			: sprintf( esc_html_x( "The Automator App Platform refused this site's registration: %s.", 'Automator App Platform', 'uncanny-automator' ), $why );
 
-		$text .= $status->until() > time()
+		return new self( $text . self::refused_recheck( $status ), Error_Code::AUTH_FAILED );
+	}
+
+	/**
+	 * The platform refused the register as a license transfer: this site's
+	 * address is registered under another Automator license, and the site sent
+	 * no proof that it is the same install. Support releases the old
+	 * registration; the platform's words, which may change, are not shown.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Registration_Status $status The refused registration, type `SITE_LICENSE_TRANSFER_DETECTED`.
+	 *
+	 * @return self
+	 */
+	private static function license_transfer( Registration_Status $status ): self {
+
+		$text = esc_html_x( "This site's address is registered with the Automator App Platform under another Automator license, so the platform can't register this site under this one. Contact Automator support to release the old registration.", 'Automator App Platform', 'uncanny-automator' );
+
+		return new self( $text . self::refused_recheck( $status ), Error_Code::AUTH_FAILED );
+	}
+
+	/**
+	 * When a refused registration is tried again on its own, if it is, and
+	 * that an administrator can re-check it: the tail of every refusal told
+	 * by {@see registration_refused()}.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Registration_Status $status The refused registration.
+	 *
+	 * @return string Escaped for output, with its leading space.
+	 */
+	private static function refused_recheck( Registration_Status $status ): string {
+
+		return $status->until() > time()
 			/* translators: %s: how long until the next attempt, e.g. "45 mins" */
 			? ' ' . sprintf( esc_html_x( 'It is tried again on its own in %s; an administrator can re-check it sooner once the cause is fixed.', 'Automator App Platform', 'uncanny-automator' ), esc_html( human_time_diff( $status->until() ) ) )
 			: ' ' . esc_html_x( 'An administrator can re-check it once the cause is fixed.', 'Automator App Platform', 'uncanny-automator' );
-
-		return new self( $text, Error_Code::AUTH_FAILED );
 	}
 
 	/**
@@ -699,6 +1188,8 @@ final class Platform_Failure_Message {
 	/**
 	 * 4.4 — the license or credit check `/v2` shares: what `/v2` shows.
 	 *
+	 * @since 8.3.0 The credit-limit refusal is known by its reason, `credits_exhausted`, never by its words.
+	 *
 	 * @param Platform_Failure $failure  The failure.
 	 * @param string           $app_name The app.
 	 *
@@ -706,9 +1197,9 @@ final class Platform_Failure_Message {
 	 */
 	private static function credits( Platform_Failure $failure, string $app_name ): self {
 
-		// The credit-limit refusal is recognised by its description (the /v2
-		// rule); every other 402 is shown in the platform's words for the customer.
-		$text = Payment_Required_Message::is_credit_limit( $failure->description() )
+		// The credit-limit refusal is known by its reason, and shown as `/v2`
+		// shows it (the upgrade link); every other 402 in the platform's words.
+		$text = 'credits_exhausted' === $failure->reason()
 			? esc_html( Payment_Required_Message::CREDIT_LIMIT )
 			: esc_html( $failure->message() );
 
@@ -823,6 +1314,29 @@ final class Platform_Failure_Message {
 	}
 
 	/**
+	 * `409 OUTCOME_UNKNOWN`: the write may or may not have reached the app, and
+	 * only the customer can see which. The plugin's sentence, whatever the
+	 * platform's text: it sends them to the app first, because Resend sends the
+	 * write again under a new key and can repeat it. Its error code makes the
+	 * step unresolved
+	 * ({@see \Uncanny_Automator\Automator_Status::OUTCOME_UNKNOWN}).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param Platform_Failure $failure  The failure.
+	 * @param string           $app_name The app, e.g. "Gmail".
+	 *
+	 * @return self
+	 */
+	private static function outcome_unknown( Platform_Failure $failure, string $app_name ): self {
+
+		/* translators: %1$s: app name, e.g. "Gmail" */
+		$text = sprintf( esc_html_x( 'Automator could not confirm whether this action reached %1$s. It may or may not have run there. Check %1$s. If it did not run there, use Resend to send it again.', 'Automator App Platform', 'uncanny-automator' ), esc_html( $app_name ) );
+
+		return new self( $text, Error_Code::OUTCOME_UNKNOWN );
+	}
+
+	/**
 	 * 4.8 — `409 SITE_IS_LOCAL`: the site is local, and what it asked for is
 	 * never available to it. The platform's text, else
 	 * {@see self::local_site()}'s sentence; never retried.
@@ -919,9 +1433,8 @@ final class Platform_Failure_Message {
 	}
 
 	/**
-	 * The platform's sentence for the customer — its message, else its
-	 * description; `$fallback` when it gives neither — with the code its
-	 * status gives.
+	 * The platform's sentence for the customer — its message; `$fallback`
+	 * when it gives none — with the code its status gives.
 	 *
 	 * @param Platform_Failure $failure  The failure.
 	 * @param string           $fallback The sentence when the platform gives no text, escaped.

@@ -132,13 +132,16 @@ class Client implements Client_Interface {
 		 */
 		$timeout = (int) Dispatcher::filter( 'automator_api_timeout', $request->timeout() ?? self::DEFAULT_TIMEOUT_SECONDS, $url );
 
+		$body = array_merge(
+			$request->body(),
+			array( 'plugin_ver' => AUTOMATOR_PLUGIN_VERSION )
+		);
+
 		$wp_args = $this->signer->inject(
 			array(
 				'method'  => $request->method(),
-				'body'    => array_merge(
-					$request->body(),
-					array( 'plugin_ver' => AUTOMATOR_PLUGIN_VERSION )
-				),
+				// A string body is sent, and signed, as it is.
+				'body'    => $request->sends_json_body() ? (string) wp_json_encode( $body ) : $body,
 				'timeout' => $timeout,
 			)
 		);
@@ -150,6 +153,9 @@ class Client implements Client_Interface {
 		// returns `X-Automator-Connection-Signature` as a RESPONSE
 		// header via LiftSignalHeaders.)
 		$per_request_headers = $request->headers();
+		if ( $request->sends_json_body() ) {
+			$per_request_headers['Content-Type'] = 'application/json';
+		}
 		if ( ! empty( $per_request_headers ) ) {
 			$wp_args['headers'] = array_merge(
 				isset( $wp_args['headers'] ) && is_array( $wp_args['headers'] ) ? $wp_args['headers'] : array(),

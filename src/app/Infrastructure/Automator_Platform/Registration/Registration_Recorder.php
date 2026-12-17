@@ -107,6 +107,16 @@ final class Registration_Recorder {
 		$this->outcomes->forget_failures();
 		$this->need->answered();
 
+		// The registration has stopped failing only once its secret is on
+		// file: a redeemed secret whose write did not stick keeps the attempt
+		// pending ({@see Completion_Poll::complete_challenge()}), and it stays
+		// unproven since the first attempt that ended so. A re-register that
+		// brings no secret keeps the one on file.
+		$issued = isset( $payload['signing_secret'] ) ? (string) $payload['signing_secret'] : '';
+		if ( '' === $issued || $issued === (string) $this->store->signing_secret() ) {
+			$this->outcomes->forget_first_unproven();
+		}
+
 		// L247 — what the platform said about this site's address. A local
 		// registration is whole as answered (no challenge to complete); one
 		// answered without the flag is a public site's.

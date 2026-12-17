@@ -27,7 +27,7 @@ class Dropbox_File_Folder_Created extends App_Trigger {
 		return self::new_definition( 'DROPBOX_FILE_FOLDER_CREATED', 'DROPBOX' )
 			->trigger_meta( 'FOLDER_PATH' )
 			->trigger_type( 'anonymous' )
-			->hook( 'automator_dropbox_item_created', 10, 3 );
+			->hook( 'automator_dropbox_item_created', 10, 4 );
 	}
 
 	/**
@@ -80,7 +80,7 @@ class Dropbox_File_Folder_Created extends App_Trigger {
 	 * Validate the trigger.
 	 *
 	 * @param array $trigger   Trigger data.
-	 * @param array $hook_args ( $entry, $folder_path, $previous_path ).
+	 * @param array $hook_args ( $entry, $folder_path, $previous_path, $change_id ).
 	 *
 	 * @return bool
 	 */
@@ -99,11 +99,23 @@ class Dropbox_File_Folder_Created extends App_Trigger {
 	 * Hydrate tokens.
 	 *
 	 * @param array $completed_trigger Completed trigger data.
-	 * @param array $hook_args         ( $entry, $folder_path, $previous_path ).
+	 * @param array $hook_args         ( $entry, $folder_path, $previous_path, $change_id ).
 	 *
 	 * @return array
 	 */
 	public function hydrate_tokens( $completed_trigger, $hook_args ) {
 		return Dropbox_Item_Tokens::hydrate_item_tokens( $hook_args[0], $hook_args[1] ?? '' );
+	}
+
+	/**
+	 * The change, this recipe and this trigger: a change that runs again is charged once.
+	 *
+	 * @param array $trigger   The trigger that is completing.
+	 * @param array $hook_args ( $entry, $folder_path, $previous_path, $change_id ).
+	 *
+	 * @return string|null
+	 */
+	protected function charge_key( $trigger, $hook_args ) {
+		return self::platform_event_charge_key( $hook_args[3] ?? null, $this->recipe_id, $trigger['ID'] ?? null );
 	}
 }

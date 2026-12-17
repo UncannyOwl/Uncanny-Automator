@@ -2,7 +2,8 @@
 
 namespace Uncanny_Automator\Integrations\Drip;
 
-use Exception;
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 
 /**
  * Class DRIP_REMOVE_TAG
@@ -13,6 +14,11 @@ use Exception;
  * @property Drip_Api_Caller $api
  */
 class DRIP_REMOVE_TAG extends \Uncanny_Automator\Recipe\App_Action {
+
+	// A /v3 write the platform takes as a job yields no tokens: its completion only finishes the step.
+	use \Uncanny_Automator\Recipe\Background_Job_Without_Tokens;
+
+	use App_V3_Route_Writes;
 
 	/**
 	 * Setup the action.
@@ -45,6 +51,7 @@ class DRIP_REMOVE_TAG extends \Uncanny_Automator\Recipe\App_Action {
 	 */
 	public function options() {
 		return array(
+			$this->helpers->get_account_option_config(),
 			$this->helpers->get_email_option_config(),
 			$this->helpers->get_tag_option_config( $this->action_meta ),
 		);
@@ -60,7 +67,7 @@ class DRIP_REMOVE_TAG extends \Uncanny_Automator\Recipe\App_Action {
 	 * @param array $parsed
 	 *
 	 * @return bool
-	 * @throws Exception If the API request fails.
+	 * @throws \Exception If the API request fails.
 	 */
 	protected function process_action( $user_id, $action_data, $recipe_id, $args, $parsed ) {
 
@@ -68,10 +75,11 @@ class DRIP_REMOVE_TAG extends \Uncanny_Automator\Recipe\App_Action {
 		$tag   = sanitize_text_field( $parsed[ $this->action_meta ] ?? '' );
 
 		if ( empty( $tag ) ) {
-			throw new Exception( esc_html_x( 'Invalid tag selected', 'Drip', 'uncanny-automator' ) );
+			throw Action_Error_Exception::validation_failed( esc_html_x( 'Invalid tag selected', 'Drip', 'uncanny-automator' ) );
 		}
 
-		$this->api->remove_tag( $email, $tag, $action_data );
+		// A /v3 write the platform takes as a background job is recorded, and the step waits for it.
+		$this->deferred( $this->api->remove_tag( $email, $tag, $action_data, $this->helpers->account_from_parsed( $parsed ) ) );
 
 		return true;
 	}

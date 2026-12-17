@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Constant_Contact;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
 use Exception;
 
 /**
@@ -13,6 +14,9 @@ use Exception;
  * @property Constant_Contact_Api_Caller $api
  */
 class CONTACT_LIST_ADD_TO extends \Uncanny_Automator\Recipe\App_Action {
+
+	// The write's `/v3` run tells the gate that deletes the `/v2` tokens once `/v3` is proven.
+	use App_V3_Route_Writes;
 
 	/**
 	 * Define and register the action by pushing it into the Automator object.
@@ -57,10 +61,7 @@ class CONTACT_LIST_ADD_TO extends \Uncanny_Automator\Recipe\App_Action {
 				'input_type'  => 'select',
 				'options'     => array(),
 				'required'    => true,
-				'ajax'        => array(
-					'event'    => 'on_load',
-					'endpoint' => 'automator_constant_contact_list_memberships_get',
-				),
+				'remote_data' => $this->helpers->remote_data_load_config( 'lists_strict' ),
 			),
 		);
 	}

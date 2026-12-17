@@ -21,7 +21,7 @@ final class Background_Bootstrap {
 	public static function register(): void {
 		add_action( 'admin_init', array( Background_Actions_Setting::class, 'register_option' ) );
 
-		add_action( 'automator_platform_async_completed', array( new Background_Job_Completion_Subscriber(), 'on_completion' ), 10, 6 );
+		add_action( 'automator_platform_async_completed', array( new Background_Job_Completion_Subscriber(), 'on_completion' ), 10, 7 );
 
 		$poll = new Background_Job_Poll();
 		add_filter( 'cron_schedules', array( $poll, 'add_cron_interval' ) );

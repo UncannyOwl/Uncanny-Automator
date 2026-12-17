@@ -361,9 +361,12 @@ trait Premium_Integration_Templating {
 		// Common disconnect button.
 		$this->output_disconnect_button();
 
-		// Check if we have any registered connected options.
-		if ( ! empty( $this->get_options() ) ) {
-			// Add save settings button.
+		// Save settings only for an option the button saves: a switch that saves when toggled has no use for it.
+		$options = $this->get_options();
+		if ( method_exists( $this, 'switch_saves_on_toggle' ) && $this->switch_saves_on_toggle() && isset( $this->webhooks ) && is_object( $this->webhooks ) ) {
+			unset( $options[ $this->webhooks->get_webhooks_enabled_option_name() ] );
+		}
+		if ( ! empty( $options ) ) {
 			$this->output_save_settings_button();
 		}
 	}

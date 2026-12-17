@@ -180,7 +180,14 @@ abstract class Action_Loopable_Token extends Loopable_Token {
 		$loop_id             = $loop->get( 'id' );
 		$loopable_expression = $loop->get( 'iterable_expression' );
 
-		$extracted_tokens = (array) json_decode( $loopable_expression['fields'] ?? '', true );
+		$fields_value = $loopable_expression['fields'] ?? '';
+
+		// Fields that are not JSON text name no loop token, as for trigger and universal loop tokens.
+		if ( ! is_string( $fields_value ) ) {
+			$fields_value = '';
+		}
+
+		$extracted_tokens = (array) json_decode( $fields_value, true );
 
 		$extracted_tokens_value = $this->extract_parent_token( $extracted_tokens['TOKEN']['value'] ?? '' );
 

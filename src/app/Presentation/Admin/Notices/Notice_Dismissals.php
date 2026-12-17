@@ -4,7 +4,9 @@ declare( strict_types=1 );
 namespace Uncanny_Automator\App\Presentation\Admin\Notices;
 
 use Uncanny_Automator\App\Bridge\User_Option_Bridge;
+use RuntimeException;
 use Uncanny_Automator\App\Bridge\WP_User_Option_Bridge;
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 
 /**
  * Where stored dismissals live: one map per user (a user option) and one for
@@ -73,27 +75,57 @@ final class Notice_Dismissals {
 	 * @param int              $user_id   The user who dismissed it.
 	 * @param int              $now       Unix time.
 	 *
-	 * @return void
+	 * @return bool Whether it was stored. False for a notice that keeps no dismissal, and for a map that could
+	 *              not be read or written: nothing was changed, so the notice stays and can be dismissed again.
 	 */
-	public function dismiss( string $id, Notice_Dismissal $dismissal, int $user_id, int $now ): void {
+	public function dismiss( string $id, Notice_Dismissal $dismissal, int $user_id, int $now ): bool {
 
 		if ( ! $dismissal->is_stored() ) {
-			return;
+			return false;
 		}
 
-		$map        = $this->map( $dismissal->scope(), $user_id );
-		$map[ $id ] = array(
+		$record = array(
 			'variant' => $dismissal->variant(),
 			'until'   => 0 === $dismissal->seconds() ? 0 : $now + $dismissal->seconds(),
 		);
 
 		if ( Notice_Dismissal::SCOPE_SITE === $dismissal->scope() ) {
-			// Autoloaded: the notice center reads it on every admin page.
-			automator_update_option( self::SITE_OPTION, $map );
-			return;
+			try {
+				// Autoloaded: the notice center reads it on every admin page. Two admins dismissing at once both keep theirs.
+				( new Locked_Option_Change() )->change(
+					self::SITE_OPTION,
+					static function ( $stored ) use ( $id, $record ) {
+						$map        = is_array( $stored ) ? $stored : array();
+						$map[ $id ] = $record;
+
+						return $map;
+					},
+					array(),
+					true
+				);
+			} catch ( RuntimeException $unchanged ) {
+				return false;
+			}
+
+			return true;
 		}
 
-		$this->users->update( $user_id, self::USER_OPTION, $map );
+		try {
+			$this->users->change(
+				$user_id,
+				self::USER_OPTION,
+				static function ( $stored ) use ( $id, $record ) {
+					$map        = is_array( $stored ) ? $stored : array();
+					$map[ $id ] = $record;
+
+					return $map;
+				}
+			);
+		} catch ( RuntimeException $unchanged ) {
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

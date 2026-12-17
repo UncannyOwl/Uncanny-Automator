@@ -2,6 +2,8 @@
 
 namespace Uncanny_Automator\Integrations\Cartflows;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
+use Uncanny_Automator\App\Recipe_Runner\Exceptions\Action_Error_Exception;
 use Uncanny_Automator\Recipe\Abstract_Helpers;
 
 /**
@@ -239,6 +241,8 @@ class Cartflows_Helpers extends Abstract_Helpers {
 	 * @param string $step_title The step title.
 	 *
 	 * @return void
+	 *
+	 * @throws Action_Error_Exception When the funnel's step list could not be changed; the step's own meta and terms are already set.
 	 */
 	public function attach_step_to_flow( $step_id, $flow_id, $step_type, $step_title ) {
 
@@ -252,25 +256,58 @@ class Cartflows_Helpers extends Abstract_Helpers {
 		wp_set_object_terms( $step_id, $step_type, CARTFLOWS_TAXONOMY_STEP_TYPE );
 		wp_set_object_terms( $step_id, 'flow-' . $flow_id, CARTFLOWS_TAXONOMY_STEP_FLOW );
 
-		$flow_steps = get_post_meta( $flow_id, 'wcf-steps', true );
-
-		if ( ! is_array( $flow_steps ) ) {
-			$flow_steps = array();
+		if ( ! $this->add_step_to_flow_list( $flow_id, $step_id, $step_title, $step_type ) ) {
+			// Raised, not returned: a caller that does not check a return value (Pro's step clone) still stops.
+			throw Action_Error_Exception::execution_failed( esc_html_x( 'The step could not be added to its funnel. Try again.', 'CartFlows', 'uncanny-automator' ) );
 		}
+	}
 
-		$flow_steps[] = array(
-			'id'    => $step_id,
+	/**
+	 * Append a step to the flow's `wcf-steps` list.
+	 *
+	 * @param int    $flow_id    The funnel.
+	 * @param int    $step_id    The step post ID.
+	 * @param string $step_title The step title.
+	 * @param string $step_type  The step-type slug.
+	 *
+	 * @return bool Whether the list now holds the step.
+	 */
+	public function add_step_to_flow_list( $flow_id, $step_id, $step_title, $step_type ) {
+
+		$flow_id = absint( $flow_id );
+
+		$new_step = array(
+			'id'    => absint( $step_id ),
 			'title' => $step_title,
 			'type'  => $step_type,
 		);
 
-		// Guard the method being called, not get_instance() — that has always
-		// existed; maybe_update_flow_steps() has not.
-		if ( method_exists( '\Cartflows_Helper', 'maybe_update_flow_steps' ) ) {
-			$flow_steps = \Cartflows_Helper::get_instance()->maybe_update_flow_steps( $flow_id, $flow_steps );
+		// Two steps attached to one funnel at once each read the list and wrote it back whole, so one was lost.
+		// The list is changed from what the database holds now, under one lock.
+		try {
+			Locked_Option_Change::change_meta(
+				'post',
+				$flow_id,
+				'wcf-steps',
+				static function ( $stored ) use ( $new_step, $flow_id ) {
+
+					$flow_steps   = is_array( $stored ) ? $stored : array();
+					$flow_steps[] = $new_step;
+
+					// Guard the method being called, not get_instance() — that has always
+					// existed; maybe_update_flow_steps() has not.
+					if ( method_exists( '\Cartflows_Helper', 'maybe_update_flow_steps' ) ) {
+						$flow_steps = \Cartflows_Helper::get_instance()->maybe_update_flow_steps( $flow_id, $flow_steps );
+					}
+
+					return $flow_steps;
+				}
+			);
+		} catch ( \RuntimeException $unchanged ) {
+			return false;
 		}
 
-		update_post_meta( $flow_id, 'wcf-steps', $flow_steps );
+		return true;
 	}
 
 	/**

@@ -23,6 +23,15 @@ use Uncanny_Automator\App\Events\Dispatcher;
 class Field_Sanitizer {
 
 	/**
+	 * A JSON string literal: a quote, then any run of characters other than a
+	 * quote or backslash, or a backslash and the character it escapes, then a
+	 * quote. Possessive, so a long string cannot exhaust the backtrack limit.
+	 *
+	 * @var string
+	 */
+	private const JSON_STRING_PATTERN = '/"(?:[^"\\\\]++|\\\\.)*+"/s';
+
+	/**
 	 * Sanitize field value based on type.
 	 *
 	 * Applies appropriate WordPress sanitization based on the field type.
@@ -228,6 +237,9 @@ class Field_Sanitizer {
 	 *   and percent escapes, and strips everything sanitize_text_field() does.
 	 * - Types that return as-is (html, markdown, select, repeater arrays):
 	 *   No sanitization applied.
+	 * - Repeater strings (the rows as JSON): cleaned whole as one line; when that
+	 *   cleaning reached across their JSON strings, each string is cleaned on
+	 *   its own instead.
 	 *
 	 * @param mixed  $value      The value to sanitize.
 	 * @param string $field_type The field type.
@@ -267,9 +279,17 @@ class Field_Sanitizer {
 
 			case Field_Types::REPEATER:
 				// Repeater arrays are returned as-is.
-				// String values get safe sanitization if tokens present.
 				if ( is_string( $value ) ) {
-					return $has_tokens ? $this->sanitize_with_tokens( $value ) : $this->text()->single_line( $value );
+					// The rows as JSON, cleaned whole.
+					$cleaned = $has_tokens ? $this->sanitize_with_tokens( $value ) : $this->text()->single_line( $value );
+
+					// Only a "<" lets that cleaning reach past a string's closing quote and
+					// remove or merge cells and rows; when it did, each string is cleaned on its own.
+					if ( false !== strpos( $value, '<' ) && $this->repeater_cleaning_crossed_strings( $value, $cleaned ) ) {
+						return $this->sanitize_repeater_strings( $value, $has_tokens ) ?? $cleaned;
+					}
+
+					return $cleaned;
 				}
 				return $value;
 
@@ -280,6 +300,106 @@ class Field_Sanitizer {
 			default:
 				return is_string( $value ) ? $this->text()->single_line( $value ) : $value;
 		}
+	}
+
+	/**
+	 * Whether cleaning a repeater's rows whole reached across their JSON strings.
+	 *
+	 * In valid JSON a "<" or ">" exists only inside a string, so a span the
+	 * cleaning removes or escapes starts inside one string. Ending inside a
+	 * later string, it removes or escapes that string's closing quote and the
+	 * next one's opening quote, so strings merge and fewer remain. Ending at
+	 * the end of the value, it leaves a string unterminated, so the result no
+	 * longer decodes. The cleaning never adds a quote, and inside one string it
+	 * removes an escaped quote only together with its backslash, which leaves
+	 * the number of strings as it was. Rows that do not decode after the
+	 * cleaning for any other reason count as crossed too. Text that is not a
+	 * list of rows has nothing to repair.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $sent    The rows as sent.
+	 * @param mixed  $cleaned The rows cleaned whole.
+	 *
+	 * @return bool True when the cleaning merged, removed or cut off strings.
+	 */
+	private function repeater_cleaning_crossed_strings( string $sent, $cleaned ): bool {
+		if ( ! is_array( json_decode( $sent ) ) ) {
+			return false;
+		}
+
+		if ( ! is_string( $cleaned ) || ! is_array( json_decode( $cleaned ) ) ) {
+			return true;
+		}
+
+		return preg_match_all( self::JSON_STRING_PATTERN, $sent ) !== preg_match_all( self::JSON_STRING_PATTERN, $cleaned );
+	}
+
+	/**
+	 * Clean each JSON string of a repeater's rows on its own, in place.
+	 *
+	 * Each string, keys included, leaves through sanitize_repeater_string().
+	 * The text between the strings stays exactly as sent.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $json       The rows as JSON; it decodes to a list.
+	 * @param bool   $has_tokens Whether the repeater value contains Automator tokens.
+	 *
+	 * @return string|null The cleaned rows, or null when a string cannot be written back or the result is not a list.
+	 */
+	private function sanitize_repeater_strings( string $json, bool $has_tokens ): ?string {
+		$unencodable = false;
+
+		$cleaned = preg_replace_callback(
+			self::JSON_STRING_PATTERN,
+			function ( array $found ) use ( $has_tokens, &$unencodable ): string {
+				$literal     = $this->sanitize_repeater_string( $found[0], $has_tokens );
+				$unencodable = $unencodable || null === $literal;
+
+				// A string that cannot be written back sets the flag, and the whole-value
+				// cleaning is kept instead: no string leaves here as it arrived.
+				return $literal ?? '';
+			},
+			$json
+		);
+
+		if ( null === $cleaned || $unencodable || ! is_array( json_decode( $cleaned ) ) ) {
+			return null;
+		}
+
+		return $cleaned;
+	}
+
+	/**
+	 * Clean one JSON string of a repeater's rows, quotes included.
+	 *
+	 * The string gets the call the whole value gets. When the result is still
+	 * one JSON string, the cleaning stayed inside the quotes and the result is
+	 * kept. Otherwise a "<" reached past the closing quote: the string is
+	 * decoded, cleaned as one line of text, as a text field's value is, and
+	 * written back as JSON. A repeater cell is one line of text, and a text
+	 * field keeps its tokens through that cleaning, where the token rule
+	 * (sanitize_with_tokens()) would drop everything after an unmatched "<".
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $literal    One JSON string literal, quotes included.
+	 * @param bool   $has_tokens Whether the repeater value contains Automator tokens.
+	 *
+	 * @return string|null The cleaned literal, or null when it cannot be written back as JSON.
+	 */
+	private function sanitize_repeater_string( string $literal, bool $has_tokens ): ?string {
+		$cleaned = $has_tokens ? $this->sanitize_with_tokens( $literal ) : $this->text()->single_line( $literal );
+
+		if ( is_string( $cleaned ) && is_string( json_decode( $cleaned ) ) ) {
+			return $cleaned;
+		}
+
+		$cell    = $this->text()->single_line( (string) json_decode( $literal ) );
+		$encoded = wp_json_encode( $cell, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+
+		return is_string( $encoded ) ? $encoded : null;
 	}
 
 	/**

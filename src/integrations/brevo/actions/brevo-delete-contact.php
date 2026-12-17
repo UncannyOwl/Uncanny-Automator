@@ -2,6 +2,8 @@
 
 namespace Uncanny_Automator\Integrations\Brevo;
 
+use Uncanny_Automator\App_Integrations\App_V3_Route_Writes;
+
 /**
  * Class BREVO_DELETE_CONTACT
  *
@@ -11,6 +13,9 @@ namespace Uncanny_Automator\Integrations\Brevo;
  * @property Brevo_Api_Caller $api
  */
 class BREVO_DELETE_CONTACT extends \Uncanny_Automator\Recipe\App_Action {
+
+	// The write's `/v3` run tells the gate that deletes the `/v2` key once `/v3` is proven.
+	use App_V3_Route_Writes;
 
 	/**
 	 * The action prefix.

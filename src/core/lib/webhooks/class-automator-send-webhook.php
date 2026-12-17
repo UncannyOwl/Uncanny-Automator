@@ -11,6 +11,17 @@ use Uncanny_Automator\App\Infrastructure\Http\Redirect_Hop_Check;
  * Automator_Send_Webhook Main Class
  */
 class Automator_Send_Webhook {
+
+	/**
+	 * The data format of a JSON body the owner writes, the "Send raw JSON to a webhook" action's. No Data format
+	 * field offers it: a request whose data holds `WEBHOOK_BODY` is sent in it.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @var string
+	 */
+	const RAW_JSON = 'raw-json';
+
 	/**
 	 * Automator_Send_Webhook Instance
 	 *
@@ -163,22 +174,22 @@ class Automator_Send_Webhook {
 	/**
 	 * Hides a portion of string.
 	 *
-	 * @param mixed $string
+	 * @param mixed $secret
 	 *
 	 * @return mixed
 	 */
-	protected function hide_string( $string ) {
+	protected function hide_string( $secret ) {
 
-		$length = strlen( $string );
+		$length = strlen( $secret );
 
 		// If the string is shorter than or equal to 3 characters, return the original string
 		if ( $length <= 3 ) {
-			return $string;
+			return $secret;
 		}
 
 		// Replace characters except the last 3 with asterisks
 		$hidden_part  = str_repeat( '*', $length - 3 );
-		$visible_part = substr( $string, - 3 );
+		$visible_part = substr( $secret, - 3 );
 
 		return $hidden_part . $visible_part;
 	}
@@ -242,10 +253,32 @@ class Automator_Send_Webhook {
 	 * @return mixed|string
 	 */
 	public function get_data_type( $data ) {
-		// GET sends the Body as URL-encoded query parameters. The builder hides "Data format" for GET,
-		// so a format stored before the owner chose GET does not apply.
-		if ( isset( $data['ACTION_EVENT'] ) && 'GET' === $data['ACTION_EVENT'] ) {
+		return $this->get_data_type_for_method( $data, $this->request_type( $data ) );
+	}
+
+	/**
+	 * The data format for a request sent with a method already worked out by request_type(), so the request type
+	 * filter is asked once per send.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array  $data         Flat field map.
+	 * @param string $request_type The method the request is sent with.
+	 *
+	 * @return mixed|string
+	 */
+	public function get_data_type_for_method( $data, $request_type ) {
+		// GET and HEAD send the Body as URL-encoded fields. The builder hides "Data format" for both, so a
+		// format stored before the owner chose one does not apply: not when GET is stored, and not when GET or
+		// HEAD is the method sent (a custom value, or one the request type filter sets).
+		$stored = isset( $data['ACTION_EVENT'] ) ? $data['ACTION_EVENT'] : '';
+		if ( 'GET' === $stored || in_array( $request_type, array( 'GET', 'HEAD' ), true ) ) {
 			return 'x-www-form-urlencoded';
+		}
+
+		// "Send raw JSON to a webhook" has a JSON body and no Data format field.
+		if ( isset( $data['WEBHOOK_BODY'] ) ) {
+			return self::RAW_JSON;
 		}
 
 		if ( ! isset( $data['DATA_FORMAT'] ) ) {
@@ -290,6 +323,10 @@ class Automator_Send_Webhook {
 
 		if ( $legacy ) {
 			return $this->prepare_legacy_fields( $data, $parsing_args );
+		}
+
+		if ( self::RAW_JSON === $data_type ) {
+			return $this->render_json_body( (string) ( $data['WEBHOOK_BODY'] ?? '' ), $parsing_args );
 		}
 
 		if ( ! isset( $data['WEBHOOK_FIELDS'] ) ) {
@@ -441,26 +478,30 @@ class Automator_Send_Webhook {
 			// GraphQL over HTTP: a JSON object of the query, its variables and the operation name.
 			'GraphQL'               => 'application/json',
 			'raw'                   => 'text/plain',
+			self::RAW_JSON          => 'application/json',
 		);
 		if ( 'none' === $data_type ) {
 			$data_type = 'raw';
 		}
-		// A Raw body is sent as typed, so a Content-Type header the owner added describes it.
-		if ( 'raw' === $data_type && $this->has_header( $headers, 'Content-Type' ) ) {
+		// A Raw or raw JSON body is sent as written, so a Content-Type header the owner added describes it.
+		if ( in_array( $data_type, array( 'raw', self::RAW_JSON ), true ) && $this->has_header( $headers, 'Content-Type' ) ) {
 			return $headers;
 		}
+		$type = 'application/x-www-form-urlencoded';
 		if ( is_string( $data_type ) && isset( $supported_data_types[ $data_type ] ) ) {
 			$type = $supported_data_types[ $data_type ];
 			if ( 'form-data' === $data_type ) {
 				$this->boundary = $this->new_boundary();
 				$type           = $type . '; boundary=' . $this->boundary;
 			}
-			$headers['Content-Type'] = $type;
-
-			return $headers;
 		}
-
-		$headers['Content-Type'] = 'application/x-www-form-urlencoded';
+		// The format decides the Content-Type, and one is sent: an owner's in another letter case would go out beside it.
+		foreach ( array_keys( (array) $headers ) as $key ) {
+			if ( 'Content-Type' !== $key && 0 === strcasecmp( (string) $key, 'Content-Type' ) ) {
+				unset( $headers[ $key ] );
+			}
+		}
+		$headers['Content-Type'] = $type;
 
 		return $headers;
 	}
@@ -535,6 +576,131 @@ class Automator_Send_Webhook {
 	}
 
 	/**
+	 * The JSON body the owner wrote, with its tokens filled in and checked, ready to send as it is.
+	 *
+	 * Only the tokens are replaced, so the owner's own escapes reach the endpoint as written. A token inside a JSON
+	 * string has its value escaped; one outside a string is inserted as it is, and is null when empty. A line break,
+	 * tab or other control character typed inside a string is sent escaped: JSON never allows it there, so escaping
+	 * it changes no valid body. The body is decoded only to check it: decoding and encoding it again would turn `{}`
+	 * into `[]`.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string  $body         The Body field as saved.
+	 * @param mixed[] $parsing_args `recipe_id`, `user_id` and `args`; empty in the builder's Send test.
+	 *
+	 * @return string
+	 *
+	 * @throws \Exception When the body is not valid JSON once its tokens are filled in.
+	 */
+	private function render_json_body( $body, $parsing_args ) {
+
+		// Token start offset => token, matched as the token parser matches them.
+		preg_match_all( '/{{((?>[^{}]+|(?R))*)}}/', $body, $matches, PREG_OFFSET_CAPTURE );
+		$tokens = array_column( $matches[0], 0, 1 );
+
+		$rendered       = '';
+		$in_string      = false;
+		$token_unquoted = false;
+		$length         = strlen( $body );
+
+		for ( $i = 0; $i < $length; $i++ ) {
+
+			if ( isset( $tokens[ $i ] ) ) {
+				$token_unquoted = $token_unquoted || ! $in_string;
+				$rendered      .= $this->json_token_value( $tokens[ $i ], $in_string, $parsing_args );
+				$i             += strlen( $tokens[ $i ] ) - 1;
+				continue;
+			}
+
+			if ( $in_string && ord( $body[ $i ] ) < 0x20 ) {
+				$rendered .= substr( (string) wp_json_encode( $body[ $i ] ), 1, -1 );
+				continue;
+			}
+
+			$rendered .= $body[ $i ];
+
+			// An escaped character inside a string never opens or closes it.
+			if ( $in_string && '\\' === $body[ $i ] && $i + 1 < $length ) {
+				++$i;
+				$rendered .= $body[ $i ];
+				continue;
+			}
+
+			if ( '"' === $body[ $i ] ) {
+				$in_string = ! $in_string;
+			}
+		}
+
+		json_decode( $rendered );
+
+		if ( JSON_ERROR_NONE === json_last_error() ) {
+			return $rendered;
+		}
+
+		// Only a token outside quotes can be the cause the owner can't see in the body as written.
+		if ( $token_unquoted ) {
+			throw new \Exception(
+				sprintf(
+					/* translators: %s: the reason PHP gives */
+					esc_html__( 'The JSON body is not valid after its tokens were filled in: %s. A token outside quotes must hold a number, true, false, null or JSON; put it in quotes to send it as text.', 'uncanny-automator' ),
+					esc_html( json_last_error_msg() )
+				)
+			);
+		}
+
+		throw new \Exception(
+			sprintf(
+				/* translators: %s: the reason PHP gives */
+				esc_html__( 'The JSON body is not valid: %s.', 'uncanny-automator' ),
+				esc_html( json_last_error_msg() )
+			)
+		);
+	}
+
+	/**
+	 * One token's text in a JSON body: its value escaped inside a string; outside one, the value as it is when it is
+	 * one JSON value, or null when it is empty or has no value yet (the builder's Send test).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string  $token        The token with its braces.
+	 * @param bool    $in_string    Whether the token sits inside a JSON string.
+	 * @param mixed[] $parsing_args `recipe_id`, `user_id` and `args`; empty in the builder's Send test.
+	 *
+	 * @return string
+	 *
+	 * @throws \Exception When a token outside quotes holds more or less than one JSON value.
+	 */
+	private function json_token_value( $token, $in_string, $parsing_args ) {
+
+		$value = empty( $parsing_args ) ? $token : (string) Automator()->parse->text( $token, $parsing_args['recipe_id'], $parsing_args['user_id'], $parsing_args['args'] );
+
+		if ( $in_string ) {
+			// The string's own quotes stay in the body, so the encoded value's are dropped.
+			return substr( (string) wp_json_encode( $value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE ), 1, -1 );
+		}
+
+		if ( empty( $parsing_args ) || '' === trim( $value ) ) {
+			return 'null';
+		}
+
+		// One JSON value only: a list of members or values would add or replace the body's own keys.
+		json_decode( $value );
+		if ( JSON_ERROR_NONE !== json_last_error() ) {
+			throw new \Exception(
+				sprintf(
+					/* translators: %s: the token */
+					esc_html__( 'The token %s is outside quotes but does not hold a number, true, false, null or JSON; put it in quotes to send it as text.', 'uncanny-automator' ),
+					esc_html( $token )
+				)
+			);
+		}
+
+		return $value;
+	}
+
+	/**
 	 * Prepare outgoing field data
 	 *
 	 * @param $prepared_data
@@ -558,10 +724,9 @@ class Automator_Send_Webhook {
 		// finally 'merge' the result into the result array
 
 		foreach ( $array as $path => $value ) {
-			$tokens = explode( $this->field_separator, $path );
-			while ( null !== ( $key = array_pop( $tokens ) ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
-				$current = array( $key => $value );
-				$value   = $current;
+			// The innermost key wraps the value first.
+			foreach ( array_reverse( explode( $this->field_separator, $path ) ) as $key ) {
+				$value = array( $key => $value );
 			}
 			$tree = array_replace_recursive( $tree, $value );
 		}
@@ -690,16 +855,16 @@ class Automator_Send_Webhook {
 	/**
 	 * Convert comma separated array values in to binary
 	 *
-	 * @param $string
+	 * @param $text
 	 *
 	 * @return string
 	 */
-	private function string_to_binary_conversion( $string ) {
-		$characters = str_split( $string );
+	private function string_to_binary_conversion( $text ) {
+		$characters = str_split( $text );
 
 		$binary = array();
 		foreach ( $characters as $character ) {
-			$data     = unpack( apply_filters( 'automator_send_webhook_string_to_binary_format', 'H*', $string ), $character );
+			$data     = unpack( apply_filters( 'automator_send_webhook_string_to_binary_format', 'H*', $text ), $character );
 			$binary[] = base_convert( $data[1], 16, 2 );
 		}
 
@@ -727,11 +892,11 @@ class Automator_Send_Webhook {
 	/**
 	 * Basic two column table
 	 *
-	 * @param $array
+	 * @param $rows
 	 *
 	 * @return string
 	 */
-	private function build_html_table( $array, $is_sample = false ) {
+	private function build_html_table( $rows, $is_sample = false ) {
 		$n      = '';
 		$spaces = '';
 		if ( $is_sample ) {
@@ -741,7 +906,7 @@ class Automator_Send_Webhook {
 		// start table
 		$html = '<table>' . $n;
 		// data rows
-		foreach ( $array as $key => $value ) {
+		foreach ( $rows as $key => $value ) {
 			$html .= $spaces . '<tr>' . $n;
 			$html .= $spaces . $spaces . '<td>' . htmlspecialchars( $key ) . '</td>' . $n;
 			$html .= $spaces . $spaces . '<td>' . htmlspecialchars( $value ) . '</td>' . $n;
@@ -840,6 +1005,16 @@ class Automator_Send_Webhook {
 				$response     = wp_safe_remote_get( $url, $args );
 				break;
 			case 'HEAD':
+				// The fields go as a form body, and WordPress adds them to the URL, after its own query. A body a
+				// filter turned into text can't go in a URL; a filter may also send the request as another method.
+				$method = isset( $args['method'] ) ? strtoupper( (string) $args['method'] ) : 'HEAD';
+				$fields = isset( $args['body'] ) ? $args['body'] : null;
+				if ( 'HEAD' === $method && null !== $fields && '' !== $fields && ! is_array( $fields ) ) {
+					return new \WP_Error(
+						'invalid_get_body',
+						esc_html__( 'A HEAD request sends the webhook data as key/value pairs in the URL, so it cannot send a body formatted as text.', 'uncanny-automator' )
+					);
+				}
 				$response = wp_safe_remote_head( $webhook_url, $args );
 				break;
 			case 'PUT':
@@ -1025,19 +1200,19 @@ class Automator_Send_Webhook {
 	}
 
 	/**
-	 * @param $array
+	 * @param $data
 	 * @param bool $add_data
 	 *
 	 * @return array
 	 */
-	public static function get_leafs( $array, $add_data = false ) {
+	public static function get_leafs( $data, $add_data = false ) {
 		$leafs = array();
 
-		if ( ! is_array( $array ) ) {
+		if ( ! is_array( $data ) ) {
 			return $leafs;
 		}
 
-		$array_iterator    = new \RecursiveArrayIterator( $array );
+		$array_iterator    = new \RecursiveArrayIterator( $data );
 		$iterator_iterator = new \RecursiveIteratorIterator( $array_iterator, \RecursiveIteratorIterator::LEAVES_ONLY );
 		foreach ( $iterator_iterator as $key => $value ) {
 			$keys = array();

@@ -225,7 +225,8 @@ final class Notice_Center {
 	 * @param string $id The notice's id.
 	 *
 	 * @return bool Whether it was stored: false for an unknown notice, one
-	 *              that keeps no dismissal, or a user who may not see it.
+	 *              that keeps no dismissal, a user who may not see it, or a
+	 *              site list that could not be saved (the notice stays).
 	 */
 	public function dismiss( string $id ): bool {
 
@@ -239,7 +240,10 @@ final class Notice_Center {
 			return false;
 		}
 
-		$this->dismissals->dismiss( $id, $dismissal, get_current_user_id(), ( $this->clock )() );
+		if ( ! $this->dismissals->dismiss( $id, $dismissal, get_current_user_id(), ( $this->clock )() ) ) {
+			return false;
+		}
+
 		$notice->dismissed();
 
 		return true;

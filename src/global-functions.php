@@ -1014,11 +1014,25 @@ function automator_sort_options( $a, $b ) {
 /**
  * automator_array_as_options
  *
- * @param array $array
+ * Turns a value => text map into the builder's list of value and text pairs. A list already in that
+ * form is returned as it is, and anything but an array gives an empty list.
+ *
+ * @param array $array_as_options
  *
  * @return array
  */
 function automator_array_as_options( $array_as_options ) {
+
+	// A filter that returned null, say: the builder takes an empty list, never null.
+	if ( ! is_array( $array_as_options ) ) {
+		return array();
+	}
+
+	// Wrapping pairs again would nest each pair inside the next one's text.
+	$first = reset( $array_as_options );
+	if ( is_array( $first ) && array_key_exists( 'value', $first ) ) {
+		return $array_as_options;
+	}
 
 	$options = array();
 

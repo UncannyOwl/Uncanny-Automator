@@ -23,6 +23,19 @@ use Uncanny_Automator\App_Integrations\App_Helpers;
 class Dropbox_App_Helpers extends App_Helpers {
 
 	/**
+	 * The options Dropbox's folders and files are kept in: every trip empties
+	 * them (the connection changed, a Dropbox event was delivered, a call was
+	 * refused for the account).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_picker_cache_options() {
+		return array( 'AUTOMATOR_DROPBOX_FOLDERS', 'AUTOMATOR_DROPBOX_FILES' );
+	}
+
+	/**
 	 * Folder picker, shared by triggers and actions.
 	 *
 	 * Lists the root and the account's top-level folders; a deeper folder is

@@ -1405,11 +1405,15 @@ class Action_Run_Stage implements Stage {
 			return;
 		}
 
+		$metas = array();
+
 		foreach ( $sentences as $meta_key => $meta_value ) {
 			if ( ! empty( $meta_value ) ) {
-				$this->log_store->add_action_meta( $user_id, $action_log_id, $action_id, $meta_key, maybe_serialize( $meta_value ) );
+				$metas[ $meta_key ] = (string) maybe_serialize( $meta_value );
 			}
 		}
+
+		$this->log_store->add_action_metas( $user_id, $action_log_id, $action_id, $metas );
 	}
 
 	/**

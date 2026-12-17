@@ -78,7 +78,7 @@ class Trigger_Metadata_Loader {
 
 		foreach ( $metadata as $key => $entry ) {
 
-			if ( ! $this->is_entry_valid( $entry ) ) {
+			if ( ! $this->is_entry_well_formed( $entry ) ) {
 				continue;
 			}
 
@@ -88,7 +88,14 @@ class Trigger_Metadata_Loader {
 			$code          = $entry['code'];
 			$composite_key = $entry['integration'] . '_' . $code;
 
+			// The manifest is asked before the class is: is_class_loadable()
+			// autoloads the trigger file, and a code no recipe uses must not
+			// cost a page view its file.
 			if ( ! $manifest->is_code_active( $composite_key ) ) {
+				continue;
+			}
+
+			if ( ! $this->is_class_loadable( $entry ) ) {
 				continue;
 			}
 
@@ -124,45 +131,54 @@ class Trigger_Metadata_Loader {
 	}
 
 	/**
-	 * Sanity-check a metadata entry. Keeps the load loop shielded from
-	 * stale or hand-edited cache files.
+	 * Sanity-check a metadata entry's shape. Keeps the load loop shielded from
+	 * stale or hand-edited cache files. Loads nothing.
+	 *
+	 * @since 8.3.0
 	 *
 	 * @param mixed $entry
 	 *
 	 * @return bool
 	 */
-	private function is_entry_valid( $entry ) {
+	private function is_entry_well_formed( $entry ) {
 
-		$shape_ok = is_array( $entry )
+		return is_array( $entry )
 			&& ! empty( $entry['code'] )
 			&& ! empty( $entry['class'] )
 			&& ! empty( $entry['integration'] )
 			&& is_string( $entry['code'] )
 			&& is_string( $entry['class'] )
 			&& is_string( $entry['integration'] );
+	}
 
-		if ( ! $shape_ok ) {
-			return false;
+	/**
+	 * Verify the trigger class is autoloadable on this runtime. Protects
+	 * the cross-version matrix (Pro newer than Free) where an addon's
+	 * metadata file may reference a class that doesn't exist yet on this
+	 * Free version. Without this check, the stub registers successfully
+	 * and `late_construct()` fatals on first fire.
+	 *
+	 * `class_exists()` triggers the autoloader, which includes the trigger's
+	 * file, so call this only for a code the manifest needs.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param array $entry A well-formed metadata entry.
+	 *
+	 * @return bool
+	 */
+	private function is_class_loadable( array $entry ) {
+
+		if ( class_exists( $entry['class'] ) ) {
+			return true;
 		}
 
-		// Verify the trigger class is autoloadable on this runtime. Protects
-		// the cross-version matrix (Pro newer than Free) where an addon's
-		// metadata file may reference a class that doesn't exist yet on this
-		// Free version. Without this check, the stub registers successfully
-		// and `late_construct()` fatals on first fire.
-		//
-		// `class_exists()` triggers the autoloader, which is the correct
-		// behaviour here — we want the class to resolve before we register
-		// a stub that will attempt to instantiate it later.
-		if ( ! class_exists( $entry['class'] ) ) {
-			automator_log(
-				'Trigger metadata entry skipped — class not loadable: ' . $entry['class'] . ' (code: ' . $entry['code'] . ')',
-				'Trigger_Metadata_Loader'
-			);
-			return false;
-		}
+		automator_log(
+			'Trigger metadata entry skipped — class not loadable: ' . $entry['class'] . ' (code: ' . $entry['code'] . ')',
+			'Trigger_Metadata_Loader'
+		);
 
-		return true;
+		return false;
 	}
 
 	/**

@@ -72,13 +72,15 @@ class Wp_Event_Manager_Helpers {
 		$event_venue     = '';
 		if ( isset( $organizer_array ) && ! empty( $organizer_array ) ) {
 			foreach ( $organizer_array as $org_id ) {
-				$organizer         = get_post( $org_id );
-				$event_organizer[] = $organizer->post_title;
+				$organizer = get_post( $org_id );
+				if ( $organizer instanceof \WP_Post ) {
+					$event_organizer[] = $organizer->post_title;
+				}
 			}
 		}
 
-		if ( isset( $venues ) ) {
-			$venue       = get_post( $venues );
+		$venue = empty( $venues ) ? null : get_post( $venues );
+		if ( $venue instanceof \WP_Post ) {
 			$event_venue = $venue->post_title;
 		}
 
@@ -347,20 +349,19 @@ class Wp_Event_Manager_Helpers {
 		return $tokens;
 	}
 	/**
-	 * Get a single post ID by meta key/value.
+	 * The attendee's registration for one event, the newest when the email registered more than once.
 	 *
-	 * @param string $meta_key
-	 * @param mixed  $meta_value
-	 * @param string $post_type Optional post type filter.
-	 * @return int|null
+	 * @param string $attendee_email The registration's `_attendee_email`.
+	 * @param int    $event_id       The event the registration belongs to (its parent).
+	 * @return int|null The registration ID, or null when the email has no registration for that event.
 	 */
-	function get_registration_id_by_attendee_email( $attendee_email, $event_id ) {
+	public function get_registration_id_by_attendee_email( $attendee_email, $event_id ) {
 		$args = array(
 			'post_type'      => 'event_registration',
 			'post_status'    => 'any',
 			'posts_per_page' => 1,
 			'fields'         => 'ids',
-			'parent'         => $event_id,
+			'post_parent'    => $event_id,
 			'no_found_rows'  => true,
 			'meta_query'     => array(
 				array(

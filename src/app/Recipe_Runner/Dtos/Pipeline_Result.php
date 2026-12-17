@@ -40,6 +40,11 @@ final class Pipeline_Result {
 	private $halt_reason = '';
 
 	/**
+	 * @var string Machine-readable cause of the halt, for a caller that answers each cause differently ('' when none was given).
+	 */
+	private $halt_code = '';
+
+	/**
 	 * @var bool Whether Stage 2 determined triggers are satisfied and execution should proceed.
 	 */
 	private $execution_ready = false;
@@ -75,12 +80,14 @@ final class Pipeline_Result {
 	 * Halt the pipeline. No further stages will execute.
 	 *
 	 * @param string $reason Why the pipeline was halted.
+	 * @param string $code   Machine-readable cause, for a caller that answers each cause differently.
 	 *
 	 * @return self
 	 */
-	public function halt( string $reason = '' ): self {
+	public function halt( string $reason = '', string $code = '' ): self {
 		$this->halted      = true;
 		$this->halt_reason = $reason;
+		$this->halt_code   = $code;
 		return $this;
 	}
 
@@ -96,6 +103,17 @@ final class Pipeline_Result {
 	 */
 	public function get_halt_reason(): string {
 		return $this->halt_reason;
+	}
+
+	/**
+	 * The halt's machine-readable cause ('' when none was given).
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return string
+	 */
+	public function get_halt_code(): string {
+		return $this->halt_code;
 	}
 
 	/**

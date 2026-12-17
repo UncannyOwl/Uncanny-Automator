@@ -69,6 +69,13 @@ final class Reverification_Ledger {
 	private const OPTION_SUPERSEDED_AT = 'automator_site_register_superseded_at';
 
 	/**
+	 * Unix time a completion that may have landed was answered 404 (the attempt is unknown to the platform, which
+	 * cannot hand its secret out again): the site may hold no secret for a row that has one. A recovery register,
+	 * with a new attempt id, is owed until a registration succeeds.
+	 */
+	private const OPTION_RECOVERY_OWED_AT = 'automator_site_register_recovery_owed_at';
+
+	/**
 	 * How long a re-verification owed only for a refused delivery waits after
 	 * the last one: anyone who can post to a registered install can make a
 	 * delivery fail to verify, so that cause alone asks for at most one
@@ -202,6 +209,7 @@ final class Reverification_Ledger {
 		automator_delete_option( self::OPTION_REVERIFY_REASON );
 		automator_delete_option( self::OPTION_REFUSED_DELIVERY );
 		automator_delete_option( self::OPTION_SUPERSEDED_AT );
+		automator_delete_option( self::OPTION_RECOVERY_OWED_AT );
 	}
 
 	/**
@@ -308,7 +316,7 @@ final class Reverification_Ledger {
 	 */
 	public function is_register_owed(): bool {
 
-		return '' !== $this->platform_rejection() || $this->is_refused_delivery_owed() || $this->is_attempt_superseded();
+		return '' !== $this->platform_rejection() || $this->is_refused_delivery_owed() || $this->is_attempt_superseded() || $this->is_recovery_owed();
 	}
 
 	/**
@@ -338,5 +346,34 @@ final class Reverification_Ledger {
 	public function mark_superseded(): void {
 
 		automator_update_option( self::OPTION_SUPERSEDED_AT, time() );
+	}
+
+	/**
+	 * Whether a recovery register is owed after a 404 for a completion that may have landed.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool
+	 */
+	public function is_recovery_owed(): bool {
+
+		return 0 < (int) automator_get_option( self::OPTION_RECOVERY_OWED_AT, 0 );
+	}
+
+	/**
+	 * Record that a completion for an attempt the platform no longer knows may have landed. A register is owed
+	 * until one succeeds ({@see forget_reverification()}); it goes out with a new attempt id, and the platform
+	 * answers it as a recovery.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return bool Whether it is on file now, read back. False: the write did not stick, and the caller must keep
+	 *              whatever would otherwise be the only trace of the debt.
+	 */
+	public function mark_recovery_owed(): bool {
+
+		automator_update_option( self::OPTION_RECOVERY_OWED_AT, time() );
+
+		return $this->is_recovery_owed();
 	}
 }

@@ -118,6 +118,9 @@ trait Action_Parser {
 	 */
 	public function maybe_parse_tokens( $user_id, $action_data, $recipe_id, $args ) {
 
+		// Every step of an action shares this object for the whole request: start without the previous step's values.
+		$this->parsed = null;
+
 		// Allows the parser to know that this action is under a loop.
 		if ( isset( $action_data['loop'] ) ) {
 			$args['loop'] = $action_data['loop'];

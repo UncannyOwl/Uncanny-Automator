@@ -2,6 +2,7 @@
 
 namespace Uncanny_Automator\Integrations\Telegram;
 
+use Uncanny_Automator\App\Infrastructure\Database\Locked_Option_Change;
 use Uncanny_Automator\App_Integrations\App_Helpers;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -124,6 +125,32 @@ class Telegram_App_Helpers extends App_Helpers {
 	 */
 	public function set_channel_data( $data ) {
 		automator_update_option( self::CHANNEL_DATA_OPTION, $data );
+	}
+
+	/**
+	 * Change the channels from what the database holds now, under the option's lock.
+	 *
+	 * Channels are learned only from the messages Telegram sends, so a channel lost here cannot be fetched again. A
+	 * read the database did not answer is never taken for an empty list, and a change another request made between
+	 * the read and the write is kept.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param callable $change Takes the stored channels and returns the new ones.
+	 *
+	 * @return array The channels now stored.
+	 * @throws \RuntimeException When the channels could not be read, the lock stayed held or the write was not kept; nothing was written.
+	 */
+	public function change_channel_data( callable $change ) {
+		return (array) ( new Locked_Option_Change() )->change(
+			self::CHANNEL_DATA_OPTION,
+			static function ( $stored ) use ( $change ) {
+				return $change( is_array( $stored ) ? $stored : array() );
+			},
+			array(),
+			true,
+			false
+		);
 	}
 
 	/**

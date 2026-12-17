@@ -48,7 +48,8 @@ class Automator_Send_Webhook_Fields {
 	}
 
 	/**
-	 * Get data format types.
+	 * The data formats a webhook can be sent in, as value => label, which is what the
+	 * `automator_outgoing_webhook_content_types` filter takes and returns.
 	 *
 	 * @return mixed
 	 */
@@ -69,19 +70,19 @@ class Automator_Send_Webhook_Fields {
 	}
 
 	/**
-	 * Return options Group for all outgoing webhooks
+	 * Return options Group for all outgoing webhooks. Every list of choices is a list of value and text pairs.
 	 *
 	 * @param $action_meta
 	 * @param bool $data_format_required
-	 * @param null $default
+	 * @param string|null $default_data_format The data format chosen by default.
 	 * @param array $allowed
 	 *
 	 * @return array
 	 */
-	public function options_group( $action_meta, $data_format_required = true, $default = null, $allowed = array() ) {
+	public function options_group( $action_meta, $data_format_required = true, $default_data_format = null, $allowed = array() ) {
 
-		if ( null === $default ) {
-			$default = 'x-www-form-urlencoded';
+		if ( null === $default_data_format ) {
+			$default_data_format = 'x-www-form-urlencoded';
 		}
 
 		$fields = array();
@@ -106,13 +107,34 @@ class Automator_Send_Webhook_Fields {
 			'required'      => true,
 			'default_value' => 'POST',
 			'options'       => array(
-				'GET'     => 'GET',
-				'PUT'     => 'PUT',
-				'POST'    => 'POST',
-				'PATCH'   => 'PATCH',
-				'DELETE'  => 'DELETE',
-				'HEAD'    => 'HEAD',
-				'OPTIONS' => 'OPTIONS',
+				array(
+					'value' => 'GET',
+					'text'  => 'GET',
+				),
+				array(
+					'value' => 'PUT',
+					'text'  => 'PUT',
+				),
+				array(
+					'value' => 'POST',
+					'text'  => 'POST',
+				),
+				array(
+					'value' => 'PATCH',
+					'text'  => 'PATCH',
+				),
+				array(
+					'value' => 'DELETE',
+					'text'  => 'DELETE',
+				),
+				array(
+					'value' => 'HEAD',
+					'text'  => 'HEAD',
+				),
+				array(
+					'value' => 'OPTIONS',
+					'text'  => 'OPTIONS',
+				),
 			),
 		);
 
@@ -135,18 +157,23 @@ class Automator_Send_Webhook_Fields {
 				'description'           => esc_attr__( 'Select the data format supported by the webhook destination. If you are unsure, leave this value unchanged unless you are experiencing issues.', 'uncanny-automator' ),
 				'required'              => false,
 				'supports_custom_value' => false,
-				'default_value'         => $default,
-				'options'               => $options,
+				'default_value'         => $default_data_format,
+				'options'               => automator_array_as_options( $options ),
 				'dynamic_visibility'    => array(
 					'default_state'    => 'visible',
 					'visibility_rules' => array(
 						array(
-							'operator'             => 'AND',
+							'operator'             => 'OR',
 							'rule_conditions'      => array(
 								array(
 									'option_code' => 'ACTION_EVENT',
 									'compare'     => '==',
 									'value'       => 'GET',
+								),
+								array(
+									'option_code' => 'ACTION_EVENT',
+									'compare'     => '==',
+									'value'       => 'HEAD',
 								),
 							),
 							'resulting_visibility' => 'hide',
@@ -245,6 +272,53 @@ class Automator_Send_Webhook_Fields {
 	}
 
 	/**
+	 * The fields of "Send raw JSON to a webhook": the shared URL, method, authorization and headers fields, then
+	 * a JSON body in place of the data format and the Body rows. Only the methods that carry a body are offered.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @param string $action_meta The action's meta code.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function raw_json_fields( $action_meta ) {
+
+		$fields = array();
+
+		foreach ( $this->options_group( $action_meta, false )[ $action_meta ] as $field ) {
+
+			if ( 'WEBHOOK_FIELDS' === $field['option_code'] ) {
+				continue;
+			}
+
+			if ( 'ACTION_EVENT' === $field['option_code'] ) {
+				$field['options'] = array_values(
+					array_filter(
+						$field['options'],
+						static function ( $option ) {
+							return in_array( $option['value'], array( 'POST', 'PUT', 'PATCH', 'DELETE' ), true );
+						}
+					)
+				);
+			}
+
+			$fields[] = $field;
+		}
+
+		$fields[] = array(
+			'input_type'      => 'textarea',
+			'option_code'     => 'WEBHOOK_BODY',
+			'label'           => esc_attr__( 'Body', 'uncanny-automator' ),
+			'description'     => esc_attr__( 'The JSON to send, exactly as written. A token inside quotes is escaped so the JSON stays valid. A token outside quotes is inserted as it is, and an empty one is sent as null.', 'uncanny-automator' ),
+			'placeholder'     => '{ "key": "value" }',
+			'supports_tokens' => true,
+			'required'        => true,
+		);
+
+		return $fields;
+	}
+
+	/**
 	 * @return mixed|null
 	 */
 	public function get_webhook_data_types() {
@@ -253,19 +327,19 @@ class Automator_Send_Webhook_Fields {
 			array(
 				array(
 					'value' => 'text',
-					'text' => esc_html__( 'Text', 'uncanny-automator' ),
+					'text'  => esc_html__( 'Text', 'uncanny-automator' ),
 				),
 				array(
 					'value' => 'float',
-					'text' => esc_html__( 'Number', 'uncanny-automator' ),
+					'text'  => esc_html__( 'Number', 'uncanny-automator' ),
 				),
 				array(
 					'value' => 'bool',
-					'text' => esc_html__( 'Boolean', 'uncanny-automator' ),
+					'text'  => esc_html__( 'Boolean', 'uncanny-automator' ),
 				),
 				array(
 					'value' => 'null',
-					'text' => esc_html__( 'NULL', 'uncanny-automator' ),
+					'text'  => esc_html__( 'NULL', 'uncanny-automator' ),
 				),
 			)
 		);

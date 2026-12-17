@@ -49,6 +49,17 @@ class Add_Bdb_Integration {
 	}
 
 	/**
+	 * The plugin this integration needs, as data the loader reads without loading the integration.
+	 *
+	 * @since 8.3.0
+	 *
+	 * @return Integration_Dependency
+	 */
+	public static function dependency() {
+		return Integration_Dependency::runtime();
+	}
+
+	/**
 	 * Determine whether the plugin is active or not.
 	 *
 	 * @return bool
